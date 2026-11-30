@@ -79,6 +79,16 @@ class CSVSyncService(CampaignSourceSyncService):
         require_e164: bool = True,
     ) -> ValidationResult:
         """Validate a CSV source file for campaign creation."""
+        # Uploads are keyed campaigns/{org_id}/...; refuse a key from another
+        # organization so a campaign can't dial (and log) someone else's list.
+        if organization_id is not None and (
+            not source_id.startswith(f"campaigns/{organization_id}/")
+            or ".." in source_id.split("/")
+        ):
+            return ValidationResult(
+                is_valid=False,
+                error=ValidationError(message="CSV file not found"),
+            )
         try:
             csv_data = await self._fetch_csv_data(source_id)
         except ValueError as e:

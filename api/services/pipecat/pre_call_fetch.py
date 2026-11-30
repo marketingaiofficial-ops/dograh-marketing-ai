@@ -22,6 +22,7 @@ from api.errors.failure import (
 )
 from api.services.workflow.initial_context import merge_external_initial_context
 from api.utils.credential_auth import build_auth_header
+from api.utils.url_security import validate_user_configured_service_url
 
 PRE_CALL_FETCH_TIMEOUT_SECONDS = 10
 
@@ -158,6 +159,9 @@ async def execute_pre_call_fetch_result(
     logger.info(f"Pre-call fetch: POST {redact_failure_message(url)}")
 
     try:
+        # Same destination rules as custom tools; a rejected URL raises
+        # ValueError and is logged as a failure below (the call still proceeds).
+        validate_user_configured_service_url(url, field_name="Pre-call fetch URL")
         async with httpx.AsyncClient(timeout=PRE_CALL_FETCH_TIMEOUT_SECONDS) as client:
             response = await client.post(url, headers=headers, json=payload)
 

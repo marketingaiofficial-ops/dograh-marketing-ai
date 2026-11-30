@@ -36,6 +36,7 @@ from api.errors.failure import (
 )
 from api.tasks.function_names import FunctionNames
 from api.utils.credential_auth import build_auth_header
+from api.utils.url_security import validate_user_configured_service_url
 
 # HTTP statuses that are worth retrying even though the server answered.
 _RETRYABLE_STATUS_CODES = {408, 425, 429, 500, 502, 503, 504}
@@ -280,6 +281,12 @@ async def deliver_webhook(_ctx, delivery_id: int) -> None:
     timeout = DEFAULT_WEBHOOK_DELIVERY_CONFIG["timeout_seconds"]
 
     try:
+        # Same destination rules as custom tools: blocks internal targets on
+        # hosted deployments and cloud metadata everywhere. A rejected URL
+        # raises ValueError and dead-letters below instead of retrying.
+        validate_user_configured_service_url(
+            delivery.endpoint_url, field_name="Webhook endpoint URL"
+        )
         headers = await _build_headers(delivery, attempt)
         _log_webhook_request(
             delivery,

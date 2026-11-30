@@ -301,3 +301,36 @@ def test_embedding_service_blocks_private_base_url_in_saas(monkeypatch):
             api_key="test-key",
             base_url="http://10.0.0.10/v1",
         )
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://169.254.169.254/latest/meta-data/iam/",
+        "http://[::ffff:169.254.169.254]/latest/meta-data",
+        "http://2852039166/latest/meta-data",
+        "http://[fd00:ec2::254]/latest/meta-data",
+        "http://metadata.google.internal/computeMetadata/v1/",
+        "http://169.254.10.20:8080/",
+    ],
+)
+def test_oss_still_blocks_cloud_metadata_urls(url, monkeypatch):
+    monkeypatch.setattr("api.utils.url_security.DEPLOYMENT_MODE", "oss")
+
+    with pytest.raises(ValueError, match="metadata"):
+        validate_user_configured_service_url(url, field_name="config.url")
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://localhost:11434/v1",
+        "http://10.0.0.10/v1",
+        "http://ollama:11434/v1",
+        "https://api.example.com/hook",
+    ],
+)
+def test_oss_allows_local_lan_and_public_urls(url, monkeypatch):
+    monkeypatch.setattr("api.utils.url_security.DEPLOYMENT_MODE", "oss")
+
+    validate_user_configured_service_url(url, field_name="config.url")
