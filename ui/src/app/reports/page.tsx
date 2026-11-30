@@ -19,6 +19,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/lib/auth';
+import { getLocalTimezone } from '@/lib/dateTime';
 
 import { DispositionChart } from './components/DispositionChart';
 import { DurationChart } from './components/DurationChart';
@@ -58,7 +59,10 @@ export default function ReportsPage() {
   const [report, setReport] = useState<DailyReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [timezone, setTimezone] = useState('America/New_York');
+  // Default to the browser's timezone (as Agent Runs does) instead of a fixed
+  // America/New_York; the organization preference below still wins. Resolved
+  // after mount so server and browser render the same markup.
+  const [timezone, setTimezone] = useState<string | null>(null);
   const auth = useAuth();
 
   // Fetch workflows on mount
@@ -85,11 +89,10 @@ export default function ReportsPage() {
 
       try {
         const response = await getPreferencesApiV1OrganizationsPreferencesGet();
-        if (response.data?.timezone) {
-          setTimezone(response.data.timezone);
-        }
+        setTimezone(response.data?.timezone || getLocalTimezone());
       } catch (err) {
         console.error('Failed to fetch organization preferences:', err);
+        setTimezone(getLocalTimezone());
       }
     };
     fetchPreferences();
@@ -98,7 +101,7 @@ export default function ReportsPage() {
   // Fetch report data when date or workflow changes
   useEffect(() => {
     const fetchReport = async () => {
-      if (!auth.isAuthenticated) return;
+      if (!auth.isAuthenticated || !timezone) return;
 
       setLoading(true);
       setError(null);
@@ -138,7 +141,7 @@ export default function ReportsPage() {
   };
 
   const handleDownloadCSV = async () => {
-    if (!auth.isAuthenticated) return;
+    if (!auth.isAuthenticated || !timezone) return;
 
     try {
       const dateStr = format(selectedDate, 'yyyy-MM-dd');
@@ -256,7 +259,7 @@ export default function ReportsPage() {
       {/* Timezone Display and Download Button */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
         <div className="text-sm text-muted-foreground">
-          Showing data for {timezone} timezone
+          Showing data for {timezone ?? '…'} timezone
           {selectedWorkflow !== 'all' && (
             <span> • Filtered by: {workflows.find(w => w.id.toString() === selectedWorkflow)?.name}</span>
           )}

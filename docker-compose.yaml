@@ -287,7 +287,9 @@ services:
       interval: 30s
       timeout: 10s
       retries: 3
-      start_period: 60s
+      # First boot runs migrations and loads models; on a laptop or small VM
+      # that can take ~4 minutes, which 60s turned into a failed `up`.
+      start_period: 300s
     networks:
       - app-network
 
