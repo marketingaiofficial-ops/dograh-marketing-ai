@@ -14,6 +14,7 @@ from api.services.telephony.providers.vobiz.routes import (
     handle_vobiz_hangup_callback,
     handle_vobiz_hangup_callback_by_workflow,
     handle_vobiz_ring_callback,
+    handle_vobiz_xml_webhook,
 )
 
 
@@ -546,3 +547,98 @@ async def test_vobiz_hangup_callback_by_workflow_rejects_missing_signature():
 
     assert exc_info.value.status_code == 403
     process_status.assert_not_awaited()
+
+
+def _answer_patches(provider, *, token_secret: str | None):
+    run = SimpleNamespace(workflow_id=7)
+    db = patch("api.services.telephony.providers.vobiz.routes.db_client")
+    return (
+        db,
+        patch(
+            "api.services.telephony.providers.vobiz.routes.get_telephony_provider_for_run",
+            new_callable=AsyncMock,
+            return_value=provider,
+        ),
+        patch(
+            "api.services.telephony.providers.vobiz.routes.get_backend_endpoints",
+            new_callable=AsyncMock,
+            return_value=("https://example.test", "wss://example.test"),
+        ),
+        patch(
+            "api.services.telephony.ws_auth.constants.TELEPHONY_WS_TOKEN_SECRET",
+            token_secret,
+        ),
+        patch(
+            "api.services.telephony.providers.vobiz.provider.get_backend_endpoints",
+            new_callable=AsyncMock,
+            return_value=("https://example.test", "wss://example.test"),
+        ),
+        run,
+    )
+
+
+@pytest.mark.asyncio
+async def test_vobiz_answer_webhook_refuses_unsigned_request_when_token_secret_set():
+    provider = _provider()
+    request = _request(path="/api/v1/telephony/vobiz-xml", form_data={"CallUUID": "c"})
+    db, p1, p2, p3, p4, run = _answer_patches(provider, token_secret="s3cret")
+    with db as db_client, p1, p2, p3, p4:
+        db_client.get_workflow_run = AsyncMock(return_value=run)
+        response = await handle_vobiz_xml_webhook(
+            workflow_id=7, workflow_run_id=123, organization_id=11, request=request
+        )
+
+    body = response.body.decode()
+    assert "<Hangup/>" in body
+    assert "/api/v1/telephony/ws/" not in body
+
+
+@pytest.mark.asyncio
+async def test_vobiz_answer_webhook_returns_stream_for_signed_request():
+    provider = _provider()
+    headers = _signed_headers(
+        provider, url="https://example.test/api/v1/telephony/vobiz-xml"
+    )
+    request = _request(
+        path="/api/v1/telephony/vobiz-xml",
+        form_data={"CallUUID": "c"},
+        headers=headers,
+    )
+    db, p1, p2, p3, p4, run = _answer_patches(provider, token_secret="s3cret")
+    with db as db_client, p1, p2, p3, p4:
+        db_client.get_workflow_run = AsyncMock(return_value=run)
+        response = await handle_vobiz_xml_webhook(
+            workflow_id=7, workflow_run_id=123, organization_id=11, request=request
+        )
+
+    assert "wss://example.test/api/v1/telephony/ws/7/11/123/" in response.body.decode()
+
+
+@pytest.mark.asyncio
+async def test_vobiz_answer_webhook_unchanged_without_token_secret():
+    provider = _provider()
+    request = _request(path="/api/v1/telephony/vobiz-xml", form_data={"CallUUID": "c"})
+    db, p1, p2, p3, p4, run = _answer_patches(provider, token_secret=None)
+    with db as db_client, p1, p2, p3, p4:
+        db_client.get_workflow_run = AsyncMock(return_value=run)
+        response = await handle_vobiz_xml_webhook(
+            workflow_id=7, workflow_run_id=123, organization_id=11, request=request
+        )
+
+    assert "wss://example.test/api/v1/telephony/ws/7/11/123" in response.body.decode()
+
+
+@pytest.mark.asyncio
+async def test_vobiz_answer_webhook_rejects_run_from_another_workflow():
+    provider = _provider()
+    request = _request(path="/api/v1/telephony/vobiz-xml", form_data={})
+    db, p1, p2, p3, p4, _run = _answer_patches(provider, token_secret=None)
+    with db as db_client, p1, p2, p3, p4:
+        db_client.get_workflow_run = AsyncMock(
+            return_value=SimpleNamespace(workflow_id=99)
+        )
+        with pytest.raises(HTTPException) as exc:
+            await handle_vobiz_xml_webhook(
+                workflow_id=7, workflow_run_id=123, organization_id=11, request=request
+            )
+    assert exc.value.status_code == 404

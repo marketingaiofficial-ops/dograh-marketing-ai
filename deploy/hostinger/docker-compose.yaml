@@ -66,7 +66,9 @@ services:
       - app-network
 
   minio:
-    image: minio/minio
+    # Built from the community MinIO fork by github.com/dograh-hq/minio; upstream
+    # MinIO no longer publishes images.
+    image: ${REGISTRY:-dograhai}/minio:2026.09.22
     container_name: minio
     restart: unless-stopped
     command: server /data --console-address ":9001"
@@ -206,7 +208,9 @@ services:
       interval: 30s
       timeout: 10s
       retries: 3
-      start_period: 60s
+      # First boot runs migrations and loads models; on a laptop or small VM
+      # that can take ~4 minutes, which 60s turned into a failed `up`.
+      start_period: 300s
     labels:
       - "traefik.enable=true"
       - "traefik.docker.network=${TRAEFIK_NETWORK:-traefik-proxy}"

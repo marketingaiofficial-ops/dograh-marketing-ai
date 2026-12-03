@@ -14,6 +14,12 @@ interface ResolvedAuthConfig {
 }
 
 let cachedConfig: ResolvedAuthConfig | null = null;
+let cachedAt = 0;
+
+// Re-check the backend now and then. Caching forever meant a change to
+// ENABLE_SIGNUP on the api (restarted on its own) never reached the login
+// page, which kept showing "Sign up" until the ui container restarted too.
+const CACHE_TTL_MS = 60_000;
 
 /**
  * Fetches the auth configuration from the backend health endpoint and caches it.
@@ -24,14 +30,14 @@ let cachedConfig: ResolvedAuthConfig | null = null;
  * into the browser bundle at build time. Falls back to local auth on error.
  */
 async function resolveAuthConfig(): Promise<ResolvedAuthConfig> {
-  if (cachedConfig) {
+  if (cachedConfig && Date.now() - cachedAt < CACHE_TTL_MS) {
     return cachedConfig;
   }
 
   try {
     const backendUrl = getServerBackendUrl();
     const res = await fetch(`${backendUrl}/api/v1/health`, {
-      next: { revalidate: 300 },
+      next: { revalidate: 60 },
     });
     if (res.ok) {
       const data = await res.json();
@@ -50,10 +56,16 @@ async function resolveAuthConfig(): Promise<ResolvedAuthConfig> {
       // versions before the flag existed) — matches the backend's own default.
       const signupEnabled = data.signup_enabled !== false;
       cachedConfig = { authProvider, stackConfig, signupEnabled };
+      cachedAt = Date.now();
       return cachedConfig;
     }
   } catch {
     // Backend not reachable — fall through without caching so we retry next request.
+  }
+
+  // A previously resolved config beats the guess below while the api restarts.
+  if (cachedConfig) {
+    return cachedConfig;
   }
 
   // Unknown (backend unreachable). Return the local fallback for THIS request but

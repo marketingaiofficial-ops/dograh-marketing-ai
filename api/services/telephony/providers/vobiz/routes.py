@@ -13,6 +13,7 @@ from pipecat.utils.run_context import set_current_run_id
 from starlette.responses import HTMLResponse
 
 from api.db import db_client
+from api.services.telephony import ws_auth
 from api.services.telephony.factory import (
     get_telephony_provider_for_run,
 )
@@ -54,7 +55,10 @@ async def _verify_vobiz_callback(
 
 @router.post("/vobiz-xml", include_in_schema=False)
 async def handle_vobiz_xml_webhook(
-    workflow_id: int, workflow_run_id: int, organization_id: int
+    workflow_id: int,
+    workflow_run_id: int,
+    organization_id: int,
+    request: Request,
 ):
     """
     Handle initial webhook from Vobiz when call is answered.
@@ -68,8 +72,41 @@ async def handle_vobiz_xml_webhook(
         f"workflow_id={workflow_id}, org_id={organization_id}"
     )
 
-    workflow_run = await db_client.get_workflow_run_by_id(workflow_run_id)
+    workflow_run = await db_client.get_workflow_run(
+        workflow_run_id, organization_id=organization_id
+    )
+    if not workflow_run or workflow_run.workflow_id != workflow_id:
+        logger.warning(
+            f"[run {workflow_run_id}] Vobiz XML webhook for unknown run "
+            f"(workflow_id={workflow_id}, org_id={organization_id})"
+        )
+        raise HTTPException(status_code=404, detail="Workflow run not found")
+
     provider = await get_telephony_provider_for_run(workflow_run, organization_id)
+
+    # The response carries the media-WebSocket URL, including its capability
+    # token when TELEPHONY_WS_TOKEN_SECRET is set. Without a signature check,
+    # anyone could POST the (guessable) id triple here and read that token back,
+    # which defeats it. Twilio and Plivo already verify their answer webhooks;
+    # do the same for Vobiz whenever there is a token to protect. With no
+    # secret the URL holds no token, so behaviour stays as before.
+    if ws_auth.token_configured():
+        callback_data, raw_body = await parse_webhook_request(request)
+        backend_endpoint, _ = await get_backend_endpoints()
+        is_valid = await provider.verify_inbound_signature(
+            f"{backend_endpoint}/api/v1/telephony/vobiz-xml",
+            callback_data,
+            dict(request.headers),
+            raw_body,
+        )
+        if not is_valid:
+            logger.warning(
+                f"[run {workflow_run_id}] Invalid or missing Vobiz signature on "
+                f"answer webhook"
+            )
+            return provider.generate_error_response(
+                "invalid_signature", "Invalid webhook signature."
+            )
 
     logger.debug(f"[run {workflow_run_id}] Using provider: {provider.PROVIDER_NAME}")
 

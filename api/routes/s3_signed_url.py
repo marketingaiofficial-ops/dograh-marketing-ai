@@ -168,7 +168,7 @@ async def _authorize_and_get_workflow_run(
 )
 async def get_signed_url(
     key: Annotated[str, Query(description="S3 object key")],
-    expires_in: int = 3600,
+    expires_in: Annotated[int, Query(ge=1, le=604800)] = 3600,
     inline: bool = False,
     storage_backend: Annotated[
         Optional[str],
@@ -194,6 +194,11 @@ async def get_signed_url(
     # 1. Authorize
     # ------------------------------------------------------------------
     workflow_run = None
+
+    # Authorization below reads the org/run id from the key's leading
+    # segments, so a key must not be able to climb out of them.
+    if key.startswith("/") or ".." in key.split("/"):
+        raise HTTPException(status_code=400, detail="Invalid key format")
 
     org_id = _extract_org_id_from_key(key)
     if org_id is not None:
