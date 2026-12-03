@@ -12,6 +12,7 @@ export default function OverviewPage() {
 
     return (
         <PageLayout
+            eyebrow="overview"
             title={`Welcome to YourVoiceOS${user?.displayName ? `, ${user.displayName.split(' ')[0]}` : ''}`}
             description="Build, test and run your voice AI agents">
             {/* Quick Actions */}

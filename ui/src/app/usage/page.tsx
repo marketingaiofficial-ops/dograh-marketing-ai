@@ -440,8 +440,8 @@ export default function UsagePage() {
     };
 
     return (
-        <PageLayout title="Agent Runs"
-            description="See all your Agent Runs across all Voice Agents. You can use filters to filter out required Agent Runs."
+        <PageLayout eyebrow="history" title="Call logs"
+            description="Every call across all your agents. Use filters to find specific calls."
             actions={<div className="flex items-center gap-2">
                 <Globe className="h-4 w-4 text-muted-foreground" />
                 <div className="w-[260px] sm:w-[300px]">

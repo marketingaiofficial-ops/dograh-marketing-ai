@@ -202,7 +202,7 @@ export default function ReportsPage() {
   const isToday = format(selectedDate, 'yyyy-MM-dd') === format(new Date(), 'yyyy-MM-dd');
 
   return (
-    <PageLayout title="Daily Reports" description="Review daily call outcomes and activity across your voice agents."
+    <PageLayout eyebrow="manage" title="Analytics" description="Review daily call outcomes and activity across your voice agents."
       actions={<div className="flex flex-wrap items-center gap-4">
         {/* Workflow Selector */}
         <Select value={selectedWorkflow} onValueChange={setSelectedWorkflow}>

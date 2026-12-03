@@ -126,7 +126,7 @@ export default function InvoicesPage() {
     };
 
     return (
-        <PageLayout title="Invoices" description="Your credit purchases and their tax invoices."
+        <PageLayout eyebrow="billing" title="Invoices" description="Your credit purchases and their tax invoices."
             actions={<Button variant="outline" asChild>
                 <Link href="/billing">
                     <ArrowLeft className="h-4 w-4 mr-2" />
