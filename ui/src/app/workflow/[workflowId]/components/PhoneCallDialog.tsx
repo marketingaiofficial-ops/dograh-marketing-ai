@@ -388,7 +388,7 @@ export const PhoneCallDialog = ({
                                 <h3 className="text-sm font-medium">
                                     Use a telephony provider
                                 </h3>
-                                <span className="rounded-full bg-teal-600/10 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-teal-700 dark:text-teal-400">
+                                <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-primary">
                                     Recommended
                                 </span>
                             </div>

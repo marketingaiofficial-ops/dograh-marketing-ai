@@ -325,8 +325,9 @@ export default function NewCampaignPage() {
                     <ArrowLeft className="h-4 w-4 mr-2" />
                     Back to Campaigns
                 </Button>
-                <h1 className="mb-2 text-2xl font-semibold tracking-tight">Create New Campaign</h1>
-                <p className="text-muted-foreground">Set up a new campaign to execute workflows at scale</p>
+                <p className="label-mono">new campaign</p>
+                <h1 className="mb-2 mt-1 text-2xl font-semibold tracking-tight">Create New Campaign</h1>
+                <p className="text-muted-foreground">Call a list of contacts with one or more agents</p>
             </div>
 
             <Card>
