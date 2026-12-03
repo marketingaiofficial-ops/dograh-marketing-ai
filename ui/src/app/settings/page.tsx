@@ -17,7 +17,7 @@ import {
 
 export default function SettingsPage() {
   return (
-    <PageLayout title="Platform Settings" description="Manage your platform configuration and integrations." width="narrow">
+    <PageLayout eyebrow="workspace" title="Settings" description="Manage your platform configuration and integrations." width="narrow">
 
       <Card>
         <CardHeader>
@@ -36,7 +36,7 @@ export default function SettingsPage() {
         <CardHeader>
           <CardTitle>MCP Server</CardTitle>
           <CardDescription>
-            Let AI agents access your Dograh workspace and documentation via
+            Let AI agents access your YourVoiceOS workspace and documentation via
             the Model Context Protocol.{" "}
             <a
               href="https://docs.dograh.com/integrations/mcp"

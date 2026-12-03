@@ -86,7 +86,7 @@ const NAV_SECTIONS: SidebarNavSection[] = [
     ],
   },
   {
-    label: "BUILD",
+    label: "Build",
     items: [
       {
         title: "Agents",
@@ -142,7 +142,7 @@ const NAV_SECTIONS: SidebarNavSection[] = [
     ],
   },
   {
-    label: "MANAGE",
+    label: "Manage",
     items: [
       {
         title: "Call logs",
@@ -225,9 +225,9 @@ export function AppSidebar() {
         asChild
         tooltip={tooltip}
         className={cn(
-          "rounded-xl transition-colors hover:bg-accent hover:text-accent-foreground",
+          "rounded-md text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground",
           isItemActive &&
-            "bg-cta/15 font-semibold text-foreground hover:bg-cta/20 hover:text-foreground"
+            "bg-sidebar-accent text-sidebar-foreground hover:bg-sidebar-accent"
         )}
       >
         <Link
@@ -236,18 +236,7 @@ export function AppSidebar() {
           className={cn("relative", isCollapsed && "justify-center")}
           translate="no"
         >
-          {isItemActive && !isCollapsed && (
-            <span
-              className="absolute left-0 top-1/2 h-5 w-0.5 -translate-y-1/2 rounded-full bg-cta"
-              aria-hidden
-            />
-          )}
-          <Icon
-            className={cn(
-              "h-4 w-4 shrink-0",
-              isItemActive && "text-cta drop-shadow-[0_0_6px_rgba(240,170,70,0.8)]"
-            )}
-          />
+          <Icon className="h-4 w-4 shrink-0" />
           <span
             className={cn("notranslate min-w-0 flex-1 truncate", isCollapsed && "sr-only")}
             translate="no"
@@ -365,7 +354,7 @@ export function AppSidebar() {
         {NAV_SECTIONS.map((section, index) => (
           <SidebarGroup
             key={section.label ?? "overview"}
-            className={index === 0 ? "mt-2" : "mt-6"}
+            className={index === 0 ? "mt-2" : "mt-3"}
           >
             {section.label && (
               <SidebarGroupLabel
@@ -390,14 +379,14 @@ export function AppSidebar() {
       </SidebarContent>
 
       <SidebarFooter
-        className={cn("p-3 notranslate", isCollapsed && "p-2")}
+        className={cn("border-t border-sidebar-border p-3 notranslate", isCollapsed && "p-2")}
         translate="no"
       >
         <div className="space-y-2">
           {provider !== "stack" && (
             <div
               className={cn(
-                "flex items-center justify-between gap-1 rounded-full border border-border/60 bg-muted/30 p-1",
+                "flex items-center justify-between gap-1",
                 isCollapsed && "flex-col"
               )}
             >
@@ -431,7 +420,7 @@ export function AppSidebar() {
           {provider === "stack" && (
             <div
               className={cn(
-                "flex items-center justify-between gap-1 rounded-full border border-border/60 bg-muted/30 p-1",
+                "flex items-center justify-between gap-1",
                 isCollapsed && "flex-col"
               )}
             >

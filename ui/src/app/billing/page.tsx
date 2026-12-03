@@ -231,7 +231,7 @@ export default function BillingPage() {
 
     if ((loading && !credits && !fetchError) || configLoading || orgLoading) {
         return (
-            <PageLayout title="Billing" description="Credits, balance, and account usage for your organization.">
+            <PageLayout eyebrow="manage" title="Billing" description="Credits, balance, and account usage for your organization.">
                 <div className="grid gap-4 md:grid-cols-2">
                     <Skeleton className="h-36 rounded-lg" />
                     <Skeleton className="h-36 rounded-lg" />
@@ -242,7 +242,7 @@ export default function BillingPage() {
     }
 
     return (
-        <PageLayout title="Billing" description="Credits, balance, and account usage for your organization."
+        <PageLayout eyebrow="manage" title="Billing" description="Credits, balance, and account usage for your organization."
             actions={<><Button variant="outline" onClick={handleRefresh} disabled={loading}>
                 <RefreshCw className={`h-4 w-4 mr-2 ${loading ? "animate-spin" : ""}`} />
                 Refresh

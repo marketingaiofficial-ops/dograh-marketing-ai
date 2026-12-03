@@ -2,6 +2,7 @@ import { Suspense } from 'react';
 
 import { getWorkflowsApiV1WorkflowFetchGet, listFoldersApiV1FolderGet } from '@/client/sdk.gen';
 import type { FolderResponse, WorkflowListResponse } from '@/client/types.gen';
+import { PageLayout } from '@/components/layout/PageLayout';
 import { PageShell } from '@/components/layout/PageShell';
 import { Card, CardContent } from '@/components/ui/card';
 import { CreateWorkflowButton } from "@/components/workflow/CreateWorkflowButton";
@@ -110,20 +111,17 @@ async function PageContent() {
     const workflowList = await WorkflowList();
 
     return (
-        <PageShell>
-            {/* Your Workflows Section */}
-            <div className="mb-6">
-                <div className="flex justify-between items-center mb-6">
-                    <h1 className="text-2xl font-bold">Your Agents</h1>
-                    <div className="flex gap-2">
-                        <UploadWorkflowButton />
-                        <CreateFolderButton />
-                        <CreateWorkflowButton />
-                    </div>
-                </div>
-                {workflowList}
-            </div>
-        </PageShell>
+        <PageLayout
+            eyebrow="build"
+            title="Agents"
+            actions={<>
+                <UploadWorkflowButton />
+                <CreateFolderButton />
+                <CreateWorkflowButton />
+            </>}
+        >
+            {workflowList}
+        </PageLayout>
     );
 }
 

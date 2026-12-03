@@ -301,7 +301,7 @@ export default function RunsPage() {
     return (
         <PageShell width="full" className="space-y-6">
             <div>
-                <h1 className="text-3xl font-bold mb-2">Workflow Runs</h1>
+                <h1 className="mb-2 text-2xl font-semibold tracking-tight">Workflow Runs</h1>
                 <p className="text-muted-foreground">View and manage all workflow runs across organizations</p>
             </div>
 

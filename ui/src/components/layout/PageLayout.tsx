@@ -4,8 +4,14 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 
 import { PageShell, type PageShellWidth } from "./PageShell";
 
-/** Shared layout for top-level pages; editors can use PageShell directly. */
-export function PageLayout({ title, description, actions, width, children }: {
+/**
+ * Shared layout for top-level pages; editors can use PageShell directly.
+ * YourVoiceOS look: a full-width header band (mono eyebrow + title) above
+ * the content column.
+ */
+export function PageLayout({ eyebrow, title, description, actions, width, children }: {
+    /** Small uppercase label above the title, e.g. "build" or "manage". */
+    eyebrow?: ReactNode;
     title: ReactNode;
     description?: ReactNode;
     actions?: ReactNode;
@@ -13,16 +19,21 @@ export function PageLayout({ title, description, actions, width, children }: {
     width?: PageShellWidth;
     children: ReactNode;
 }) {
-    return <PageShell width={width}>
-        <div className="mb-8 flex flex-wrap items-start justify-between gap-4">
-            <div className="min-w-0 flex-1 basis-full sm:basis-64">
-                <h1 className="mb-2 text-3xl font-bold">{title}</h1>
-                {description && <p className="text-muted-foreground">{description}</p>}
+    return <div>
+        <div className="border-b border-border/70 px-4 pb-5 pt-7 md:px-8">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+                <div className="min-w-0 flex-1 basis-full sm:basis-64">
+                    {eyebrow && <p className="label-mono">{eyebrow}</p>}
+                    <h1 className="mt-1 text-2xl font-semibold tracking-tight">{title}</h1>
+                    {description && <p className="mt-1.5 text-sm text-muted-foreground">{description}</p>}
+                </div>
+                {actions && <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">{actions}</div>}
             </div>
-            {actions && <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">{actions}</div>}
         </div>
-        <div className="space-y-6">{children}</div>
-    </PageShell>;
+        <PageShell width={width}>
+            <div className="space-y-6">{children}</div>
+        </PageShell>
+    </div>;
 }
 
 /** A collection or settings section, with optional actions and search/filter controls. */
@@ -36,7 +47,7 @@ export function PageSection({ title, description, actions, toolbar, children }: 
     return <Card>
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-4 space-y-0">
             <div className="min-w-0 space-y-1.5">
-                <CardTitle>{title}</CardTitle>
+                <CardTitle className="text-base font-semibold tracking-tight">{title}</CardTitle>
                 {description && <CardDescription>{description}</CardDescription>}
             </div>
             {actions && <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">{actions}</div>}
