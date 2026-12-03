@@ -110,3 +110,44 @@ def test_namespace_function_name():
         namespace_function_name("", "ping", fallback="abcd1234")
         == "mcp__abcd1234__ping"
     )
+
+
+def test_validate_mcp_definition_custom_headers_default_empty():
+    cfg = validate_mcp_definition({"type": "mcp", "config": {"url": "https://x/mcp"}})
+    assert cfg["custom_headers"] == {}
+
+
+def test_validate_mcp_definition_custom_headers_ok():
+    cfg = validate_mcp_definition(
+        {
+            "type": "mcp",
+            "config": {
+                "url": "https://services.leadconnectorhq.com/mcp/",
+                "custom_headers": {" locationId ": " abc123 "},
+            },
+        }
+    )
+    assert cfg["custom_headers"] == {"locationId": "abc123"}
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [
+        {"Authorization": "Bearer x"},
+        {"cookie": "a=b"},
+        {"Host": "evil"},
+        {"Mcp-Session-Id": "x"},
+        {"bad header": "x"},
+        {"X-Ok": "line1\r\nX-Injected: 1"},
+        {f"X-H{i}": "v" for i in range(11)},
+        {"X-Long": "v" * 1025},
+    ],
+)
+def test_validate_mcp_definition_rejects_bad_custom_headers(headers):
+    with pytest.raises(McpDefinitionError):
+        validate_mcp_definition(
+            {
+                "type": "mcp",
+                "config": {"url": "https://x/mcp", "custom_headers": headers},
+            }
+        )

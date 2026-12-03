@@ -310,10 +310,44 @@ export function createCalculatorDefinition(): CalculatorToolDefinition {
 
 export const MCP_URL_PATTERN = /^https?:\/\//i;
 
+/**
+ * Parse "Name: value" lines into a header map. Blank lines are ignored.
+ * Returns an error string for the first malformed line.
+ */
+export function parseMcpHeaders(text: string): { headers: Record<string, string>; error: string | null } {
+    const headers: Record<string, string> = {};
+    for (const raw of text.split("\n")) {
+        const line = raw.trim();
+        if (!line) continue;
+        const idx = line.indexOf(":");
+        if (idx <= 0) {
+            return { headers, error: `Extra header "${line}" must look like Name: value` };
+        }
+        const name = line.slice(0, idx).trim();
+        const value = line.slice(idx + 1).trim();
+        if (!name || !value) {
+            return { headers, error: `Extra header "${line}" must look like Name: value` };
+        }
+        if (name.toLowerCase() === "authorization") {
+            return { headers, error: "Put the Authorization token in a Credential, not in Extra headers" };
+        }
+        headers[name] = value;
+    }
+    return { headers, error: null };
+}
+
+export function formatMcpHeaders(headers: Record<string, string> | null | undefined): string {
+    if (!headers) return "";
+    return Object.entries(headers)
+        .map(([name, value]) => `${name}: ${value}`)
+        .join("\n");
+}
+
 export function createMcpDefinition(
     url: string,
     credentialUuid: string,
     toolsFilterCsv: string,
+    headersText: string = "",
 ): McpToolDefinition {
     return {
         schema_version: 1,
@@ -323,6 +357,7 @@ export function createMcpDefinition(
             transport: "streamable_http" as const,
             url: url.trim(),
             credential_uuid: credentialUuid || null,
+            custom_headers: parseMcpHeaders(headersText).headers,
             tools_filter: toolsFilterCsv
                 .split(",")
                 .map((s) => s.trim())

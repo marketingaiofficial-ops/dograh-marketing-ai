@@ -59,9 +59,11 @@ import {
     DEFAULT_TRANSFER_AGENT_MESSAGE,
     DEFAULT_TRANSFER_INTRODUCTION_PROMPT,
     type EndCallMessageType,
+    formatMcpHeaders,
     getCategoryConfig,
     getToolTypeLabel,
     MCP_URL_PATTERN,
+    parseMcpHeaders,
     renderToolIcon,
     ruleRowsToContextMappingRules,
     type ToolCategory,
@@ -193,6 +195,7 @@ export default function ToolDetailPage() {
     const [mcpUrl, setMcpUrl] = useState("");
     const [mcpCredentialUuid, setMcpCredentialUuid] = useState("");
     const [mcpToolsFilter, setMcpToolsFilter] = useState("");
+    const [mcpHeaders, setMcpHeaders] = useState("");
 
     // Org-level recordings for audio dropdowns
     const [recordings, setRecordings] = useState<RecordingResponseSchema[]>([]);
@@ -323,11 +326,12 @@ export default function ToolDetailPage() {
         } else if (tool.category === "mcp") {
             // Populate MCP specific fields
             const config = tool.definition?.config as
-                | { url?: string; credential_uuid?: string | null; tools_filter?: string[] }
+                | { url?: string; credential_uuid?: string | null; tools_filter?: string[]; custom_headers?: Record<string, string> }
                 | undefined;
             if (config) {
                 setMcpUrl(config.url || "");
                 setMcpCredentialUuid(config.credential_uuid || "");
+                setMcpHeaders(formatMcpHeaders(config.custom_headers));
                 setMcpToolsFilter(
                     Array.isArray(config.tools_filter)
                         ? config.tools_filter.join(", ")
@@ -337,6 +341,7 @@ export default function ToolDetailPage() {
                 setMcpUrl("");
                 setMcpCredentialUuid("");
                 setMcpToolsFilter("");
+                setMcpHeaders("");
             }
         } else {
             // Populate HTTP API specific fields
@@ -563,6 +568,11 @@ export default function ToolDetailPage() {
                 setError("Please enter the MCP server URL");
                 return;
             }
+            const { error: headersError } = parseMcpHeaders(mcpHeaders);
+            if (headersError) {
+                setError(headersError);
+                return;
+            }
             if (!MCP_URL_PATTERN.test(mcpUrl.trim())) {
                 setError("MCP server URL must start with http:// or https://");
                 return;
@@ -719,7 +729,7 @@ export default function ToolDetailPage() {
                 requestBody = {
                     name,
                     description: description || undefined,
-                    definition: { ...createMcpDefinition(mcpUrl, mcpCredentialUuid, mcpToolsFilter), messages: serializeToolMessages(messages) },
+                    definition: { ...createMcpDefinition(mcpUrl, mcpCredentialUuid, mcpToolsFilter, mcpHeaders), messages: serializeToolMessages(messages) },
                 };
             } else if (tool.category === "transfer_agent") {
                 requestBody = {
@@ -1138,6 +1148,21 @@ const data = await response.json();`;
                                 label="Credential (Optional)"
                                 description="Select a credential for authenticating with the MCP server, or leave empty for no auth."
                             />
+
+                            <div className="space-y-2">
+                                <Label htmlFor="mcp-headers">Extra Headers (Optional)</Label>
+                                <Textarea
+                                    id="mcp-headers"
+                                    value={mcpHeaders}
+                                    onChange={(e) => setMcpHeaders(e.target.value)}
+                                    placeholder="locationId: your-location-id"
+                                    rows={2}
+                                    className="font-mono text-sm"
+                                />
+                                <p className="text-xs text-muted-foreground">
+                                    One header per line, like <code>locationId: abc123</code>. For GoHighLevel, put your Location ID here. Keep tokens in the Credential above.
+                                </p>
+                            </div>
 
                             <div className="space-y-2">
                                 <Label htmlFor="mcp-tools-filter">Tools Filter (Optional)</Label>

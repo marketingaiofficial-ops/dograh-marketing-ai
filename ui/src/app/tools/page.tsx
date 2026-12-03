@@ -34,6 +34,7 @@ import {
     SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Textarea } from "@/components/ui/textarea";
 import { detailFromError } from "@/lib/apiError";
 import { useAuth } from "@/lib/auth";
 
@@ -43,6 +44,7 @@ import {
     createTransferAgentDefinition,
     getCategoryConfig,
     MCP_URL_PATTERN,
+    parseMcpHeaders,
     renderToolIcon,
     TOOL_CATEGORIES,
     type ToolCategory,
@@ -73,6 +75,7 @@ export default function ToolsPage() {
     const [mcpUrl, setMcpUrl] = useState("");
     const [mcpCredentialUuid, setMcpCredentialUuid] = useState("");
     const [mcpToolsFilter, setMcpToolsFilter] = useState("");
+    const [mcpHeaders, setMcpHeaders] = useState("");
 
     // Redirect if not authenticated
     useEffect(() => {
@@ -161,6 +164,13 @@ export default function ToolsPage() {
             setCreateError("MCP server URL must start with http:// or https://");
             return;
         }
+        if (newToolCategory === "mcp") {
+            const { error: headersError } = parseMcpHeaders(mcpHeaders);
+            if (headersError) {
+                setCreateError(headersError);
+                return;
+            }
+        }
 
         try {
             setIsCreating(true);
@@ -171,7 +181,7 @@ export default function ToolsPage() {
 
             let definition: ToolDefinition;
             if (newToolCategory === "mcp") {
-                definition = createMcpDefinition(mcpUrl, mcpCredentialUuid, mcpToolsFilter);
+                definition = createMcpDefinition(mcpUrl, mcpCredentialUuid, mcpToolsFilter, mcpHeaders);
             } else if (newToolCategory === "transfer_agent") {
                 definition = createTransferAgentDefinition({
                     workflow_id: Number(newTransferAgentWorkflowId),
@@ -210,6 +220,7 @@ export default function ToolsPage() {
                 setMcpUrl("");
                 setMcpCredentialUuid("");
                 setMcpToolsFilter("");
+                setMcpHeaders("");
                 // Navigate to the new tool's detail page
                 router.push(`/tools/${response.data.tool_uuid}`);
             }
@@ -524,6 +535,7 @@ export default function ToolsPage() {
                     setMcpUrl("");
                     setMcpCredentialUuid("");
                     setMcpToolsFilter("");
+                    setMcpHeaders("");
                 }
             }}>
                 <DialogContent>
@@ -648,6 +660,20 @@ export default function ToolsPage() {
                                     label="Credential (Optional)"
                                     description="Select a credential for authenticating with the MCP server, or leave empty for no auth."
                                 />
+                                <div className="grid gap-2">
+                                    <Label htmlFor="mcp-headers">Extra Headers (Optional)</Label>
+                                    <Textarea
+                                        id="mcp-headers"
+                                        value={mcpHeaders}
+                                        onChange={(e) => setMcpHeaders(e.target.value)}
+                                        placeholder="locationId: your-location-id"
+                                        rows={2}
+                                        className="font-mono text-sm"
+                                    />
+                                    <p className="text-xs text-muted-foreground">
+                                        One header per line, like <code>locationId: abc123</code>. For GoHighLevel, put your Location ID here. Keep tokens in the Credential above.
+                                    </p>
+                                </div>
                                 <div className="grid gap-2">
                                     <Label htmlFor="mcp-tools-filter">Tools Filter (Optional)</Label>
                                     <Input

@@ -3312,6 +3312,14 @@ export type McpToolConfig = {
      */
     credential_uuid?: string | null;
     /**
+     * Custom Headers
+     *
+     * Extra non-secret HTTP headers sent to the MCP server on every request, e.g. {'locationId': 'abc123'} for GoHighLevel. Put secrets in the credential, not here.
+     */
+    custom_headers?: {
+        [key: string]: string;
+    };
+    /**
      * Tools Filter
      *
      * Allowlist of MCP tool names to expose. Empty exposes all tools.

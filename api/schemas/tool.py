@@ -8,6 +8,7 @@ when the same schema is surfaced through MCP or SDK authoring flows.
 
 from __future__ import annotations
 
+import re
 from datetime import datetime
 from typing import Annotated, Any, Literal
 
@@ -455,6 +456,25 @@ class TransferCallConfig(BaseModel):
         return self
 
 
+MAX_MCP_CUSTOM_HEADERS = 10
+_HEADER_NAME_RE = re.compile(r"[A-Za-z0-9!#$%&'*+.^_`|~-]{1,128}")
+# Transport-managed or auth headers: auth must come from a credential so the
+# secret is encrypted at rest and never echoed back in tool definitions.
+_RESERVED_MCP_HEADERS = {
+    "authorization",
+    "proxy-authorization",
+    "cookie",
+    "host",
+    "content-length",
+    "content-type",
+    "transfer-encoding",
+    "connection",
+    "accept",
+    "mcp-session-id",
+    "mcp-protocol-version",
+}
+
+
 class McpToolConfig(BaseModel):
     """Configuration for a customer MCP server tool definition."""
 
@@ -472,6 +492,18 @@ class McpToolConfig(BaseModel):
         json_schema_extra=_llm_hint(
             "Use a credential_uuid returned by list_credentials. Credentials are "
             "created by the user in the UI."
+        ),
+    )
+    custom_headers: dict[str, str] = Field(
+        default_factory=dict,
+        description=(
+            "Extra non-secret HTTP headers sent to the MCP server on every "
+            "request, e.g. {'locationId': 'abc123'} for GoHighLevel. Put "
+            "secrets in the credential, not here."
+        ),
+        json_schema_extra=_llm_hint(
+            "Only for non-secret routing headers the server requires in "
+            "addition to the credential (e.g. GoHighLevel's locationId)."
         ),
     )
     tools_filter: list[str] = Field(
@@ -514,6 +546,33 @@ class McpToolConfig(BaseModel):
         if not all(isinstance(tool_name, str) for tool_name in v):
             raise ValueError("config.tools_filter must be a list of strings")
         return v
+
+    @field_validator("custom_headers")
+    @classmethod
+    def validate_custom_headers(cls, v: dict[str, str]) -> dict[str, str]:
+        if len(v) > MAX_MCP_CUSTOM_HEADERS:
+            raise ValueError(
+                f"config.custom_headers allows at most {MAX_MCP_CUSTOM_HEADERS} headers"
+            )
+        cleaned: dict[str, str] = {}
+        for name, value in v.items():
+            name = name.strip() if isinstance(name, str) else name
+            if not isinstance(name, str) or not _HEADER_NAME_RE.fullmatch(name):
+                raise ValueError(f"config.custom_headers: invalid header name {name!r}")
+            if name.lower() in _RESERVED_MCP_HEADERS:
+                raise ValueError(
+                    f"config.custom_headers: header {name!r} cannot be set here"
+                )
+            if not isinstance(value, str) or any(c in value for c in "\r\n\x00"):
+                raise ValueError(
+                    f"config.custom_headers: invalid value for header {name!r}"
+                )
+            if len(value) > 1024:
+                raise ValueError(
+                    f"config.custom_headers: value for {name!r} is too long"
+                )
+            cleaned[name] = value.strip()
+        return cleaned
 
 
 class ToolMessageText(BaseModel):
