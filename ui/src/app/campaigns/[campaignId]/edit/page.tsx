@@ -325,7 +325,8 @@ export default function EditCampaignPage() {
                     <ArrowLeft className="h-4 w-4 mr-2" />
                     Back to Campaign
                 </Button>
-                <h1 className="mb-2 text-2xl font-semibold tracking-tight">Edit Campaign</h1>
+                <p className="label-mono">edit campaign</p>
+                <h1 className="mb-2 mt-1 text-2xl font-semibold tracking-tight">Edit Campaign</h1>
                 <p className="text-muted-foreground">Modify campaign settings</p>
             </div>
 

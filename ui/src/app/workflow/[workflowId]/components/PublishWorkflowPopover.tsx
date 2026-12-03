@@ -65,7 +65,7 @@ export function PublishWorkflowPopover({ workflowId, canPublish, onPublished }: 
                     type="button"
                     disabled={!canPublish || publishing}
                     variant="outline"
-                    className="border-[#3a3a3a] bg-transparent hover:bg-[#2a2a2a] text-white px-4"
+                    className="border-border bg-transparent hover:bg-accent text-foreground px-4"
                 >
                     <Rocket className="w-4 h-4 mr-2" />
                     Publish
@@ -77,11 +77,11 @@ export function PublishWorkflowPopover({ workflowId, canPublish, onPublished }: 
                 sideOffset={8}
                 aria-labelledby="publish-version-title"
                 aria-describedby="publish-version-hint"
-                className="w-80 max-w-[calc(100vw-2rem)] space-y-3 border-[#3a3a3a] bg-[#1a1a1a] text-white"
+                className="w-80 max-w-[calc(100vw-2rem)] space-y-3 border-border bg-popover text-foreground"
             >
                 <div className="space-y-1">
                     <h3 id="publish-version-title" className="text-sm font-medium">Publish version</h3>
-                    <p id="publish-version-hint" className="text-xs text-gray-400">Add optional notes for Version History.</p>
+                    <p id="publish-version-hint" className="text-xs text-muted-foreground">Add optional notes for Version History.</p>
                 </div>
                 <form onSubmit={handlePublish} className="space-y-3">
                     <VersionMetadataFields
@@ -95,7 +95,7 @@ export function PublishWorkflowPopover({ workflowId, canPublish, onPublished }: 
                     {!canPublish && <p className="text-sm text-yellow-400">Save your draft and resolve validation errors before publishing.</p>}
                     <div className="flex justify-end gap-2">
                         <Button type="button" size="sm" variant="ghost" disabled={publishing} onClick={() => setOpen(false)}>Cancel</Button>
-                        <Button type="submit" size="sm" disabled={publishing || !canPublish} className="bg-teal-600 text-white hover:bg-teal-700">
+                        <Button type="submit" size="sm" disabled={publishing || !canPublish} className="bg-primary text-primary-foreground hover:bg-primary/90">
                             {publishing ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> : <Rocket className="mr-2 h-4 w-4" />}
                             {publishing ? "Publishing…" : "Publish version"}
                         </Button>
