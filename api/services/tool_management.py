@@ -183,6 +183,7 @@ async def populate_discovered_tools(
                 credential=credential,
                 timeout_secs=cfg["timeout_secs"],
                 sse_read_timeout_secs=cfg["sse_read_timeout_secs"],
+                custom_headers=cfg.get("custom_headers") or {},
             )
         except asyncio.CancelledError:
             raise
@@ -409,6 +410,7 @@ async def refresh_mcp_tool_for_user(
             credential=credential,
             timeout_secs=cfg["timeout_secs"],
             sse_read_timeout_secs=cfg["sse_read_timeout_secs"],
+            custom_headers=cfg.get("custom_headers") or {},
         )
     except Exception as e:  # noqa: BLE001
         logger.warning(f"MCP refresh discovery failed: {e}")
