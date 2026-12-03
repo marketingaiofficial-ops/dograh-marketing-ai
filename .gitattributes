@@ -1,0 +1,13 @@
+# Files that run inside the Linux containers must keep LF line endings, even
+# when the repository is checked out on Windows (core.autocrlf=true). A CRLF
+# shebang makes the API container exit 127 with "env: 'bash\r'".
+*.sh         text eol=lf
+*.bash       text eol=lf
+*.py         text eol=lf
+Dockerfile   text eol=lf
+Dockerfile.* text eol=lf
+*.conf       text eol=lf
+*.yaml       text eol=lf
+*.yml        text eol=lf
+
+# PowerShell scripts are run on Windows; leave their line endings to git.
