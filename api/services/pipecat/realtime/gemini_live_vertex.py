@@ -36,6 +36,7 @@ class DograhGeminiLiveVertexLLMService(
     """Vertex AI variant of Gemini Live with Dograh integration quirks."""
 
     _get_credentials = staticmethod(get_google_credentials)
+    _CONTEXT_UPDATE_DOCUMENTED_FOR_3_8 = True
 
     async def _connection_task_handler(self, config: LiveConnectConfig):
         # Live's SDK refreshes synchronously inside connect(), including on
