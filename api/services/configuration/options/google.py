@@ -28,7 +28,8 @@ GOOGLE_REALTIME_MODELS = (
     "gemini-3.1-flash-live-preview",
 )
 GOOGLE_REALTIME_VOICES = ("Puck", "Charon", "Kore", "Fenrir", "Aoede")
-GOOGLE_REALTIME_LANGUAGES = (
+# Languages every Gemini Live audio model speaks.
+_GEMINI_LIVE_BASE_LANGUAGES = (
     "ar",
     "bn",
     "de",
@@ -55,10 +56,24 @@ GOOGLE_REALTIME_LANGUAGES = (
     "vi",
     "zh",
 )
+# Gemini 3.8 Live adds more languages, including these Indian ones
+# (Google's "Additional languages supported by Gemini 3.8 Live" table).
+GOOGLE_REALTIME_LANGUAGES = (
+    *_GEMINI_LIVE_BASE_LANGUAGES,
+    "en-IN",
+    "kok",
+    "mai",
+    "ne",
+    "or",
+    "pa",
+    "sd",
+    "ur",
+)
 
 GOOGLE_VERTEX_REALTIME_MODELS = ("google/gemini-live-2.5-flash-native-audio",)
 GOOGLE_VERTEX_REALTIME_VOICES = GOOGLE_REALTIME_VOICES
-GOOGLE_VERTEX_REALTIME_LANGUAGES = GOOGLE_REALTIME_LANGUAGES
+# The Vertex default model is Gemini 2.5 native audio, which lacks the 3.8 extras.
+GOOGLE_VERTEX_REALTIME_LANGUAGES = _GEMINI_LIVE_BASE_LANGUAGES
 
 GOOGLE_STT_MODELS = ("latest_long", "latest_short", "chirp_3")
 # Docs-derived from Google Cloud Speech-to-Text V2 supported languages.

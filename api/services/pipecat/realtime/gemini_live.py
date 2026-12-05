@@ -62,7 +62,23 @@ IN_SESSION_NODE_UPDATES_ENV = "GEMINI_LIVE_IN_SESSION_NODE_UPDATES"
 
 # Indian languages are routinely mixed with English on calls ("Hinglish").
 _INDIAN_LANGUAGE_BASES = frozenset(
-    {"as", "bn", "gu", "hi", "kn", "ml", "mr", "or", "pa", "ta", "te", "ur"}
+    {
+        "as",
+        "bn",
+        "gu",
+        "hi",
+        "kn",
+        "kok",
+        "mai",
+        "ml",
+        "mr",
+        "or",
+        "pa",
+        "sd",
+        "ta",
+        "te",
+        "ur",
+    }
 )
 
 
