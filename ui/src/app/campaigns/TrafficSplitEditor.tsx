@@ -29,6 +29,7 @@ export default function TrafficSplitEditor({ value, onChange, disabled = false, 
 }) {
     const { user, loading } = useAuth();
     const [agents, setAgents] = useState<WorkflowSummaryResponse[]>([]);
+    const [archivedAgents, setArchivedAgents] = useState<WorkflowSummaryResponse[]>([]);
     const [agentsLoading, setAgentsLoading] = useState(true);
     const [versions, setVersions] = useState<Record<number, WorkflowVersionSummaryResponse[]>>({});
     const [agentError, setAgentError] = useState<string | null>(null);
@@ -41,10 +42,18 @@ export default function TrafficSplitEditor({ value, onChange, disabled = false, 
         let cancelled = false;
         setAgentError(null);
         setAgentsLoading(true);
-        getWorkflowsSummaryApiV1WorkflowSummaryGet({ query: { status: 'active,archived' } }).then(response => {
+        Promise.all([
+            getWorkflowsSummaryApiV1WorkflowSummaryGet({ query: { status: 'active' } }),
+            getWorkflowsSummaryApiV1WorkflowSummaryGet({ query: { status: 'archived' } }),
+        ]).then(([active, archived]) => {
             if (cancelled) return;
-            if (response.error) setAgentError(detailFromError(response.error, 'Failed to load agents'));
-            else setAgents(response.data ?? []);
+            const failed = active.error ?? archived.error;
+            if (failed) {
+                setAgentError(detailFromError(failed, 'Failed to load agents'));
+                return;
+            }
+            setAgents(active.data ?? []);
+            setArchivedAgents(archived.data ?? []);
         }).catch(() => { if (!cancelled) setAgentError('Failed to load agents'); })
             .finally(() => { if (!cancelled) setAgentsLoading(false); });
         return () => { cancelled = true; };
@@ -66,6 +75,13 @@ export default function TrafficSplitEditor({ value, onChange, disabled = false, 
         return () => { cancelled = true; };
     }, [ids, loading, user, retry]);
 
+    // Archived agents are offered only when a variant already uses one, so editing an old campaign still shows its choice.
+    const usedIds = new Set(value.map(v => v.workflow_id));
+    const agentOptions = [
+        ...agents.map(agent => ({ id: agent.id, label: `${agent.name} (#${agent.id})` })),
+        ...archivedAgents.filter(agent => usedIds.has(agent.id) && !agents.some(a => a.id === agent.id))
+            .map(agent => ({ id: agent.id, label: `${agent.name} (#${agent.id}) (archived)` })),
+    ];
     const total = value.reduce((sum, v) => sum + v.weight, 0);
     const validationError = value.length > 1 || value[0]?.workflow_id ? trafficSplitError(value) : null;
     const update = (index: number, patch: Partial<TrafficVariantRequest>) => onChange(value.map((v, i) => i === index ? { ...v, ...patch } : v));
@@ -80,7 +96,7 @@ export default function TrafficSplitEditor({ value, onChange, disabled = false, 
                     <Select disabled={disabled} value={variant.workflow_id ? String(variant.workflow_id) : ''} onValueChange={id => update(index, { workflow_id: Number(id), workflow_definition_id: null })}>
                         <SelectTrigger id={`split-agent-${index}`}><SelectValue placeholder="Choose an agent" /></SelectTrigger>
                         <SelectContent>
-                            {agentsLoading ? <SelectItem value="loading" disabled>Loading agents…</SelectItem> : agents.length === 0 ? <SelectItem value="empty" disabled>No agents found</SelectItem> : agents.map(agent => <SelectItem key={agent.id} value={String(agent.id)}>{agent.name} (#{agent.id})</SelectItem>)}
+                            {agentsLoading ? <SelectItem value="loading" disabled>Loading agents…</SelectItem> : agentOptions.length === 0 ? <SelectItem value="empty" disabled>No agents found</SelectItem> : agentOptions.map(agent => <SelectItem key={agent.id} value={String(agent.id)}>{agent.label}</SelectItem>)}
                         </SelectContent>
                     </Select>
                 </div>
