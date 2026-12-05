@@ -103,9 +103,10 @@ class DograhGeminiLiveLLMService(RealtimeConversationMixin, GeminiLiveLLMService
     # ``DograhGeminiLiveVertexLLMService`` inherits this via MRO.
     adapter_class = DograhGeminiLiveJSONSchemaAdapter
 
-    # Vertex documents in-session context updates for Gemini 3.8 Live; the
-    # Gemini Developer API documents them from Gemini 4 Live.
-    _CONTEXT_UPDATE_DOCUMENTED_FOR_3_8 = False
+    # Vertex documents in-session context updates for Gemini 3.8 Live, and a
+    # Dec 2026 live check confirmed them on the Developer API's gemini-3.8-live
+    # too. The extended-thinking variant stays on reconnect (unverified).
+    _CONTEXT_UPDATE_SUPPORTED_FOR_3_8 = True
 
     @property
     def opening_input_ready(self) -> bool:
@@ -188,7 +189,7 @@ class DograhGeminiLiveLLMService(RealtimeConversationMixin, GeminiLiveLLMService
             return True
         model = assert_given(self._settings.model) or ""
         return (
-            self._CONTEXT_UPDATE_DOCUMENTED_FOR_3_8
+            self._CONTEXT_UPDATE_SUPPORTED_FOR_3_8
             and version == (3, 8)
             and "thinking" not in model
         )

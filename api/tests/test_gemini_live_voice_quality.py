@@ -81,7 +81,8 @@ async def test_connection_pins_input_transcription_language(monkeypatch):
 @pytest.mark.parametrize(
     ("cls", "model", "env", "expected"),
     [
-        (_Service, "gemini-3.8-live", None, False),
+        (_Service, "gemini-3.8-live", None, True),
+        (_Service, "gemini-3.8-live-extended-thinking", None, False),
         (_Service, "gemini-4-live", None, True),
         (_Service, "gemini-3.8-live", "on", True),
         (_Service, "gemini-4-live", "off", False),
