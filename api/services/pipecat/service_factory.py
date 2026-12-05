@@ -770,7 +770,7 @@ def create_stt_service(
         return SarvamSTTService(
             api_key=user_config.stt.api_key,
             settings=SarvamSTTSettings(
-                model=user_config.stt.model,
+                model=_migrate_retired_sarvam_stt_model(user_config.stt.model),
                 **configurable_settings,
             ),
             sample_rate=audio_config.transport_in_sample_rate,
@@ -1363,6 +1363,21 @@ def create_tts_service(
         raise HTTPException(
             status_code=400, detail=f"Invalid TTS provider {user_config.tts.provider}"
         )
+
+
+def _migrate_retired_sarvam_stt_model(model: str | None) -> str:
+    """Upgrade saved Sarvam STT configs that name a retired model.
+
+    Dograh used to default to ``saarika:v2.5``, which Sarvam retired and
+    pipecat's SarvamSTTService rejects at construction, failing the call.
+    """
+    if not model or model.startswith("saarika") or model == "saaras:v2.5":
+        if model:
+            logger.warning(
+                f"Sarvam STT model '{model}' is retired; using 'saaras:v4' instead"
+            )
+        return "saaras:v4"
+    return model
 
 
 def _migrate_deprecated_google_model(model: str) -> str:

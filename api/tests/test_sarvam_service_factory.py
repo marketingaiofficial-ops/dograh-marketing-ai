@@ -317,3 +317,40 @@ class TestSarvamTTSServiceFactory:
         kwargs = mock_service.call_args.kwargs
         assert kwargs["settings"].model == "bulbul:v3"
         assert kwargs["settings"].voice == "shubh"
+
+
+@pytest.mark.parametrize(
+    ("stored_model", "expected_model"),
+    [
+        ("saarika:v2.5", "saaras:v4"),
+        ("saarika:v2", "saaras:v4"),
+        (None, "saaras:v4"),
+        ("saaras:v3", "saaras:v3"),
+        ("saaras:v4", "saaras:v4"),
+    ],
+)
+def test_sarvam_stt_retired_models_upgrade(stored_model, expected_model):
+    user_config = SimpleNamespace(
+        stt=SimpleNamespace(
+            provider=ServiceProviders.SARVAM.value,
+            model=stored_model,
+            api_key="test-key",
+            language="hi-IN",
+        )
+    )
+    audio_config = AudioConfig(
+        transport_in_sample_rate=8000, transport_out_sample_rate=8000
+    )
+
+    with patch("api.services.pipecat.service_factory.SarvamSTTService") as mock:
+        create_stt_service(user_config, audio_config)
+
+    assert mock.call_args.kwargs["settings"].model == expected_model
+
+
+def test_sarvam_stt_default_model_is_constructible():
+    from pipecat.services.sarvam.stt import MODEL_CONFIGS
+
+    from api.services.configuration.registry import SarvamSTTConfiguration
+
+    assert SarvamSTTConfiguration.model_fields["model"].default in MODEL_CONFIGS
