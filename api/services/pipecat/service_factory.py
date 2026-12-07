@@ -1260,13 +1260,17 @@ def create_tts_service(
                 ),
                 pronunciation_dict=getattr(user_config.tts, "pronunciation_dict", None)
                 or None,
-                language_boost=_minimax_language_boost(
-                    getattr(user_config.tts, "language", None)
-                ),
             ),
             "skip_text_types": ["recording_router", "recording"],
             "silence_time_s": 1.0,
         }
+        # Only set when the agent picks a language, so existing agents send
+        # exactly the same request as before.
+        language_boost = _minimax_language_boost(
+            getattr(user_config.tts, "language", None)
+        )
+        if language_boost:
+            service_kwargs["settings"].language_boost = language_boost
         cache = get_speech_cache(organization_id, enabled=tts_cache_enabled)
         if cache:
             return MiniMaxCachingWebsocketTTSService(

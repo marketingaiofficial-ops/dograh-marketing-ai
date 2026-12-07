@@ -1869,8 +1869,9 @@ class CambTTSConfiguration(BaseTTSConfiguration):
 RIME_TTS_MODELS = ["arcana", "mistv3", "mistv2", "mist"]
 RIME_TTS_LANGUAGES = ["en", "de", "fr", "es", "hi"]
 # https://docs.rime.ai/docs/voices (Mist v3) and the 2026-02-05 changelog (Arcana v3)
-RIME_ARCANA_TTS_LANGUAGES = ["en", "de", "es", "fr", "he", "ja", "pt"]
-RIME_MISTV3_TTS_LANGUAGES = ["en", "de", "es", "fr"]
+# Each list keeps every language offered before, so nothing disappears.
+RIME_ARCANA_TTS_LANGUAGES = [*RIME_TTS_LANGUAGES, "he", "ja", "pt"]
+RIME_MISTV3_TTS_LANGUAGES = list(RIME_TTS_LANGUAGES)
 
 
 @register_tts(provider=RIME_PROVIDER)
@@ -2674,7 +2675,7 @@ class GladiaSTTConfiguration(BaseSTTConfiguration):
 class SonioxSTTConfiguration(BaseSTTConfiguration):
     provider: Literal[ServiceProviders.SONIOX] = ServiceProviders.SONIOX
     model: str = Field(
-        default="stt-rt-v6",
+        default="stt-rt-v5",
         description="Soniox real-time STT model.",
         json_schema_extra={"examples": SONIOX_STT_MODELS, "allow_custom_input": True},
     )
