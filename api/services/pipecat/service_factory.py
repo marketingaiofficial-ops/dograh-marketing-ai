@@ -1,6 +1,7 @@
 import hashlib
 import json
 import re
+from datetime import UTC, date, datetime
 from functools import wraps
 from typing import TYPE_CHECKING, Any, cast
 from urllib.parse import urlencode, urlparse, urlunparse
@@ -21,6 +22,12 @@ from api.services.configuration.options import (
     DEEPGRAM_DEFAULT_ENDPOINTING_MS,
     DEEPGRAM_FLUX_MODELS,
     GOOGLE_VERTEX_DEFAULT_LOCATION,
+)
+from api.services.configuration.options.sarvam import (
+    SARVAM_DEFAULT_LLM_BASE_URLS,
+    SARVAM_LLM_VOICE_REASONING_EFFORT,
+    SARVAM_RUNTIME_LLM_MODELS,
+    SARVAM_V1_LLM_MODELS,
 )
 from api.services.configuration.registry import (
     ATLASCLOUD_API_BASE_URL,
@@ -362,7 +369,28 @@ class OpenRouterLLMService(OpenAISpokenToolCallMixin, BaseOpenRouterLLMService):
 
 
 class SarvamLLMService(OpenAISpokenToolCallMixin, BaseSarvamLLMService):
-    """Sarvam streaming service with spoken-tool recovery."""
+    """Sarvam streaming service with spoken-tool recovery.
+
+    Accepts every chat model Sarvam currently serves, not only the ones the
+    pinned pipecat release knows about, so a client's model choice never fails
+    at pipeline start.
+    """
+
+    _SUPPORTED_MODELS = BaseSarvamLLMService._SUPPORTED_MODELS | (
+        SARVAM_RUNTIME_LLM_MODELS
+    )
+    _REASONING_MODELS = BaseSarvamLLMService._REASONING_MODELS | frozenset(
+        SARVAM_LLM_VOICE_REASONING_EFFORT
+    )
+    _VISION_MODELS = BaseSarvamLLMService._VISION_MODELS | frozenset(
+        {
+            "glm5.3-flash",
+            "deepseekv4.1-flash-1017",
+            "deepseekv4.1-flash-1017-interactive",
+            "kimi-k3.1-pro",
+            "qwen38-27b",
+        }
+    )
 
 
 class SpeachesLLMService(OpenAISpokenToolCallMixin, BaseSpeachesLLMService):
@@ -1401,6 +1429,40 @@ def _migrate_deprecated_google_model(model: str) -> str:
 _GPT5_MINIMAL_EFFORT_MODEL = re.compile(r"gpt-5(?:-mini|-nano)?(?:-\d{4}-\d{2}-\d{2})?")
 
 
+# OpenAI shuts these chat models down on the given date (UTC). After that,
+# a saved agent that names one is moved to gpt-6-luna, the only current
+# OpenAI model that accepts function tools on Chat Completions (with
+# reasoning off), so the call keeps working instead of failing at the first
+# reply. https://developers.openai.com/api/docs/deprecations
+_OPENAI_RETIRED_CHAT_MODELS = {
+    "gpt-5": date(2026, 12, 11),
+    "gpt-5-mini": date(2026, 12, 11),
+    "gpt-5-nano": date(2026, 12, 11),
+    "o3": date(2026, 12, 11),
+    "gpt-4.1": date(2027, 1, 14),
+    "gpt-4.1-mini": date(2027, 1, 14),
+    "gpt-4.1-nano": date(2026, 10, 23),
+    "o3-mini": date(2026, 10, 23),
+    "o4-mini": date(2026, 10, 23),
+    "gpt-4-turbo": date(2026, 10, 23),
+    "gpt-3.5-turbo": date(2026, 10, 23),
+}
+_OPENAI_CHAT_REPLACEMENT = "gpt-6-luna"
+
+
+def _migrate_retired_openai_chat_model(model: str, today: date | None = None) -> str:
+    """Move a saved OpenAI chat model past its shutdown date to its replacement."""
+    base = re.sub(r"-\d{4}-\d{2}-\d{2}$", "", model)
+    shutdown = _OPENAI_RETIRED_CHAT_MODELS.get(base)
+    if shutdown and (today or datetime.now(UTC).date()) >= shutdown:
+        logger.warning(
+            f"OpenAI model '{model}' was shut down on {shutdown}; "
+            f"using '{_OPENAI_CHAT_REPLACEMENT}' instead"
+        )
+        return _OPENAI_CHAT_REPLACEMENT
+    return model
+
+
 def _gpt5_reasoning_effort(model: str) -> str:
     """Lowest reasoning effort the model accepts alongside function tools."""
     base = model.rsplit("/", 1)[-1]
@@ -1477,6 +1539,21 @@ def create_llm_service_from_provider(
         if base_url:
             _validate_runtime_service_url(base_url, "base_url")
             kwargs["base_url"] = base_url
+        if provider == ServiceProviders.OPENAI.value and (
+            not base_url or base_url.rstrip("/") == "https://api.openai.com/v1"
+        ):
+            model = _migrate_retired_openai_chat_model(model)
+        if "gpt-6" in model:
+            # GPT-6 models accept function tools on Chat Completions only with
+            # reasoning off, and take no sampling settings.
+            return OpenAILLMService(
+                enable_direct_mode=enable_direct_mode,
+                api_key=api_key,
+                settings=OpenAILLMSettings(
+                    model=model, extra={"reasoning_effort": "none"}
+                ),
+                **kwargs,
+            )
         if "gpt-5" in model:
             return OpenAILLMService(
                 enable_direct_mode=enable_direct_mode,
@@ -1628,14 +1705,25 @@ def create_llm_service_from_provider(
             ),
         )
     elif provider == ServiceProviders.SARVAM.value:
+        # Sarvam's /v1 chat API serves only its own two models; the open-weight
+        # models are served on /v2. Saved connections default to the /v1 URL,
+        # so move Sarvam's own URL to /v2 for those models. A custom proxy URL
+        # is used as given.
         base_url = base_url or "https://api.sarvam.ai/v1"
+        if (
+            base_url.rstrip("/") in SARVAM_DEFAULT_LLM_BASE_URLS
+            and model not in SARVAM_V1_LLM_MODELS
+        ):
+            base_url = "https://api.sarvam.ai/v2"
         _validate_runtime_service_url(base_url, "base_url")
+        reasoning_effort = SARVAM_LLM_VOICE_REASONING_EFFORT.get(model)
         return SarvamLLMService(
             enable_direct_mode=enable_direct_mode,
             api_key=api_key,
             base_url=base_url,
             settings=SarvamLLMSettings(
                 model=model,
+                **({"reasoning_effort": reasoning_effort} if reasoning_effort else {}),
                 **sampling_settings,
             ),
         )

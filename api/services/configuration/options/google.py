@@ -13,9 +13,16 @@ GOOGLE_VERTEX_DEFAULT_LOCATION = "global"
 # claims more than we can keep true.
 GOOGLE_VERTEX_LOCATIONS = (GOOGLE_VERTEX_DEFAULT_LOCATION, "eu", "us")
 
+# Current AI Studio text models: https://aistudio.google.com/docs/models
 GOOGLE_MODELS = (
     "gemini-3.5-flash",
     "gemini-3.5-flash-lite",
+    "gemini-3.8-flash",
+    "gemini-3.6-flash",
+    "gemini-3.1-flash-lite",
+    "gemini-4-carbon",
+    "gemini-4-neon",
+    "gemini-4-hydrogen",
 )
 GOOGLE_VERTEX_MODELS = (
     "gemini-3.1-flash-lite",
@@ -25,6 +32,7 @@ GOOGLE_VERTEX_MODELS = (
 
 GOOGLE_REALTIME_MODELS = (
     "gemini-3.8-live",
+    "gemini-4-live",
     "gemini-3.1-flash-live-preview",
 )
 GOOGLE_REALTIME_VOICES = ("Puck", "Charon", "Kore", "Fenrir", "Aoede")

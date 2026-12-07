@@ -500,12 +500,15 @@ AWS_NOVA_SONIC_PROVIDER = Provider(
     ),
 )
 
+# OpenAI shuts gpt-5/-mini/-nano down on 2026-12-11 and gpt-4.1/-mini on
+# 2027-01-14. gpt-6-luna is the current model that accepts function tools on
+# Chat Completions; gpt-6.1-terra and gpt-6.2-* need the Responses API for
+# tools, which Dograh doesn't use, so they are not offered.
+# https://developers.openai.com/api/docs/deprecations
 OPENAI_MODELS = [
     "gpt-4.1",
     "gpt-4.1-mini",
-    "gpt-5",
-    "gpt-5-mini",
-    "gpt-5-nano",
+    "gpt-6-luna",
 ]
 
 ATLASCLOUD_API_BASE_URL = "https://api.atlascloud.ai/v1"
@@ -519,9 +522,12 @@ HOPPER_MODELS = [
     "gemma-4-31b",
 ]
 
+# Groq production chat models: https://console.groq.com/docs/models
 GROQ_MODELS = [
     "llama-3.3-70b-versatile",
     "openai/gpt-oss-120b",
+    "openai/gpt-oss-20b",
+    "llama-3.1-8b-instant",
 ]
 OPENROUTER_MODELS = [
     "openai/gpt-4.1",
