@@ -28,6 +28,8 @@ GOOGLE_VERTEX_MODELS = (
     "gemini-3.1-flash-lite",
     "gemini-3.5-flash",
     "gemini-3.5-flash-lite",
+    "gemini-3.6-flash",
+    "gemini-3.8-flash",
 )
 
 GOOGLE_REALTIME_MODELS = (
@@ -130,7 +132,10 @@ GOOGLE_REALTIME_LANGUAGES = tuple(
     )
 )
 
-GOOGLE_VERTEX_REALTIME_MODELS = ("google/gemini-live-2.5-flash-native-audio",)
+GOOGLE_VERTEX_REALTIME_MODELS = (
+    "google/gemini-live-2.5-flash-native-audio",
+    "google/gemini-3.8-live",
+)
 GOOGLE_VERTEX_REALTIME_VOICES = GOOGLE_REALTIME_VOICES
 # The Vertex default model is Gemini 2.5 native audio, which lacks the 3.8 extras.
 GOOGLE_VERTEX_REALTIME_LANGUAGES = _GEMINI_LIVE_BASE_LANGUAGES

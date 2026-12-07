@@ -1207,6 +1207,12 @@ class GoogleVertexRealtimeLLMConfiguration(BaseLLMConfiguration):
         json_schema_extra={
             "examples": GOOGLE_VERTEX_REALTIME_LANGUAGES,
             "allow_custom_input": True,
+            "model_options": {
+                "google/gemini-live-2.5-flash-native-audio": list(
+                    GOOGLE_VERTEX_REALTIME_LANGUAGES
+                ),
+                "google/gemini-3.8-live": list(GOOGLE_REALTIME_LANGUAGES),
+            },
         },
     )
     project_id: str = Field(description="Google Cloud project ID for Vertex AI.")
@@ -1637,7 +1643,7 @@ class DograhTTSService(BaseTTSConfiguration):
 
 
 CARTESIA_TTS_MODELS = ["sonic-3.6", "sonic-3.5", "sonic-3"]
-INWORLD_TTS_MODELS = ["inworld-tts-2"]
+INWORLD_TTS_MODELS = ["inworld-tts-2", "inworld-tts-2-flash"]
 INWORLD_TTS_VOICES = ["Ashley"]
 # Inworld's generally available TTS languages; any BCP-47 code is accepted.
 # https://docs.inworld.ai/tts/capabilities/multilingual
@@ -2668,7 +2674,7 @@ class GladiaSTTConfiguration(BaseSTTConfiguration):
 class SonioxSTTConfiguration(BaseSTTConfiguration):
     provider: Literal[ServiceProviders.SONIOX] = ServiceProviders.SONIOX
     model: str = Field(
-        default="stt-rt-v5",
+        default="stt-rt-v6",
         description="Soniox real-time STT model.",
         json_schema_extra={"examples": SONIOX_STT_MODELS, "allow_custom_input": True},
     )

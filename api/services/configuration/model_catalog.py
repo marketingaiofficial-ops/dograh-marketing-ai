@@ -20,6 +20,7 @@ from loguru import logger
 
 from api.db import db_client
 from api.schemas.model_catalog import ModelInfo, ModelsResponse
+from api.services.configuration.options.deepgram import DEEPGRAM_DEFAULT_BASE_URL
 from api.services.configuration.options.sarvam import (
     SARVAM_RUNTIME_LLM_MODELS,
 )
@@ -238,6 +239,195 @@ async def _elevenlabs(client, base_url, api_key, role):
     ]
 
 
+async def _deepgram(client, base_url, api_key, role):
+    # GET /v1/models lists every public model with batch/streaming flags. Calls
+    # stream audio, so only streaming Nova models are offered; Flux (served on
+    # /v2) stays from the built-in list.
+    url = _catalog_url(base_url or DEEPGRAM_DEFAULT_BASE_URL, "/v1/models")
+    await asyncio.to_thread(
+        validate_user_configured_service_url, url, field_name="base_url"
+    )
+    payload = await _get(client, url, headers={"Authorization": f"Token {api_key}"})
+    return [
+        item["canonical_name"]
+        for item in payload.get("stt", [])
+        if isinstance(item, dict)
+        and item.get("streaming")
+        and str(item.get("canonical_name", "")).startswith(("nova-3", "nova-2"))
+    ]
+
+
+async def _soniox(client, base_url, api_key, role):
+    payload = await _get(
+        client,
+        "https://api.soniox.com/v1/models",
+        headers={"Authorization": f"Bearer {api_key}"},
+    )
+    models = payload.get("models") if isinstance(payload, dict) else None
+    if not isinstance(models, list):
+        raise ValueError("Unexpected models response")
+    return [
+        item["id"]
+        for item in models
+        if isinstance(item, dict) and str(item.get("id", "")).startswith("stt-rt-")
+    ]
+
+
+async def _ultravox(client, base_url, api_key, role):
+    models: list[str] = []
+    url: str | None = "https://api.ultravox.ai/api/models"
+    for _ in range(10):
+        if not url or not url.startswith("https://api.ultravox.ai/"):
+            break
+        payload = await _get(client, url, headers={"X-API-Key": api_key})
+        models += [
+            item["name"]
+            for item in payload.get("results", [])
+            if isinstance(item, dict) and isinstance(item.get("name"), str)
+        ]
+        url = payload.get("next")
+    return models
+
+
+def _bedrock_models(fields: dict) -> list[str]:
+    import boto3
+
+    client = boto3.client(
+        "bedrock",
+        region_name=fields.get("aws_region") or "us-east-1",
+        aws_access_key_id=fields["aws_access_key"],
+        aws_secret_access_key=fields["aws_secret_key"],
+    )
+    text = {}
+    for item in client.list_foundation_models(byOutputModality="TEXT")[
+        "modelSummaries"
+    ]:
+        if item.get("modelLifecycle", {}).get("status") == "LEGACY":
+            continue
+        if not item.get("responseStreamingSupported"):
+            continue
+        text[item["modelId"]] = item.get("inferenceTypesSupported") or []
+    models = [m for m, kinds in text.items() if "ON_DEMAND" in kinds]
+    # Most newer models run only through a cross-region inference profile,
+    # e.g. "us.anthropic.claude-...". Offer the profiles of text models.
+    token = None
+    for _ in range(10):
+        kwargs = {"typeEquals": "SYSTEM_DEFINED", "maxResults": 1000}
+        if token:
+            kwargs["nextToken"] = token
+        page = client.list_inference_profiles(**kwargs)
+        for profile in page.get("inferenceProfileSummaries", []):
+            profile_id = profile.get("inferenceProfileId", "")
+            if profile_id.split(".", 1)[-1] in text:
+                models.append(profile_id)
+        token = page.get("nextToken")
+        if not token:
+            break
+    return models
+
+
+async def _bedrock(client, fields, role):
+    if not fields.get("aws_access_key") or not fields.get("aws_secret_key"):
+        return []
+    return await asyncio.to_thread(_bedrock_models, fields)
+
+
+def _vertex_token(credentials: str | None) -> str:
+    import json
+
+    import google.auth
+    from google.auth.transport.requests import Request
+    from google.oauth2 import service_account
+
+    scopes = ["https://www.googleapis.com/auth/cloud-platform"]
+    if credentials:
+        creds = service_account.Credentials.from_service_account_info(
+            json.loads(credentials), scopes=scopes
+        )
+    else:
+        creds, _ = google.auth.default(scopes=scopes)
+    creds.refresh(Request())
+    return creds.token
+
+
+async def _vertex(client, fields, role):
+    # Model Garden lists Google's publisher models; keep Gemini chat models
+    # for LLM, and Live models (sent as "google/<id>") for realtime.
+    project_id = fields.get("project_id")
+    if not project_id:
+        return []
+    token = await asyncio.to_thread(_vertex_token, fields.get("credentials"))
+    location = fields.get("location") or "global"
+    host = (
+        "aiplatform.googleapis.com"
+        if location == "global"
+        else f"{location}-aiplatform.googleapis.com"
+    )
+    headers = {"Authorization": f"Bearer {token}", "x-goog-user-project": project_id}
+    models: list[str] = []
+    page_token = None
+    for _ in range(10):
+        params = {"pageSize": 200, "listAllVersions": "false"}
+        if page_token:
+            params["pageToken"] = page_token
+        payload = await _get(
+            client,
+            f"https://{host}/v1beta1/publishers/google/models",
+            headers=headers,
+            params=params,
+        )
+        for item in payload.get("publisherModels", []):
+            model_id = str(item.get("name", "")).rsplit("/", 1)[-1]
+            if not model_id.startswith("gemini") or item.get("launchStage") in (
+                "DEPRECATED",
+                "EXPERIMENTAL",
+            ):
+                continue
+            is_live = _has_any(model_id, ("live", "native-audio"))
+            if role == "realtime" and is_live and "transcribe" not in model_id:
+                models.append(f"google/{model_id}")
+            elif (
+                role == "llm"
+                and not is_live
+                and not _has_any(
+                    model_id, ("tts", "image", "embedding", "veo", "transcribe")
+                )
+            ):
+                models.append(model_id)
+        page_token = payload.get("nextPageToken")
+        if not page_token:
+            break
+    return models
+
+
+async def _speaches(client, base_url, api_key, role):
+    """Self-hosted Speaches lists its installed models with a task per model."""
+    url = _catalog_url(base_url, "/models")
+    await asyncio.to_thread(
+        validate_user_configured_service_url, url, field_name="base_url"
+    )
+    headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
+    payload = await _get(client, url, headers=headers)
+    items = payload.get("data") if isinstance(payload, dict) else None
+    if not isinstance(items, list):
+        raise ValueError("Unexpected models response")
+    wanted = {
+        "stt": "automatic-speech-recognition",
+        "tts": "text-to-speech",
+    }.get(role)
+    models = []
+    for item in items:
+        if not isinstance(item, dict) or not isinstance(item.get("id"), str):
+            continue
+        task = item.get("task")
+        if wanted is None:
+            if task is None and not _has_any(item["id"], _NON_CHAT):
+                models.append(item["id"])
+        elif task == wanted:
+            models.append(item["id"])
+    return models
+
+
 # (provider, role) -> live adapter. Anything missing uses the static list.
 LIVE_CATALOGS = {
     ("openai", "llm"): _openai,
@@ -253,6 +443,20 @@ LIVE_CATALOGS = {
     ("google", "realtime"): _google,
     ("sarvam", "llm"): _sarvam,
     ("elevenlabs", "tts"): _elevenlabs,
+    ("deepgram", "stt"): _deepgram,
+    ("soniox", "stt"): _soniox,
+    ("ultravox_realtime", "realtime"): _ultravox,
+    ("minimax", "llm"): _chat_compatible,
+    ("speaches", "llm"): _speaches,
+    ("speaches", "stt"): _speaches,
+    ("speaches", "tts"): _speaches,
+}
+
+# Providers whose list needs more than an API key (cloud credentials).
+CREDENTIAL_CATALOGS = {
+    ("aws_bedrock", "llm"): _bedrock,
+    ("google_vertex", "llm"): _vertex,
+    ("google_vertex", "realtime"): _vertex,
 }
 
 
@@ -296,7 +500,8 @@ async def get_connection_models(
         raise HTTPException(status_code=400, detail=f"Provider does not support {role}")
     static = static_models(provider, role)
     adapter = LIVE_CATALOGS.get((provider, role))
-    if adapter is None or not connection_uuid:
+    credential_adapter = CREDENTIAL_CATALOGS.get((provider, role))
+    if (adapter is None and credential_adapter is None) or not connection_uuid:
         return ModelsResponse(
             provider=provider, role=role, models=_merge(static, []), source="static"
         )
@@ -311,12 +516,14 @@ async def get_connection_models(
 
     keys = (connection.credentials or {}).get("api_key")
     api_key = choice(keys) if isinstance(keys, list) and keys else keys
-    if not isinstance(api_key, str) or not api_key.strip():
+    if credential_adapter is None and (
+        not isinstance(api_key, str) or not api_key.strip()
+    ):
         return ModelsResponse(
             provider=provider, role=role, models=_merge(static, []), source="static"
         )
     base_url = (connection.connection_settings or {}).get("base_url")
-    if not base_url and adapter is _chat_compatible:
+    if not base_url and adapter in (_chat_compatible, _speaches):
         base_url = _default_base_url(provider, role)
 
     cache_key = (
@@ -336,7 +543,14 @@ async def get_connection_models(
             asyncio.timeout(20),
             httpx.AsyncClient(timeout=10, follow_redirects=False) as client,
         ):
-            live = await adapter(client, base_url, api_key, role)
+            if credential_adapter is not None:
+                fields = {
+                    **(connection.connection_settings or {}),
+                    **(connection.credentials or {}),
+                }
+                live = await credential_adapter(client, fields, role)
+            else:
+                live = await adapter(client, base_url, api_key, role)
     except Exception as exc:  # noqa: BLE001 - provider errors fall back quietly
         # Never log provider bodies: they can echo credentials.
         logger.info(

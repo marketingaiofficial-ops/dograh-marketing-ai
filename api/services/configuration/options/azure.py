@@ -4,6 +4,7 @@ AZURE_REALTIME_MODELS = [
     "gpt-realtime",
     "gpt-realtime-1.5",
     "gpt-realtime-mini",
+    "gpt-realtime-2",  # preview on Azure (May 2026)
 ]
 AZURE_REALTIME_VOICES = [
     "alloy",

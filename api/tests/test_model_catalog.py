@@ -316,3 +316,174 @@ class TestOpenAIRetiredModels:
         settings = mock_service.call_args.kwargs["settings"]
         assert settings.extra == {"reasoning_effort": "none"}
         assert not isinstance(settings.temperature, float)
+
+
+async def test_deepgram_offers_streaming_nova_models_only(connection, upstream):
+    connection.provider = "deepgram"
+    requests = upstream(
+        lambda request: httpx.Response(
+            200,
+            json={
+                "stt": [
+                    {"canonical_name": "nova-3-general", "streaming": True},
+                    {"canonical_name": "nova-2-phonecall", "streaming": True},
+                    {"canonical_name": "nova-3-medical", "streaming": False},
+                    {"canonical_name": "whisper-large", "streaming": True},
+                    {"canonical_name": "enhanced-general", "streaming": True},
+                ],
+                "tts": [{"canonical_name": "aura-2-thalia-en"}],
+            },
+        )
+    )
+
+    response = await model_catalog.get_connection_models("deepgram", "stt", 42, "conn")
+
+    assert response.source == "live"
+    ids = _ids(response)
+    assert ids[0] == "nova-3-general"
+    assert "nova-2-phonecall" in ids
+    assert "whisper-large" not in ids and "enhanced-general" not in ids
+    assert str(requests[0].url) == "https://api.deepgram.com/v1/models"
+    assert requests[0].headers["authorization"] == "Token private-key"
+
+
+async def test_soniox_lists_real_time_models(connection, upstream):
+    connection.provider = "soniox"
+    upstream(
+        lambda request: httpx.Response(
+            200,
+            json={
+                "models": [
+                    {"id": "stt-rt-v6"},
+                    {"id": "stt-async-v6"},
+                    {"id": "stt-rt-v7-preview"},
+                ]
+            },
+        )
+    )
+
+    response = await model_catalog.get_connection_models("soniox", "stt", 42, "conn")
+
+    assert _ids(response) == ["stt-rt-v6", "stt-rt-v7-preview"]
+
+
+async def test_ultravox_follows_pages_on_its_own_host(connection, upstream):
+    connection.provider = "ultravox_realtime"
+
+    def handler(request):
+        if "cursor" in str(request.url):
+            return httpx.Response(
+                200, json={"results": [{"name": "ultravox-v0.8"}], "next": None}
+            )
+        return httpx.Response(
+            200,
+            json={
+                "results": [{"name": "ultravox-v0.7"}],
+                "next": "https://api.ultravox.ai/api/models?cursor=abc",
+            },
+        )
+
+    requests = upstream(handler)
+
+    response = await model_catalog.get_connection_models(
+        "ultravox_realtime", "realtime", 42, "conn"
+    )
+
+    assert "ultravox-v0.8" in _ids(response)
+    assert requests[0].headers["x-api-key"] == "private-key"
+
+
+async def test_bedrock_offers_text_models_and_their_inference_profiles(
+    connection, upstream, monkeypatch
+):
+    connection.provider = "aws_bedrock"
+    connection.credentials = {"aws_access_key": "AKIA", "aws_secret_key": "s"}
+    connection.connection_settings = {"aws_region": "us-east-1"}
+    upstream(lambda request: httpx.Response(500))
+
+    class FakeBedrock:
+        def list_foundation_models(self, **kwargs):
+            assert kwargs == {"byOutputModality": "TEXT"}
+            return {
+                "modelSummaries": [
+                    {
+                        "modelId": "amazon.nova-pro-v1:0",
+                        "responseStreamingSupported": True,
+                        "inferenceTypesSupported": ["ON_DEMAND"],
+                    },
+                    {
+                        "modelId": "anthropic.claude-sonnet-5-v1:0",
+                        "responseStreamingSupported": True,
+                        "inferenceTypesSupported": ["INFERENCE_PROFILE"],
+                    },
+                    {
+                        "modelId": "old.model-v1",
+                        "responseStreamingSupported": True,
+                        "inferenceTypesSupported": ["ON_DEMAND"],
+                        "modelLifecycle": {"status": "LEGACY"},
+                    },
+                ]
+            }
+
+        def list_inference_profiles(self, **kwargs):
+            return {
+                "inferenceProfileSummaries": [
+                    {"inferenceProfileId": "us.anthropic.claude-sonnet-5-v1:0"},
+                    {"inferenceProfileId": "us.stability.image-v1:0"},
+                ]
+            }
+
+    seen = {}
+
+    def fake_client(service, **kwargs):
+        seen.update(kwargs, service=service)
+        return FakeBedrock()
+
+    import boto3
+
+    monkeypatch.setattr(boto3, "client", fake_client)
+
+    response = await model_catalog.get_connection_models(
+        "aws_bedrock", "llm", 42, "conn"
+    )
+
+    ids = _ids(response)
+    assert response.source == "live"
+    assert "amazon.nova-pro-v1:0" in ids
+    assert "us.anthropic.claude-sonnet-5-v1:0" in ids
+    assert "old.model-v1" not in ids and "us.stability.image-v1:0" not in ids
+    assert seen["service"] == "bedrock" and seen["region_name"] == "us-east-1"
+
+
+async def test_vertex_splits_chat_and_live_models(connection, upstream, monkeypatch):
+    connection.provider = "google_vertex"
+    connection.credentials = {"credentials": None}
+    connection.connection_settings = {"project_id": "p", "location": "us-central1"}
+    monkeypatch.setattr(model_catalog, "_vertex_token", lambda credentials: "tok")
+    payload = {
+        "publisherModels": [
+            {"name": "publishers/google/models/gemini-3.8-flash"},
+            {"name": "publishers/google/models/gemini-3.8-live"},
+            {"name": "publishers/google/models/gemini-3.8-flash-tts"},
+            {
+                "name": "publishers/google/models/gemini-1.0-pro",
+                "launchStage": "DEPRECATED",
+            },
+            {"name": "publishers/google/models/imagen-4"},
+        ]
+    }
+    requests = upstream(lambda request: httpx.Response(200, json=payload))
+
+    llm = await model_catalog.get_connection_models("google_vertex", "llm", 42, "conn")
+    model_catalog._cache.clear()
+    live = await model_catalog.get_connection_models(
+        "google_vertex", "realtime", 42, "conn"
+    )
+
+    assert "gemini-3.8-flash" in _ids(llm)
+    assert not {"gemini-3.8-live", "gemini-3.8-flash-tts", "gemini-1.0-pro"} & set(
+        _ids(llm)
+    )
+    assert "google/gemini-3.8-live" in _ids(live)
+    assert requests[0].url.host == "us-central1-aiplatform.googleapis.com"
+    assert requests[0].headers["authorization"] == "Bearer tok"
