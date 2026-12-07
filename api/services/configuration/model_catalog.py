@@ -21,7 +21,6 @@ from loguru import logger
 from api.db import db_client
 from api.schemas.model_catalog import ModelInfo, ModelsResponse
 from api.services.configuration.options.sarvam import (
-    SARVAM_LLM_MODELS,
     SARVAM_RUNTIME_LLM_MODELS,
 )
 from api.services.configuration.registry import (
