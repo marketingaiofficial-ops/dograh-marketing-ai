@@ -1147,6 +1147,9 @@ def create_tts_service(
             "fr": Language.FR,
             "es": Language.ES,
             "hi": Language.HI,
+            "he": Language.HE,
+            "ja": Language.JA,
+            "pt": Language.PT,
         }
         pipecat_language = rime_language_mapping.get(language_code, Language.EN)
         settings_kwargs = {

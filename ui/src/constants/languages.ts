@@ -1,6 +1,21 @@
 // Display names for language codes (Deepgram + Sarvam)
 export const LANGUAGE_DISPLAY_NAMES: Record<string, string> = {
     "multi": "Multilingual (Auto-detect)",
+    // Added for full provider language lists
+    "zh-Hans": "Chinese (Simplified)",
+    "zh-Hant": "Chinese (Traditional)",
+    "yue": "Cantonese",
+    "fil": "Filipino",
+    "ak": "Akan",
+    "om": "Oromo",
+    "qu": "Quechua",
+    "rm": "Romansh",
+    "st": "Sesotho",
+    "tn": "Setswana",
+    "fy": "Western Frisian",
+    "rw": "Kinyarwanda",
+    "nn": "Norwegian Nynorsk",
+    "or": "Odia",
     // Arabic
     "ar": "Arabic",
     "ar-AE": "Arabic (UAE)",

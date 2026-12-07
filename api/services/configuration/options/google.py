@@ -35,7 +35,40 @@ GOOGLE_REALTIME_MODELS = (
     "gemini-4-live",
     "gemini-3.1-flash-live-preview",
 )
-GOOGLE_REALTIME_VOICES = ("Puck", "Charon", "Kore", "Fenrir", "Aoede")
+# Gemini's 30 prebuilt voices.
+# https://ai.google.dev/gemini-api/docs/speech-generation#voices
+GOOGLE_REALTIME_VOICES = (
+    "Puck",
+    "Charon",
+    "Kore",
+    "Fenrir",
+    "Aoede",
+    "Zephyr",
+    "Leda",
+    "Orus",
+    "Callirrhoe",
+    "Autonoe",
+    "Enceladus",
+    "Iapetus",
+    "Umbriel",
+    "Algieba",
+    "Despina",
+    "Erinome",
+    "Algenib",
+    "Rasalgethi",
+    "Laomedeia",
+    "Achernar",
+    "Alnilam",
+    "Schedar",
+    "Gacrux",
+    "Pulcherrima",
+    "Achird",
+    "Zubenelgenubi",
+    "Vindemiatrix",
+    "Sadachbia",
+    "Sadaltager",
+    "Sulafat",
+)
 # Languages every Gemini Live audio model speaks.
 _GEMINI_LIVE_BASE_LANGUAGES = (
     "ar",
@@ -66,16 +99,35 @@ _GEMINI_LIVE_BASE_LANGUAGES = (
 )
 # Gemini 3.8 Live adds more languages, including these Indian ones
 # (Google's "Additional languages supported by Gemini 3.8 Live" table).
-GOOGLE_REALTIME_LANGUAGES = (
-    *_GEMINI_LIVE_BASE_LANGUAGES,
-    "en-IN",
-    "kok",
-    "mai",
-    "ne",
-    "or",
-    "pa",
-    "sd",
-    "ur",
+# The Live API's full list of 99 languages (BCP-47), on top of the above.
+# https://ai.google.dev/gemini-api/docs/live-api/capabilities#supported-languages
+_GEMINI_LIVE_ALL_LANGUAGES = (
+    "af", "ak", "am", "ar", "as", "az", "be", "bg", "bn", "bs", "ca", "ceb",
+    "cs", "cy", "da", "de", "el", "en", "en-AU", "en-GB", "en-IN", "en-NG",
+    "en-SG", "en-US", "es", "et", "eu", "fa", "fi", "fil", "fo", "fr", "fy",
+    "ga", "gl", "gu", "ha", "he", "hi", "hr", "hu", "hy", "id", "is", "it",
+    "ja", "ka", "kk", "km", "kn", "ko", "ku", "ky", "lo", "lt", "lv", "mi",
+    "mk", "ml", "mn", "mr", "ms", "mt", "my", "nb", "ne", "nl", "no", "om",
+    "or", "pa", "pl", "ps", "pt-BR", "pt-PT", "qu", "rm", "ro", "ru", "rw",
+    "sd", "si", "sk", "sl", "so", "sq", "sr", "st", "sv", "sw", "ta", "te",
+    "tg", "th", "tk", "tn", "tr", "uk", "ur", "uz", "vi", "wo", "yo",
+    "zh-Hans", "zh-Hant", "zu",
+)  # fmt: skip
+GOOGLE_REALTIME_LANGUAGES = tuple(
+    dict.fromkeys(
+        (
+            *_GEMINI_LIVE_BASE_LANGUAGES,
+            "en-IN",
+            "kok",
+            "mai",
+            "ne",
+            "or",
+            "pa",
+            "sd",
+            "ur",
+            *_GEMINI_LIVE_ALL_LANGUAGES,
+        )
+    )
 )
 
 GOOGLE_VERTEX_REALTIME_MODELS = ("google/gemini-live-2.5-flash-native-audio",)

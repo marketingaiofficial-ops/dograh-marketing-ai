@@ -1591,7 +1591,73 @@ class DograhTTSService(BaseTTSConfiguration):
 CARTESIA_TTS_MODELS = ["sonic-3.6", "sonic-3.5", "sonic-3"]
 INWORLD_TTS_MODELS = ["inworld-tts-2"]
 INWORLD_TTS_VOICES = ["Ashley"]
-INWORLD_TTS_LANGUAGES = ["en-US"]
+# Inworld's generally available TTS languages; any BCP-47 code is accepted.
+# https://docs.inworld.ai/tts/capabilities/multilingual
+INWORLD_TTS_LANGUAGES = [
+    "en-US",
+    "ar",
+    "de",
+    "en",
+    "es",
+    "fr",
+    "he",
+    "hi",
+    "it",
+    "ja",
+    "ko",
+    "nl",
+    "pl",
+    "pt",
+    "ru",
+    "zh",
+]
+# Sonic 3.6 speaks 44 languages; 3.5 and 3 lack Odia and Urdu.
+# https://docs.cartesia.ai/build-with-cartesia/tts-models/latest
+CARTESIA_SONIC_3_TTS_LANGUAGES = [
+    "en",
+    "fr",
+    "de",
+    "es",
+    "pt",
+    "zh",
+    "ja",
+    "hi",
+    "it",
+    "ko",
+    "nl",
+    "pl",
+    "ru",
+    "sv",
+    "tr",
+    "tl",
+    "bg",
+    "ro",
+    "ar",
+    "cs",
+    "el",
+    "fi",
+    "hr",
+    "ms",
+    "sk",
+    "da",
+    "ta",
+    "uk",
+    "hu",
+    "no",
+    "vi",
+    "bn",
+    "th",
+    "he",
+    "ka",
+    "id",
+    "te",
+    "gu",
+    "kn",
+    "ml",
+    "mr",
+    "pa",
+]
+CARTESIA_TTS_LANGUAGES = [*CARTESIA_SONIC_3_TTS_LANGUAGES, "or", "ur"]
 
 
 @register_tts(provider=CARTESIA_PROVIDER)
@@ -1617,7 +1683,15 @@ class CartesiaTTSConfiguration(BaseTTSConfiguration):
     language: str = Field(
         default="en",
         description="Cartesia language code for TTS synthesis (e.g. 'en', 'tr', 'fr', 'de').",
-        json_schema_extra={"allow_custom_input": True},
+        json_schema_extra={
+            "examples": CARTESIA_TTS_LANGUAGES,
+            "model_options": {
+                "sonic-3.6": CARTESIA_TTS_LANGUAGES,
+                "sonic-3.5": CARTESIA_SONIC_3_TTS_LANGUAGES,
+                "sonic-3": CARTESIA_SONIC_3_TTS_LANGUAGES,
+            },
+            "allow_custom_input": True,
+        },
     )
 
 
@@ -1740,6 +1814,9 @@ class CambTTSConfiguration(BaseTTSConfiguration):
 
 RIME_TTS_MODELS = ["arcana", "mistv3", "mistv2", "mist"]
 RIME_TTS_LANGUAGES = ["en", "de", "fr", "es", "hi"]
+# https://docs.rime.ai/docs/voices (Mist v3) and the 2026-02-05 changelog (Arcana v3)
+RIME_ARCANA_TTS_LANGUAGES = ["en", "de", "es", "fr", "he", "ja", "pt"]
+RIME_MISTV3_TTS_LANGUAGES = ["en", "de", "es", "fr"]
 
 
 @register_tts(provider=RIME_PROVIDER)
@@ -1761,7 +1838,14 @@ class RimeTTSConfiguration(BaseTTSConfiguration):
     language: str = Field(
         default="en",
         description="ISO 639-1 language code.",
-        json_schema_extra={"examples": RIME_TTS_LANGUAGES, "allow_custom_input": True},
+        json_schema_extra={
+            "examples": RIME_TTS_LANGUAGES,
+            "model_options": {
+                "arcana": RIME_ARCANA_TTS_LANGUAGES,
+                "mistv3": RIME_MISTV3_TTS_LANGUAGES,
+            },
+            "allow_custom_input": True,
+        },
     )
 
 
@@ -2422,8 +2506,49 @@ class HuggingFaceSTTConfiguration(BaseSTTConfiguration):
     )
 
 
-ASSEMBLYAI_STT_MODELS = ["u3-rt-pro"]
-ASSEMBLYAI_STT_LANGUAGES = ["en", "es", "de", "fr", "pt", "it"]
+# Universal-3 Pro realtime models take a language; the universal-streaming
+# models detect it themselves. Pipecat's AssemblyAISTTService accepts all of these.
+ASSEMBLYAI_STT_MODELS = [
+    "u3-rt-pro",
+    "universal-3-6-pro",
+    "universal-3-5-pro",
+    "universal-streaming-multilingual",
+    "universal-streaming-english",
+]
+# https://www.assemblyai.com/docs/speech-to-text/universal-streaming/multilingual-transcription
+ASSEMBLYAI_STT_LANGUAGES = [
+    "en",
+    "es",
+    "de",
+    "fr",
+    "pt",
+    "it",
+    "af",
+    "ar",
+    "ca",
+    "da",
+    "et",
+    "fa",
+    "fi",
+    "gl",
+    "he",
+    "hi",
+    "ja",
+    "ko",
+    "mr",
+    "nl",
+    "nn",
+    "no",
+    "ro",
+    "ru",
+    "sv",
+    "tr",
+    "ur",
+    "vi",
+    "yue",
+    "zh",
+    "zu",
+]
 
 
 @register_stt(provider=ASSEMBLYAI_PROVIDER)
