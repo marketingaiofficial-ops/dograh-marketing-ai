@@ -15,12 +15,12 @@ TEMPERATURE_DESCRIPTION = (
     "Leave blank to use the provider default."
 )
 
-# The factory's GPT-5 branch sends a reasoning effort and no sampling
+# The factory's GPT-5 and GPT-6 branches send a reasoning effort and no sampling
 # settings, so temperature is not offered for that family. o-series models
 # do not support it at all.
 # https://developers.openai.com/api/docs/guides/latest-model?model=gpt-5.4
 OPENAI_REASONING_RULE = {
-    "pattern": r"(^|/)(gpt-5|o[134](?:-|$))",
+    "pattern": r"(^|/)(gpt-[56]|o[134](?:-|$))",
     "supported": False,
 }
 # Azure uses deployment names. Recognizable GPT-5/o-series names can be
