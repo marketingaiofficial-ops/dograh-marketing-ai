@@ -123,3 +123,25 @@ export const LANGUAGE_DISPLAY_NAMES: Record<string, string> = {
     "mai-IN": "Maithili",
     "doi-IN": "Dogri",
 };
+
+let intlLanguageNames: Intl.DisplayNames | null | undefined;
+
+// Name for a language code, from the list above or else from the browser's
+// built-in names, so every code a provider supports gets a readable label.
+export function languageDisplayName(code: string): string {
+    if (LANGUAGE_DISPLAY_NAMES[code]) return LANGUAGE_DISPLAY_NAMES[code];
+    if (intlLanguageNames === undefined) {
+        try {
+            intlLanguageNames = new Intl.DisplayNames(["en"], { type: "language" });
+        } catch {
+            intlLanguageNames = null;
+        }
+    }
+    try {
+        const name = intlLanguageNames?.of(code);
+        if (name && name !== code) return name;
+    } catch {
+        // Not a valid BCP-47 code; show it as typed.
+    }
+    return code;
+}

@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { VoiceSelector } from "@/components/VoiceSelector";
 import { VoiceSelectorModal } from "@/components/VoiceSelectorModal";
-import { LANGUAGE_DISPLAY_NAMES } from "@/constants/languages";
+import { languageDisplayName } from "@/constants/languages";
 
 import { fieldForModel, isFieldVisible, resolveFieldSchema, schemaDefaults } from "./configuration";
 import { ConfigurationSelect } from "./ConfigurationSelect";
@@ -22,7 +22,7 @@ const PROVIDER_DEFAULT = "__provider_default__";
 
 function optionLabel(name: string, value: string, schema: FieldSchema) {
     if (schema.option_labels?.[value]) return schema.option_labels[value];
-    if (name === "language" || name === "language_hints") return LANGUAGE_DISPLAY_NAMES[value] || value;
+    if (name === "language" || name === "language_hints") return languageDisplayName(value);
     return value;
 }
 

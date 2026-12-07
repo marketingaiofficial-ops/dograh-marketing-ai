@@ -63,6 +63,7 @@ from api.services.configuration.options import (
     SARVAM_V4_VOICES,
     SMALLEST_TTS_LANGUAGES,
     SMALLEST_TTS_MODELS,
+    SMALLEST_TTS_PRO_LANGUAGES,
     SMALLEST_TTS_PRO_VOICES,
     SMALLEST_TTS_VOICES,
     SONIOX_STT_LANGUAGES,
@@ -843,8 +844,8 @@ OPENAI_REALTIME_MODELS = [
     "gpt-realtime-2",
 ]
 OPENAI_LIVE_VOICES = ["marin", "cedar"]
-# ISO 639-1 codes accepted by the Realtime API's input_audio_transcription.
-# Not exhaustive — the field allows custom input.
+# ISO 639-1 codes for the Realtime API's input transcription: the 57 languages
+# OpenAI lists for its transcription models. Custom codes are still allowed.
 OPENAI_REALTIME_LANGUAGES = [
     "en",
     "es",
@@ -856,6 +857,53 @@ OPENAI_REALTIME_LANGUAGES = [
     "ja",
     "ko",
     "zh",
+    "af",
+    "ar",
+    "hy",
+    "az",
+    "be",
+    "bs",
+    "bg",
+    "ca",
+    "hr",
+    "cs",
+    "da",
+    "nl",
+    "et",
+    "fi",
+    "gl",
+    "el",
+    "he",
+    "hu",
+    "is",
+    "id",
+    "kn",
+    "kk",
+    "lv",
+    "lt",
+    "mk",
+    "ms",
+    "mr",
+    "mi",
+    "ne",
+    "no",
+    "fa",
+    "pl",
+    "ro",
+    "ru",
+    "sr",
+    "sk",
+    "sl",
+    "sw",
+    "sv",
+    "tl",
+    "ta",
+    "th",
+    "tr",
+    "uk",
+    "ur",
+    "vi",
+    "cy",
 ]
 OPENAI_REALTIME_VOICES = [
     "alloy",
@@ -1881,7 +1929,27 @@ class SpeachesTTSConfiguration(BaseTTSConfiguration):
     )
 
 
-MINIMAX_TTS_MODELS = ["speech-2.8-hd", "speech-2.8-turbo"]
+MINIMAX_TTS_MODELS = [
+    "speech-2.8-hd",
+    "speech-2.8-turbo",
+    "speech-2.6-hd",
+    "speech-2.6-turbo",
+]
+# Languages MiniMax can be told to favour (language_boost). Persian, Filipino and
+# Tamil work only on the speech-2.6 models. "auto" lets MiniMax detect it.
+_MINIMAX_TTS_COMMON_LANGUAGES = [
+    "auto",
+    "en", "hi", "ar", "zh", "yue", "ja", "ko", "id", "ms", "th", "vi", "tr",
+    "es", "pt", "fr", "de", "it", "nl", "pl", "ru", "uk", "ro", "cs", "sk",
+    "sl", "hr", "bg", "el", "hu", "fi", "sv", "da", "nb", "nn", "he", "ca",
+    "af",
+]  # fmt: skip
+MINIMAX_TTS_LANGUAGES_BY_MODEL = {
+    "speech-2.8-hd": _MINIMAX_TTS_COMMON_LANGUAGES,
+    "speech-2.8-turbo": _MINIMAX_TTS_COMMON_LANGUAGES,
+    "speech-2.6-hd": [*_MINIMAX_TTS_COMMON_LANGUAGES, "ta", "fa", "fil"],
+    "speech-2.6-turbo": [*_MINIMAX_TTS_COMMON_LANGUAGES, "ta", "fa", "fil"],
+}
 MINIMAX_TTS_VOICES = [
     "English_Graceful_Lady",
     "English_Insightful_Speaker",
@@ -1904,6 +1972,17 @@ class MiniMaxTTSConfiguration(BaseTTSConfiguration):
         default="English_Graceful_Lady",
         description="MiniMax voice ID.",
         json_schema_extra={"examples": MINIMAX_TTS_VOICES, "allow_custom_input": True},
+    )
+    language: str | None = Field(
+        default=None,
+        description=(
+            "Language to favour when speaking (MiniMax language_boost). "
+            "Leave empty or pick 'auto' to let MiniMax detect it."
+        ),
+        json_schema_extra={
+            "examples": _MINIMAX_TTS_COMMON_LANGUAGES,
+            "model_options": MINIMAX_TTS_LANGUAGES_BY_MODEL,
+        },
     )
     base_url: str = Field(
         default="https://api.minimax.io/v1/t2a_v2",
@@ -2019,7 +2098,7 @@ class SmallestAITTSConfiguration(BaseTTSConfiguration):
     )
     voice: str = Field(
         default="sophia",
-        description="Smallest AI voice ID. Available voices differ by model: lightning_v3.1 has a broad multilingual pool; lightning_v3.1_pro has premium American, British, and Indian accent voices (English + Hindi only).",
+        description="Smallest AI voice ID. Available voices differ by model: lightning_v3.1 has a broad multilingual pool; lightning_v3.1_pro has premium voices in 31 languages; pick a voice that matches the language.",
         json_schema_extra={
             "examples": list(SMALLEST_TTS_VOICES),
             "allow_custom_input": True,
@@ -2035,6 +2114,10 @@ class SmallestAITTSConfiguration(BaseTTSConfiguration):
         json_schema_extra={
             "examples": SMALLEST_TTS_LANGUAGES,
             "allow_custom_input": True,
+            "model_options": {
+                "lightning_v3.1": list(SMALLEST_TTS_LANGUAGES),
+                "lightning_v3.1_pro": list(SMALLEST_TTS_PRO_LANGUAGES),
+            },
         },
     )
     speed: float = Field(

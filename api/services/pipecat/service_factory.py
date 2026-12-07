@@ -118,7 +118,11 @@ from pipecat.services.huggingface.stt import (
 )
 from pipecat.services.inworld.tts import InworldTTSService, InworldTTSSettings
 from pipecat.services.minimax.llm import MiniMaxLLMService as BaseMiniMaxLLMService
-from pipecat.services.minimax.tts import MiniMaxTTSService, MiniMaxTTSSettings
+from pipecat.services.minimax.tts import (
+    MiniMaxTTSService,
+    MiniMaxTTSSettings,
+    language_to_minimax_language,
+)
 from pipecat.services.openai._constants import OPENAI_SAMPLE_RATE
 from pipecat.services.openai.base_llm import OpenAILLMSettings
 from pipecat.services.openai.llm import OpenAILLMService as BaseOpenAILLMService
@@ -921,6 +925,18 @@ def create_stt_service(
         )
 
 
+def _minimax_language_boost(language: str | None) -> str | None:
+    """MiniMax wants a language name ("Hindi"), or "auto"; None leaves it unset."""
+    if not language:
+        return None
+    if language.lower() == "auto":
+        return "auto"
+    try:
+        return language_to_minimax_language(Language(language))
+    except ValueError:
+        return None
+
+
 @_report_service_factory_failures(ErrorSource.TTS, config_section="tts")
 def create_tts_service(
     user_config,
@@ -1244,6 +1260,9 @@ def create_tts_service(
                 ),
                 pronunciation_dict=getattr(user_config.tts, "pronunciation_dict", None)
                 or None,
+                language_boost=_minimax_language_boost(
+                    getattr(user_config.tts, "language", None)
+                ),
             ),
             "skip_text_types": ["recording_router", "recording"],
             "silence_time_s": 1.0,
