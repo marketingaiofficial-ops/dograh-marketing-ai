@@ -10,18 +10,19 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { VoiceSelector } from "@/components/VoiceSelector";
 import { VoiceSelectorModal } from "@/components/VoiceSelectorModal";
-import { LANGUAGE_DISPLAY_NAMES } from "@/constants/languages";
+import { languageDisplayName } from "@/constants/languages";
 
 import { fieldForModel, isFieldVisible, resolveFieldSchema, schemaDefaults } from "./configuration";
 import { ConfigurationSelect } from "./ConfigurationSelect";
 import { getStaticVoices } from "./staticVoices";
 import type { FieldSchema, ServiceRole } from "./types";
+import { useProviderModels } from "./useProviderModels";
 
 const PROVIDER_DEFAULT = "__provider_default__";
 
 function optionLabel(name: string, value: string, schema: FieldSchema) {
     if (schema.option_labels?.[value]) return schema.option_labels[value];
-    if (name === "language" || name === "language_hints") return LANGUAGE_DISPLAY_NAMES[value] || value;
+    if (name === "language" || name === "language_hints") return languageDisplayName(value);
     return value;
 }
 
@@ -150,6 +151,8 @@ export function SchemaFields({ schema, values, onChange, secret = false, configu
     const prefix = useId();
     const [replacing, setReplacing] = useState<string[]>([]);
     const resolvedValues = { ...schemaDefaults(schema), ...values };
+    // Every model the connection's key can use, asked live from the provider.
+    const liveModels = useProviderModels(provider, providerConnectionUuid, connectionRevision, role, !secret && Boolean(schema.properties?.model));
     return <div className={className}>
         {Object.entries(schema.properties || {}).map(([name, raw]) => {
             const field = fieldForModel(resolveFieldSchema(raw, schema), { ...context, ...resolvedValues });
@@ -158,7 +161,9 @@ export function SchemaFields({ schema, values, onChange, secret = false, configu
             const configured = secret && configuredFields.includes(name);
             const editing = !configured || replacing.includes(name);
             const removing = configured && values[name] === null;
-            const suggestions = field.model_options?.[String(resolvedValues.model || "")];
+            const suggestions = name === "model"
+                ? (liveModels && !field.enum ? liveModels : undefined)
+                : field.model_options?.[String(resolvedValues.model || "")];
             const label = field.title || name.replaceAll("_", " ");
             const fullWidth = field.multiline || field.type === "array" || field.anyOf?.some(option => option.type === "array") || (role === "tts" && name === "voice");
             // Remount a dependent input when what it depends on changes, so local

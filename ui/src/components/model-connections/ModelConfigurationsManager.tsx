@@ -61,7 +61,7 @@ export default function ModelConfigurationsManager({ docsUrl }: { docsUrl?: stri
         finally { setBusy(false); setRestoringUuid(null); }
     };
 
-    return <PageLayout title="Models"
+    return <PageLayout eyebrow="build" title="Models"
         description={<>Create named model configurations using your <Link href="/provider-connections" className="underline">provider connections</Link> in Realtime, Dograh, or BYOK mode.
             {docsUrl && <> <a href={docsUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 underline">Learn more<ExternalLink className="h-3 w-3" /></a></>}</>}
     >

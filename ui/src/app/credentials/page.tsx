@@ -95,7 +95,7 @@ export default function CredentialsPage() {
 
     return (
         <>
-            <PageLayout title="Credentials" description="Manage reusable authentication for your tools and webhooks.">
+            <PageLayout eyebrow="build" title="Credentials" description="Manage reusable authentication for your tools and webhooks.">
                 <PageSection title="Your Credentials"
                     description="Save external credentials once and use them across your organization in tools and webhooks."
                     actions={<Button onClick={() => setCreateOpen(true)} disabled={authLoading || !user || loading || !!error}>

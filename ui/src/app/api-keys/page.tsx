@@ -318,7 +318,7 @@ export default function APIKeysPage() {
     // Don't render content until auth is loaded
     if (loading || !user) {
         return (
-            <PageLayout title="Developer Portal">
+            <PageLayout eyebrow="build" title="Developers">
                 <div className="space-y-4">
                     <Skeleton className="h-12 w-64" />
                     <Skeleton className="h-64 w-full" />
@@ -333,7 +333,7 @@ export default function APIKeysPage() {
 
     return (
         <>
-            <PageLayout title="Developer Portal" description="Manage your API keys to access Dograh services programmatically">
+            <PageLayout eyebrow="build" title="Developers" description="Manage your API keys to use YourVoiceOS from your own code">
 
                 {error && (
                     <div className="mb-4 p-4 bg-destructive/10 border border-destructive/20 rounded-lg text-destructive">

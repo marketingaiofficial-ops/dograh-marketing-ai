@@ -143,8 +143,8 @@ function WorkflowSettingsInner({
                     <ArrowLeft className="h-4 w-4" />
                 </Button>
                 <div>
-                    <p className="text-xs text-muted-foreground">Workflow Settings</p>
-                    <h1 className="text-sm font-semibold">{workflowName}</h1>
+                    <p className="label-mono">agent settings</p>
+                    <h1 className="text-base font-semibold tracking-tight">{workflowName}</h1>
                 </div>
             </header>
 

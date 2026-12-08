@@ -10,6 +10,7 @@ from api.db.models import (
 )
 from api.errors.failure import ErrorSource, classify_exception, log_failure
 from api.errors.mps import MPSUnavailableError
+from api.schemas.model_catalog import ModelsResponse
 from api.schemas.onboarding_state import OnboardingState, OnboardingStateUpdate
 from api.schemas.voices import VoiceInfo, VoicesResponse
 from api.schemas.widget_texts import WidgetTexts
@@ -30,6 +31,7 @@ from api.services.configuration.check_validity import (
 )
 from api.services.configuration.defaults import DEFAULT_SERVICE_PROVIDERS
 from api.services.configuration.masking import mask_user_config
+from api.services.configuration.model_catalog import get_connection_models
 from api.services.configuration.registry import REGISTRY, ServiceType
 from api.services.configuration.voice_catalog import get_connection_voices
 from api.services.mps_service_key_client import mps_service_key_client
@@ -366,6 +368,28 @@ async def reactivate_api_key(
         raise HTTPException(status_code=500, detail="Failed to reactivate API key")
 
     return {"success": True, "message": "API key reactivated successfully"}
+
+
+@router.get("/configurations/models/{provider}")
+async def get_models(
+    provider: str,
+    role: Literal["llm", "stt", "tts", "realtime", "embeddings"],
+    provider_connection_uuid: Optional[str] = None,
+    user: UserModel = Depends(get_user),
+) -> ModelsResponse:
+    """List the models a saved provider connection can use for a role.
+
+    Providers with a list-models API are asked live with the connection's key;
+    others, or a failed request, return Dograh's built-in list.
+    """
+    if not user.selected_organization_id:
+        raise HTTPException(status_code=400, detail="No organization selected")
+    return await get_connection_models(
+        provider,
+        role,
+        user.selected_organization_id,
+        provider_connection_uuid,
+    )
 
 
 # Voice Configuration Endpoints

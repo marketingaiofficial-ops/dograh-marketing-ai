@@ -13,22 +13,66 @@ GOOGLE_VERTEX_DEFAULT_LOCATION = "global"
 # claims more than we can keep true.
 GOOGLE_VERTEX_LOCATIONS = (GOOGLE_VERTEX_DEFAULT_LOCATION, "eu", "us")
 
+# Current AI Studio text models: https://aistudio.google.com/docs/models
 GOOGLE_MODELS = (
     "gemini-3.5-flash",
     "gemini-3.5-flash-lite",
+    "gemini-3.8-flash",
+    "gemini-3.6-flash",
+    "gemini-3.1-flash-lite",
+    "gemini-4-carbon",
+    "gemini-4-neon",
+    "gemini-4-hydrogen",
 )
 GOOGLE_VERTEX_MODELS = (
     "gemini-3.1-flash-lite",
     "gemini-3.5-flash",
     "gemini-3.5-flash-lite",
+    "gemini-3.6-flash",
+    "gemini-3.8-flash",
 )
 
 GOOGLE_REALTIME_MODELS = (
     "gemini-3.8-live",
+    "gemini-4-live",
     "gemini-3.1-flash-live-preview",
 )
-GOOGLE_REALTIME_VOICES = ("Puck", "Charon", "Kore", "Fenrir", "Aoede")
-GOOGLE_REALTIME_LANGUAGES = (
+# Gemini's 30 prebuilt voices.
+# https://ai.google.dev/gemini-api/docs/speech-generation#voices
+GOOGLE_REALTIME_VOICES = (
+    "Puck",
+    "Charon",
+    "Kore",
+    "Fenrir",
+    "Aoede",
+    "Zephyr",
+    "Leda",
+    "Orus",
+    "Callirrhoe",
+    "Autonoe",
+    "Enceladus",
+    "Iapetus",
+    "Umbriel",
+    "Algieba",
+    "Despina",
+    "Erinome",
+    "Algenib",
+    "Rasalgethi",
+    "Laomedeia",
+    "Achernar",
+    "Alnilam",
+    "Schedar",
+    "Gacrux",
+    "Pulcherrima",
+    "Achird",
+    "Zubenelgenubi",
+    "Vindemiatrix",
+    "Sadachbia",
+    "Sadaltager",
+    "Sulafat",
+)
+# Languages every Gemini Live audio model speaks.
+_GEMINI_LIVE_BASE_LANGUAGES = (
     "ar",
     "bn",
     "de",
@@ -55,10 +99,46 @@ GOOGLE_REALTIME_LANGUAGES = (
     "vi",
     "zh",
 )
+# Gemini 3.8 Live adds more languages, including these Indian ones
+# (Google's "Additional languages supported by Gemini 3.8 Live" table).
+# The Live API's full list of 99 languages (BCP-47), on top of the above.
+# https://ai.google.dev/gemini-api/docs/live-api/capabilities#supported-languages
+_GEMINI_LIVE_ALL_LANGUAGES = (
+    "af", "ak", "am", "ar", "as", "az", "be", "bg", "bn", "bs", "ca", "ceb",
+    "cs", "cy", "da", "de", "el", "en", "en-AU", "en-GB", "en-IN", "en-NG",
+    "en-SG", "en-US", "es", "et", "eu", "fa", "fi", "fil", "fo", "fr", "fy",
+    "ga", "gl", "gu", "ha", "he", "hi", "hr", "hu", "hy", "id", "is", "it",
+    "ja", "ka", "kk", "km", "kn", "ko", "ku", "ky", "lo", "lt", "lv", "mi",
+    "mk", "ml", "mn", "mr", "ms", "mt", "my", "nb", "ne", "nl", "no", "om",
+    "or", "pa", "pl", "ps", "pt-BR", "pt-PT", "qu", "rm", "ro", "ru", "rw",
+    "sd", "si", "sk", "sl", "so", "sq", "sr", "st", "sv", "sw", "ta", "te",
+    "tg", "th", "tk", "tn", "tr", "uk", "ur", "uz", "vi", "wo", "yo",
+    "zh-Hans", "zh-Hant", "zu",
+)  # fmt: skip
+GOOGLE_REALTIME_LANGUAGES = tuple(
+    dict.fromkeys(
+        (
+            *_GEMINI_LIVE_BASE_LANGUAGES,
+            "en-IN",
+            "kok",
+            "mai",
+            "ne",
+            "or",
+            "pa",
+            "sd",
+            "ur",
+            *_GEMINI_LIVE_ALL_LANGUAGES,
+        )
+    )
+)
 
-GOOGLE_VERTEX_REALTIME_MODELS = ("google/gemini-live-2.5-flash-native-audio",)
+GOOGLE_VERTEX_REALTIME_MODELS = (
+    "google/gemini-live-2.5-flash-native-audio",
+    "google/gemini-3.8-live",
+)
 GOOGLE_VERTEX_REALTIME_VOICES = GOOGLE_REALTIME_VOICES
-GOOGLE_VERTEX_REALTIME_LANGUAGES = GOOGLE_REALTIME_LANGUAGES
+# The Vertex default model is Gemini 2.5 native audio, which lacks the 3.8 extras.
+GOOGLE_VERTEX_REALTIME_LANGUAGES = _GEMINI_LIVE_BASE_LANGUAGES
 
 GOOGLE_STT_MODELS = ("latest_long", "latest_short", "chirp_3")
 # Docs-derived from Google Cloud Speech-to-Text V2 supported languages.

@@ -43,7 +43,7 @@ export default function ProviderConnectionsManager({ docsUrl }: { docsUrl?: stri
         finally { setBusy(false); setRestoringUuid(null); }
     };
 
-    return <PageLayout title="Providers"
+    return <PageLayout eyebrow="build" title="Providers"
         description={<>Connect provider accounts, like OpenAI, Google Gemini, ElevenLabs using API Keys, then use them in your <Link href="/model-configurations" className="underline">named model configurations</Link>.
             {docsUrl && <> <a href={docsUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 underline">Learn more<ExternalLink className="h-3 w-3" /></a></>}</>}
     >

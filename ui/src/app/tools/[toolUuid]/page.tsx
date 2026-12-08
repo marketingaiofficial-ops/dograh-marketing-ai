@@ -912,7 +912,7 @@ const data = await response.json();`;
     if (!tool) {
         return (
             <PageShell className="text-center">
-                <h1 className="text-2xl font-bold mb-4">Tool not found</h1>
+                <h1 className="mb-4 text-2xl font-semibold tracking-tight">Tool not found</h1>
                 <Button onClick={() => router.push("/tools")}>
                     <ArrowLeft className="w-4 h-4 mr-2" />
                     Back to Tools
@@ -971,10 +971,8 @@ const data = await response.json();`;
                                 {renderToolIcon(tool.category)}
                             </div>
                             <div>
-                                <h1 className="text-xl font-bold">{name}</h1>
-                                <p className="text-sm text-muted-foreground">
-                                    {getToolTypeLabel(tool.category)}
-                                </p>
+                                <p className="label-mono">{getToolTypeLabel(tool.category)}</p>
+                                <h1 className="mt-0.5 text-xl font-semibold tracking-tight">{name}</h1>
                             </div>
                         </div>
                     </div>

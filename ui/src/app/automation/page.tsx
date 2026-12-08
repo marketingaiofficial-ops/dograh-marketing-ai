@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 
 export default function AutomationPage() {
     return (
-        <PageLayout title="Automation" description="Automate your workflows and processes">
+        <PageLayout eyebrow="workspace" title="Automation" description="Automate your workflows and processes">
 
             <Card>
                 <CardHeader>

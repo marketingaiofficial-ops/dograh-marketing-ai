@@ -93,7 +93,7 @@ export default function CampaignsPage() {
     };
 
     return (
-        <PageLayout title="Campaigns" description="Manage your bulk workflow execution campaigns">
+        <PageLayout eyebrow="manage" title="Campaigns" description="Call lists of contacts with an agent">
             <PageSection title="All Campaigns" description="View and manage your campaigns"
                 actions={<Button onClick={handleCreateCampaign}><Plus className="h-4 w-4" />Create Campaign</Button>}>
 

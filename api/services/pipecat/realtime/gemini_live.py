@@ -6,9 +6,15 @@ Layers Dograh engine integration quirks onto upstream-pristine
 - **Deferred connect.** Connection is held back until ``system_instruction``
   is set via :meth:`_update_settings`, so pre-call-fetch template variables
   land before the live session opens.
-- **Reconnect on node transitions.** Gemini Live cannot update
+- **Node transitions.** Models that accept in-session context updates
+  (``send_context_update``) get the new prompt and tools on the open session,
+  so the caller hears no reconnect gap. Other models cannot update
   ``system_instruction`` mid-session, so a setting change triggers a
   reconnect (deferred until the bot turn ends if currently responding).
+  ``GEMINI_LIVE_IN_SESSION_NODE_UPDATES`` (auto/on/off) overrides the choice.
+- **Transcription language hints.** The configured language (plus English
+  for code-switched calls) is sent as ``input_audio_transcription`` language
+  hints, so a Hindi caller is not transcribed as another language.
 - **Node-transition deferral.** A lone transition waits for playback;
   mixed batches run immediately and interruptions discard queued transitions.
 - **Silent audio while muted.** The shared conversation mixin replaces muted
@@ -23,9 +29,16 @@ Layers Dograh engine integration quirks onto upstream-pristine
 """
 
 import asyncio
+import os
 from typing import Any, cast
 
-from google.genai.types import Content, ContentDict, Part
+from google.genai.types import (
+    AudioTranscriptionConfig,
+    Content,
+    ContentDict,
+    LiveConnectConfig,
+    Part,
+)
 from loguru import logger
 
 from api.services.pipecat.gemini_json_schema_adapter import (
@@ -43,6 +56,51 @@ from pipecat.processors.aggregators.llm_context import LLMContext
 from pipecat.processors.frame_processor import FrameDirection
 from pipecat.services.google.gemini_live.llm import GeminiLiveLLMService
 from pipecat.utils.tracing.service_decorators import traced_gemini_live
+from pipecat.utils.types import assert_given
+
+IN_SESSION_NODE_UPDATES_ENV = "GEMINI_LIVE_IN_SESSION_NODE_UPDATES"
+
+# Indian languages are routinely mixed with English on calls ("Hinglish").
+_INDIAN_LANGUAGE_BASES = frozenset(
+    {
+        "as",
+        "bn",
+        "gu",
+        "hi",
+        "kn",
+        "kok",
+        "mai",
+        "ml",
+        "mr",
+        "or",
+        "pa",
+        "sd",
+        "ta",
+        "te",
+        "ur",
+    }
+)
+
+
+def transcription_language_codes(language: str | None) -> list[str]:
+    """Return input-transcription language hints for a configured language.
+
+    Gemini auto-detects the caller's language when no hint is given, and on
+    8 kHz phone audio it can mistake Hindi for another language. Hint the
+    configured language, and English as the code-switching companion.
+    """
+    code = (language or "").strip()
+    if not code or code.lower() in {"auto", "multi", "unknown"}:
+        return []
+    base, _, region = code.partition("-")
+    base = base.lower()
+    codes = [code]
+    if base != "en":
+        if region.upper() == "IN" or base in _INDIAN_LANGUAGE_BASES:
+            codes.append("en-IN")
+        else:
+            codes.append("en-US")
+    return codes
 
 
 class DograhGeminiLiveLLMService(RealtimeConversationMixin, GeminiLiveLLMService):
@@ -60,6 +118,11 @@ class DograhGeminiLiveLLMService(RealtimeConversationMixin, GeminiLiveLLMService
     # seeded contexts. Mirrors the non-realtime ``DograhGoogleLLMService`` fix;
     # ``DograhGeminiLiveVertexLLMService`` inherits this via MRO.
     adapter_class = DograhGeminiLiveJSONSchemaAdapter
+
+    # Vertex documents in-session context updates for Gemini 3.8 Live, and a
+    # Dec 2026 live check confirmed them on the Developer API's gemini-3.8-live
+    # too. The extended-thinking variant stays on reconnect (unverified).
+    _CONTEXT_UPDATE_SUPPORTED_FOR_3_8 = True
 
     @property
     def opening_input_ready(self) -> bool:
@@ -121,9 +184,85 @@ class DograhGeminiLiveLLMService(RealtimeConversationMixin, GeminiLiveLLMService
         if not self._session:
             # First-time setting after deferred-connect.
             await self._connect()
-        else:
+        elif not (
+            self._supports_in_session_context_update()
+            and await self._update_session_context()
+        ):
             await self._reconnect_for_node_transition()
         return {"system_instruction"}
+
+    def _supports_in_session_context_update(self) -> bool:
+        """Whether node changes can update the open session instead of reconnecting."""
+        mode = os.getenv(IN_SESSION_NODE_UPDATES_ENV, "auto").strip().lower()
+        if mode in {"off", "false", "0", "no"}:
+            return False
+        if mode in {"on", "true", "1", "yes"}:
+            return True
+        version = self._gemini_version
+        if version is None:
+            return False
+        if version >= (4, 0):
+            return True
+        model = assert_given(self._settings.model) or ""
+        return (
+            self._CONTEXT_UPDATE_SUPPORTED_FOR_3_8
+            and version == (3, 8)
+            and "thinking" not in model
+        )
+
+    async def _update_session_context(self) -> bool:
+        """Send the new node's prompt and tools on the open session.
+
+        Returns ``False`` when the update could not be sent, so the caller
+        falls back to a reconnect. The transition's tool result then reaches
+        Gemini through the normal live tool-response path, and the reply uses
+        the new instructions without a connection gap.
+        """
+        session = self._session
+        if (
+            session is None
+            or self._disconnecting
+            or self._awaiting_node_transition_context
+        ):
+            return False
+        system_instruction = assert_given(self._settings.system_instruction)
+        adapter = self.get_llm_adapter()
+        try:
+            if self._context:
+                params = await adapter.get_llm_invocation_params(
+                    self._context,
+                    system_instruction=system_instruction,
+                    service_tools=self._tools_from_init,
+                )
+                system_instruction = params["system_instruction"]
+                tools = params["tools"]
+            else:
+                tools = adapter.from_standard_tools(self._tools_from_init)
+            tools = list(tools or [])
+            if tools and self._supports_non_blocking_tools:
+                self._tag_tool_behaviors(tools)
+            await session.send_context_update(
+                system_instruction=system_instruction, tools=tools
+            )
+        except Exception as error:  # noqa: BLE001 - reconnect is the fallback
+            logger.warning(
+                f"{self}: in-session context update failed "
+                f"({type(error).__name__}); reconnecting for node transition"
+            )
+            return False
+        self._sent_system_instruction = system_instruction
+        logger.info(f"{self}: updated Gemini Live context in session")
+        return True
+
+    async def _connection_task_handler(self, config: LiveConnectConfig):
+        codes = transcription_language_codes(
+            cast(str | None, assert_given(self._settings.language))
+        )
+        if codes and isinstance(config, LiveConnectConfig):
+            config.input_audio_transcription = AudioTranscriptionConfig(
+                language_codes=codes
+            )
+        await super()._connection_task_handler(config)
 
     async def _run_or_defer_function_calls(
         self, function_calls_llm: list[FunctionCallFromLLM]

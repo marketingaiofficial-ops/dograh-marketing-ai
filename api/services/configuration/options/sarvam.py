@@ -23,8 +23,6 @@ SARVAM_V3_VOICES = (
     "aayan",
     "ashutosh",
     "advait",
-    "amelia",
-    "sophia",
     "anand",
     "tanya",
     "tarun",
@@ -103,7 +101,6 @@ SARVAM_V4_VOICES = (
     "jaspal_pa_banking",
     "kabir_hi_conversational",
     "kalpit_en_edtech",
-    "kangkana_as_conversational",
     "kavitha_te_conversation",
     "kavitha_te_narration",
     "kavya_hi_conversational",
@@ -113,7 +110,6 @@ SARVAM_V4_VOICES = (
     "mani_hi_conversational",
     "mani_hi_devotional",
     "mohit_hi_conversational",
-    "mouchumi_as_conversational",
     "mrunal_mr_narration",
     "mukul_hi_ads",
     "mukul_hi_suspense",
@@ -279,7 +275,9 @@ SARVAM_LANGUAGES = (
     "ta-IN",
     "te-IN",
 )
-SARVAM_STT_MODELS = ("saarika:v2.5", "saaras:v3")
+# saaras:v4 is Sarvam's current model; saaras:v3 is legacy. saarika models are
+# gone from Sarvam's API and from pipecat's SarvamSTTService.
+SARVAM_STT_MODELS = ("saaras:v4", "saaras:v3")
 # saarika:v2.5 language codes (unknown = auto-detect)
 SARVAM_STT_LANGUAGES_V25 = (
     "unknown",
@@ -310,11 +308,53 @@ SARVAM_STT_LANGUAGES_V3 = SARVAM_STT_LANGUAGES_V25 + (
     "mai-IN",
     "doi-IN",
 )
-# Keep in step with SarvamLLMService._SUPPORTED_MODELS in pipecat: offering a
-# model the service rejects turns every call using it into a hard failure at
-# pipeline start. sarvam-30b was listed here after Sarvam withdrew it and was
-# the default, which is what broke those runs.
+# saaras:v4 accepts the same languages as saaras:v3.
+SARVAM_STT_LANGUAGES_V4 = SARVAM_STT_LANGUAGES_V3
+# Keep in step with SARVAM_RUNTIME_LLM_MODELS, which Dograh's SarvamLLMService
+# accepts: offering a model the service rejects turns every call using it into
+# a hard failure at pipeline start. sarvam-30b was listed here after Sarvam
+# withdrew it and was the default, which is what broke those runs.
 SARVAM_LLM_MODELS = (
     "sarvam-105b-conversations",
     "sarvam-105b",
+    # Open-weight models Sarvam serves on its v2 chat API to any key.
+    # https://docs.sarvam.ai/api-reference/open-source/chat-completions
+    "gemma4",
+    "glm5.3-flash",
+    "glm5.3",
+    "deepseekv4.1-flash-1017-interactive",
+    "deepseekv4.1-flash-1017",
+    "qwen38-27b",
 )
+# Everything Dograh's Sarvam LLM service accepts, including models Sarvam
+# enables per organisation (provisioned throughput). These appear in the model
+# picker only when GET /v2/models lists them for the client's key.
+SARVAM_PROVISIONED_LLM_MODELS = ("deepseekv4-pro", "kimi-k3.1-pro")
+SARVAM_RUNTIME_LLM_MODELS = frozenset(
+    {
+        *SARVAM_LLM_MODELS,
+        *SARVAM_PROVISIONED_LLM_MODELS,
+        # Alias pipecat accepts for deepseekv4.1-flash-1017.
+        "deepseekv4.1-flash",
+    }
+)
+# Sarvam's /v1 chat API accepts only these; every model is served on /v2.
+# https://docs.sarvam.ai/api-reference-docs/chat/chat-completions
+SARVAM_V1_LLM_MODELS = frozenset({"sarvam-105b", "sarvam-105b-conversations"})
+SARVAM_DEFAULT_LLM_BASE_URLS = frozenset(
+    {"https://api.sarvam.ai/v1", "https://api.sarvam.ai/v2"}
+)
+# Reasoning adds seconds before the first word, so voice calls ask for the
+# least thinking each model allows. Sarvam's defaults are "high" or "max" on
+# these models; gemma4 and sarvam-105b-conversations don't think by default,
+# and sarvam-105b keeps Sarvam's default as before.
+SARVAM_LLM_VOICE_REASONING_EFFORT = {
+    "deepseekv4.1-flash-1017": "none",
+    "deepseekv4.1-flash-1017-interactive": "none",
+    "deepseekv4.1-flash": "none",
+    "deepseekv4-pro": "none",
+    "qwen38-27b": "none",
+    "glm5.3": "low",
+    "glm5.3-flash": "low",
+    "kimi-k3.1-pro": "low",
+}

@@ -26,7 +26,7 @@ export default function RecordingsPage() {
 
     if (loading || !user) {
         return (
-            <PageLayout title="Recordings">
+            <PageLayout eyebrow="audio" title="Recordings">
                 <div className="space-y-4">
                     <Skeleton className="h-12 w-64" />
                     <Skeleton className="h-64 w-full" />
@@ -36,7 +36,7 @@ export default function RecordingsPage() {
     }
 
     return (
-        <PageLayout title="Recordings" description={<>Manage audio recordings for your organization. Use{" "}
+        <PageLayout eyebrow="audio" title="Recordings" description={<>Manage audio recordings for your organization. Use{" "}
             <code className="rounded bg-muted px-1 text-xs">@</code> in prompt fields to insert them,
             or as transition messages in tool calls.{" "}
             <a href="https://docs.dograh.com/voice-agent/pre-recorded-audio" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-0.5 underline">

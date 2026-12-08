@@ -91,6 +91,12 @@ async def lifespan(app: FastAPI):
         # known aioice teardown race and leaves everything else at ERROR.
         loop_exceptions.install()
 
+        # Start the cloudflared tunnel lookup now (non-blocking) so the first
+        # /health call already has a cached tunnel URL to report.
+        from api.utils.tunnel import TunnelURLProvider
+
+        TunnelURLProvider.cached_tunnel_urls()
+
         try:
             yield  # Run app
         finally:
