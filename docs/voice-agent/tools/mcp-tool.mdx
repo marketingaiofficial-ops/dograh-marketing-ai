@@ -18,7 +18,7 @@ An MCP tool in Dograh has four important pieces:
 - **URL**: the remote MCP server endpoint (`http://` or `https://`)
 - **Credential**: the auth Dograh should send when connecting to that server
 
-You can also set a **tool filter** to allow only specific remote MCP tools to be exposed.
+You can also set a **tool filter** to allow only specific remote MCP tools to be exposed, and **extra headers** for servers that need a second, non-secret header next to the credential (for example GoHighLevel's `locationId`).
 
 ## Authentication
 
@@ -41,6 +41,31 @@ If the remote MCP server documentation says to use Bearer auth, choose **Bearer 
 
 Dograh also supports other credential types, but **Bearer Token** is the default thing to try for third-party MCP servers unless their docs say otherwise.
 
+### Extra headers
+
+Some servers need one or more additional headers that are not secret, such as an account or location ID. Add them in **Extra Headers**, one per line:
+
+```text
+locationId: your-location-id
+```
+
+Dograh sends these headers on every request to the MCP server, together with the credential header. Keep tokens in the credential: Extra Headers are stored in plain text on the tool, and `Authorization`, `Cookie`, `Host` and other transport headers are rejected there.
+
+## Example: GoHighLevel
+
+GoHighLevel runs a hosted MCP server that lets your agent look up and update contacts, conversations, opportunities and calendars during a call.
+
+1. In GoHighLevel, open the sub-account and go to **Settings → Private Integrations**. Create an integration, select the scopes your agent needs (for example View/Edit Contacts, View/Edit Conversations, View Calendars, View/Edit Calendar Events), and copy the token.
+2. Copy the sub-account's **Location ID** from **Settings → Business Profile**.
+3. In Dograh, create a **Bearer Token** credential with the Private Integration token.
+4. Create an MCP tool:
+   - **URL**: `https://services.leadconnectorhq.com/mcp/`
+   - **Credential**: the credential from step 3
+   - **Extra Headers**: `locationId: <your Location ID>`
+5. Save. Dograh lists the GoHighLevel tools it discovered. Use the tool filter to keep only the ones your agent needs.
+
+See [HighLevel's MCP docs](https://marketplace.gohighlevel.com/docs/other/mcp) for the current tool list and scopes.
+
 ## How it works
 
 The runtime path is:
@@ -62,7 +87,8 @@ In short: **Dograh handles discovery, authentication, session management, tool r
 3. Enter a clear name and a description that explains when the LLM should use this server.
 4. Paste the MCP server URL.
 5. Select the credential. In most cases this should be a **Bearer Token** credential.
-6. Save the tool and confirm that Dograh discovered the remote tools.
+6. If the server needs more headers, add them under **Extra Headers**.
+7. Save the tool and confirm that Dograh discovered the remote tools.
 
 If the server exposes many tools, use filtering to keep only the ones your agent actually needs.
 

@@ -30,13 +30,16 @@ def build_streamable_http_params(
     credential: Optional["ExternalCredentialModel"],
     timeout_secs: int,
     sse_read_timeout_secs: int,
+    custom_headers: Optional[Dict[str, str]] = None,
 ) -> StreamableHttpParameters:
     """Build Pipecat/MCP streamable-HTTP params, injecting the auth header
-    from an ExternalCredentialModel (reuses the http_api credential path)."""
-    headers: Optional[Dict[str, str]] = None
+    from an ExternalCredentialModel (reuses the http_api credential path)
+    plus any non-secret ``custom_headers`` (e.g. GoHighLevel ``locationId``).
+    Credential headers win over a custom header of the same name."""
+    merged: Dict[str, str] = dict(custom_headers or {})
     if credential is not None:
-        auth = build_auth_header(credential)
-        headers = auth or None
+        merged.update(build_auth_header(credential))
+    headers: Optional[Dict[str, str]] = merged or None
     return StreamableHttpParameters(
         url=url,
         headers=headers,
@@ -58,8 +61,10 @@ class McpToolSession:
         tools_filter: List[str],
         timeout_secs: int,
         sse_read_timeout_secs: int,
+        custom_headers: Optional[Dict[str, str]] = None,
     ) -> None:
         self._tool_uuid = tool_uuid
+        self._custom_headers = dict(custom_headers or {})
         self._tool_name = tool_name
         self._url = url
         self._credential = credential
@@ -132,6 +137,7 @@ class McpToolSession:
                 credential=self._credential,
                 timeout_secs=self._timeout_secs,
                 sse_read_timeout_secs=self._sse_read_timeout_secs,
+                custom_headers=self._custom_headers,
             )
             self._client = MCPClient(params, tools_filter=self._tools_filter)
             await self._client.start()
@@ -277,6 +283,7 @@ async def discover_mcp_tools(
     credential: Optional["ExternalCredentialModel"],
     timeout_secs: int,
     sse_read_timeout_secs: int,
+    custom_headers: Optional[Dict[str, str]] = None,
 ) -> List[Dict[str, str]]:
     """Open an ephemeral MCP session, list its tools, close it. Returns
     ``[{name, description}]`` (raw names). Never raises — on any connect
@@ -289,6 +296,7 @@ async def discover_mcp_tools(
         tools_filter=[],
         timeout_secs=timeout_secs,
         sse_read_timeout_secs=sse_read_timeout_secs,
+        custom_headers=custom_headers,
     )
     await session.start()
     try:

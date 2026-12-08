@@ -75,6 +75,74 @@ async def test_session_start_passes_auth_header_to_real_server():
 
 
 @pytest.mark.asyncio
+async def test_session_sends_custom_headers_with_credential():
+    """GoHighLevel-style servers need a bearer token plus a locationId header."""
+    cred = MagicMock()
+    cred.credential_type = "bearer_token"
+    cred.credential_data = {"token": "abc"}
+
+    async with running_mcp_server(
+        required_headers={"Authorization": "Bearer abc", "locationId": "loc-1"}
+    ) as base_url:
+        session = McpToolSession(
+            tool_uuid="uuid-headers",
+            tool_name="GHL",
+            url=base_url,
+            credential=cred,
+            tools_filter=[],
+            timeout_secs=10,
+            sse_read_timeout_secs=20,
+            custom_headers={"locationId": "loc-1"},
+        )
+        await session.start()
+        try:
+            assert session.available is True
+        finally:
+            await session.close()
+
+
+@pytest.mark.asyncio
+async def test_session_missing_custom_header_degrades():
+    cred = MagicMock()
+    cred.credential_type = "bearer_token"
+    cred.credential_data = {"token": "abc"}
+
+    async with running_mcp_server(
+        required_headers={"Authorization": "Bearer abc", "locationId": "loc-1"}
+    ) as base_url:
+        session = McpToolSession(
+            tool_uuid="uuid-headers-missing",
+            tool_name="GHL",
+            url=base_url,
+            credential=cred,
+            tools_filter=[],
+            timeout_secs=2,
+            sse_read_timeout_secs=2,
+        )
+        await session.start()
+        try:
+            assert session.available is False
+        finally:
+            await session.close()
+
+
+def test_build_params_credential_wins_over_custom_header():
+    from api.services.workflow.mcp_tool_session import build_streamable_http_params
+
+    cred = MagicMock()
+    cred.credential_type = "bearer_token"
+    cred.credential_data = {"token": "real"}
+    params = build_streamable_http_params(
+        url="https://x/mcp",
+        credential=cred,
+        timeout_secs=1,
+        sse_read_timeout_secs=1,
+        custom_headers={"Authorization": "Bearer fake", "locationId": "loc"},
+    )
+    assert params.headers == {"Authorization": "Bearer real", "locationId": "loc"}
+
+
+@pytest.mark.asyncio
 async def test_session_auth_failure_degrades_not_raises():
     async with running_mcp_server(
         required_headers={"Authorization": "Bearer abc"}

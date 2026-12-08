@@ -2577,6 +2577,7 @@ class PipecatEngine:
                     tools_filter=cfg["tools_filter"],
                     timeout_secs=cfg["timeout_secs"],
                     sse_read_timeout_secs=cfg["sse_read_timeout_secs"],
+                    custom_headers=cfg.get("custom_headers") or {},
                 )
                 agent.mcp_sessions[tool.tool_uuid] = session
                 await session.start_managed()
