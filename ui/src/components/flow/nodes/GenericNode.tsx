@@ -204,7 +204,7 @@ function CanvasPreview({
     if (spec.name === "trigger") {
         const endpoint = buildTriggerEndpoints(
             data.trigger_path,
-            resolveWebhookBaseUrl(appConfig?.tunnelUrl),
+            resolveWebhookBaseUrl(appConfig?.tunnelUrl, appConfig?.backendApiEndpoint),
         ).production;
         return (
             <div className="space-y-2">
@@ -562,7 +562,7 @@ export const GenericNode = memo(({ data, selected, id, type }: GenericNodeProps)
     const { bySpecName } = useNodeSpecs();
     const { config: appConfig } = useAppConfig();
     const spec = bySpecName.get(type);
-    const webhookBaseUrl = resolveWebhookBaseUrl(appConfig?.tunnelUrl);
+    const webhookBaseUrl = resolveWebhookBaseUrl(appConfig?.tunnelUrl, appConfig?.backendApiEndpoint);
 
     // ── Form state ─────────────────────────────────────────────────────
     // mcp_tool_filters is not a spec property, so seedValues won't carry it;

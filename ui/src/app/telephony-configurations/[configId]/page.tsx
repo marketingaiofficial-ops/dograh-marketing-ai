@@ -85,7 +85,7 @@ export default function TelephonyConfigurationDetailPage() {
   const { externalPbxIntegrationsEnabled } = useOrgConfig();
   const organizationTimezone = useOrganizationTimezone();
   const [config, setConfig] = useState<TelephonyConfigurationDetail | null>(null);
-  const webhookBaseUrl = resolveWebhookBaseUrl(appConfig?.tunnelUrl);
+  const webhookBaseUrl = resolveWebhookBaseUrl(appConfig?.tunnelUrl, appConfig?.backendApiEndpoint);
   const inboundWebhookUrl = `${webhookBaseUrl}${INBOUND_WEBHOOK_PATH}`;
   // ARI only: Dograh generates the Stasis application name, so the dialplan
   // line cannot be written until the configuration has been saved.
