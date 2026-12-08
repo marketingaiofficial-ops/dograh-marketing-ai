@@ -91,19 +91,27 @@ function seedValues(
     return out;
 }
 
-interface TriggerEndpoints {
+export interface TriggerEndpoints {
     production: string;
     test: string;
+    /** GoHighLevel standard (free) Webhook action: published agent. */
+    ghlProduction: string;
+    /** GoHighLevel standard (free) Webhook action: latest draft. */
+    ghlTest: string;
 }
 
-function buildTriggerEndpoints(
+export function buildTriggerEndpoints(
     triggerPath: string | undefined,
     baseUrl: string,
 ): TriggerEndpoints {
-    if (!triggerPath) return { production: "", test: "" };
+    if (!triggerPath) {
+        return { production: "", test: "", ghlProduction: "", ghlTest: "" };
+    }
     return {
         production: `${baseUrl}/api/v1/public/agent/${triggerPath}`,
         test: `${baseUrl}/api/v1/public/agent/test/${triggerPath}`,
+        ghlProduction: `${baseUrl}/api/v1/public/agent/ghl/${triggerPath}`,
+        ghlTest: `${baseUrl}/api/v1/public/agent/ghl/test/${triggerPath}`,
     };
 }
 
@@ -429,7 +437,62 @@ function UrlPanel({
     );
 }
 
-function TriggerWebhookUrls({ endpoints }: { endpoints: TriggerEndpoints }) {
+function CopyableUrl({ label, endpoint }: { label: string; endpoint: string }) {
+    return (
+        <div className="grid gap-1">
+            <p className="text-xs font-medium">{label}</p>
+            <div className="flex items-center gap-2">
+                <span className="text-xs font-mono bg-muted px-1.5 py-0.5 rounded shrink-0">
+                    POST
+                </span>
+                <ClickToCopy
+                    value={endpoint}
+                    title="Click to copy URL"
+                    className="flex-1 bg-muted rounded px-2 py-1"
+                >
+                    <code className="text-xs break-all">
+                        {endpoint || "Generating..."}
+                    </code>
+                </ClickToCopy>
+            </div>
+        </div>
+    );
+}
+
+export function GhlUrlPanel({ endpoints }: { endpoints: TriggerEndpoints }) {
+    return (
+        <div className="grid gap-3 pt-2">
+            <p className="text-xs text-muted-foreground">
+                For GoHighLevel&apos;s free <strong>Webhook</strong> action (no
+                Custom Webhook needed). It reads the contact&apos;s phone, name
+                and email from GoHighLevel&apos;s normal webhook data.
+            </p>
+            <CopyableUrl label="Test (latest draft)" endpoint={endpoints.ghlTest} />
+            <CopyableUrl
+                label="Production (published agent)"
+                endpoint={endpoints.ghlProduction}
+            />
+            <div className="text-xs text-muted-foreground grid gap-1">
+                <p className="text-sm font-medium text-foreground pt-1">
+                    GoHighLevel setup
+                </p>
+                <p>1. In your workflow add the action Webhook, Method POST, and paste one URL above.</p>
+                <p>
+                    2. Under Headers add Key <code>X-API-Key</code> with your API
+                    key as the Value (or a Custom Data item <code>api_key</code>).
+                </p>
+                <p>
+                    3. The call goes to the contact&apos;s phone. Optional Custom
+                    Data items (for example <code>source</code>) are passed to the
+                    agent as context; <code>phone_number</code> overrides the
+                    contact&apos;s phone.
+                </p>
+            </div>
+        </div>
+    );
+}
+
+export function TriggerWebhookUrls({ endpoints }: { endpoints: TriggerEndpoints }) {
     return (
         <div className="grid gap-2">
             <p className="text-sm font-medium">Webhook URLs</p>
@@ -449,6 +512,7 @@ function TriggerWebhookUrls({ endpoints }: { endpoints: TriggerEndpoints }) {
                 <TabsList>
                     <TabsTrigger value="test">Test URL</TabsTrigger>
                     <TabsTrigger value="production">Production URL</TabsTrigger>
+                    <TabsTrigger value="ghl">GoHighLevel URL</TabsTrigger>
                 </TabsList>
                 <TabsContent value="test">
                     <UrlPanel
@@ -461,6 +525,9 @@ function TriggerWebhookUrls({ endpoints }: { endpoints: TriggerEndpoints }) {
                         endpoint={endpoints.production}
                         helperText="Runs the published agent."
                     />
+                </TabsContent>
+                <TabsContent value="ghl">
+                    <GhlUrlPanel endpoints={endpoints} />
                 </TabsContent>
             </Tabs>
         </div>
