@@ -185,6 +185,16 @@ def _add_public_embed_cors_middleware() -> None:
 
 _add_public_embed_cors_middleware()
 
+
+def _add_ghl_webhook_compat_middleware() -> None:
+    # Lets GoHighLevel's free Webhook use the API Trigger panel's normal link.
+    from api.routes.public_agent_ghl import GHLWebhookCompatMiddleware
+
+    app.add_middleware(GHLWebhookCompatMiddleware, api_prefix=API_PREFIX)
+
+
+_add_ghl_webhook_compat_middleware()
+
 api_router = APIRouter()
 
 # include subrouters here

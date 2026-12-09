@@ -5,7 +5,13 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from api.routes.public_agent import TriggerCallResponse
-from api.routes.public_agent_ghl import build_trigger_request_from_ghl, router
+from api.routes.public_agent import router as public_agent_router
+from api.routes.public_agent_ghl import (
+    GHLWebhookCompatMiddleware,
+    build_trigger_request_from_ghl,
+    looks_like_ghl_webhook_payload,
+    router,
+)
 
 GHL_PAYLOAD = {
     "contact_id": "c-123",
@@ -101,3 +107,123 @@ def test_non_scalar_custom_data_is_dropped():
     payload = {**GHL_PAYLOAD, "customData": {"api_key": "k", "nested": {"a": 1}}}
     request, _ = build_trigger_request_from_ghl(payload)
     assert "nested" not in request.initial_context
+
+
+# --- One link for every platform (GHLWebhookCompatMiddleware) ---------------
+
+
+def _full_client():
+    app = FastAPI()
+    app.add_middleware(GHLWebhookCompatMiddleware, api_prefix="/api/v1")
+    app.include_router(public_agent_router, prefix="/api/v1")
+    app.include_router(router, prefix="/api/v1")
+    return TestClient(app)
+
+
+@pytest.fixture
+def both_initiates():
+    response = TriggerCallResponse(
+        status="initiated", workflow_run_id=9, workflow_run_name="WR-9"
+    )
+    normal = AsyncMock(return_value=response)
+    ghl = AsyncMock(return_value=response)
+    with (
+        patch("api.routes.public_agent._initiate_call", new=normal),
+        patch("api.routes.public_agent_ghl._initiate_call", new=ghl),
+    ):
+        yield normal, ghl
+
+
+@pytest.mark.parametrize("use_test", [False, True])
+def test_normal_link_accepts_ghl_free_webhook_body(both_initiates, use_test):
+    normal, ghl = both_initiates
+    path = "/api/v1/public/agent/test/abc" if use_test else "/api/v1/public/agent/abc"
+    resp = _full_client().post(path, json=GHL_PAYLOAD)
+    assert resp.status_code == 200, resp.text
+    normal.assert_not_called()
+    args, kwargs = ghl.call_args
+    assert args[0] == "abc"
+    assert args[1].phone_number == "+919800000000"
+    assert args[2] == "secret-key"
+    assert kwargs["use_draft"] is use_test
+
+
+def test_normal_link_ghl_body_with_header_key(both_initiates):
+    _, ghl = both_initiates
+    payload = {**GHL_PAYLOAD, "customData": {"source": "form"}}
+    resp = _full_client().post(
+        "/api/v1/public/agent/abc", json=payload, headers={"X-API-Key": "hdr"}
+    )
+    assert resp.status_code == 200, resp.text
+    assert ghl.call_args.args[2] == "hdr"
+
+
+@pytest.mark.parametrize("use_test", [False, True])
+def test_normal_trigger_body_is_unchanged(both_initiates, use_test):
+    normal, ghl = both_initiates
+    path = "/api/v1/public/agent/test/abc" if use_test else "/api/v1/public/agent/abc"
+    body = {
+        "phone_number": "+911234",
+        "initial_context": {"first_name": "A"},
+        # Extra GHL-looking keys must not divert a normal request.
+        "contact_id": "c-1",
+    }
+    resp = _full_client().post(path, json=body, headers={"X-API-Key": "k"})
+    assert resp.status_code == 200, resp.text
+    ghl.assert_not_called()
+    args, kwargs = normal.call_args
+    assert args[0] == "abc"
+    assert args[1].phone_number == "+911234"
+    assert args[1].initial_context == {"first_name": "A"}
+    assert args[2] == "k"
+    assert kwargs["use_draft"] is use_test
+
+
+def test_normal_link_still_requires_key_header_for_normal_body(both_initiates):
+    normal, ghl = both_initiates
+    resp = _full_client().post(
+        "/api/v1/public/agent/abc", json={"phone_number": "+911234"}
+    )
+    assert resp.status_code == 422
+    normal.assert_not_called()
+    ghl.assert_not_called()
+
+
+def test_unrelated_body_is_not_diverted(both_initiates):
+    normal, ghl = both_initiates
+    resp = _full_client().post(
+        "/api/v1/public/agent/abc", json={"foo": 1}, headers={"X-API-Key": "k"}
+    )
+    assert resp.status_code == 422
+    normal.assert_not_called()
+    ghl.assert_not_called()
+
+
+def test_ghl_body_without_key_gets_401_on_normal_link(both_initiates):
+    _, ghl = both_initiates
+    payload = {**GHL_PAYLOAD, "customData": {}}
+    resp = _full_client().post("/api/v1/public/agent/abc", json=payload)
+    assert resp.status_code == 401
+    ghl.assert_not_called()
+
+
+def test_workflow_and_ghl_paths_are_not_rewritten():
+    mw = GHLWebhookCompatMiddleware(app=None, api_prefix="/api/v1")
+    assert mw._ghl_path("/api/v1/public/agent/workflow/abc") is None
+    assert mw._ghl_path("/api/v1/public/agent/test/workflow/abc") is None
+    assert mw._ghl_path("/api/v1/public/agent/ghl/abc") is None
+    assert mw._ghl_path("/api/v1/public/agent/ghl/test/abc") is None
+    assert mw._ghl_path("/api/v1/public/agent/abc") == "/api/v1/public/agent/ghl/abc"
+    assert (
+        mw._ghl_path("/api/v1/public/agent/test/abc")
+        == "/api/v1/public/agent/ghl/test/abc"
+    )
+
+
+def test_looks_like_ghl_webhook_payload():
+    assert looks_like_ghl_webhook_payload(GHL_PAYLOAD)
+    assert looks_like_ghl_webhook_payload({"customData": {}})
+    assert not looks_like_ghl_webhook_payload({"phone_number": "1", "contact_id": "c"})
+    assert not looks_like_ghl_webhook_payload({"foo": 1})
+    assert not looks_like_ghl_webhook_payload([1])
+    assert not looks_like_ghl_webhook_payload(None)
