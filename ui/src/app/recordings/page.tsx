@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/lib/auth";
 
+import CallRecordingsList from "./CallRecordingsList";
 import RecordingsList from "./RecordingsList";
 import { RecordingsUploadDialog } from "./RecordingsUploadDialog";
 import TtsCacheList from "./TtsCacheList";
@@ -36,18 +37,25 @@ export default function RecordingsPage() {
     }
 
     return (
-        <PageLayout eyebrow="audio" title="Recordings" description={<>Manage audio recordings for your organization. Use{" "}
+        <PageLayout eyebrow="audio" title="Recordings" description={<>Listen to the recordings of every call, and manage audio recordings for your organization. Use{" "}
             <code className="rounded bg-muted px-1 text-xs">@</code> in prompt fields to insert them,
             or as transition messages in tool calls.{" "}
             <a href="https://docs.dograh.com/voice-agent/pre-recorded-audio" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-0.5 underline">
                 Learn more <ExternalLink className="h-3 w-3" />
             </a></>}>
 
-            <Tabs defaultValue="recordings" key={`${user.id}:${"selectedTeam" in user ? user.selectedTeam?.id : user.organizationId}`}>
+            <Tabs defaultValue="calls" key={`${user.id}:${"selectedTeam" in user ? user.selectedTeam?.id : user.organizationId}`}>
                 <TabsList className="mb-4">
+                    <TabsTrigger value="calls">Call recordings</TabsTrigger>
                     <TabsTrigger value="recordings">Uploaded recordings</TabsTrigger>
                     <TabsTrigger value="tts-cache">TTS cache</TabsTrigger>
                 </TabsList>
+                <TabsContent value="calls">
+                    <PageSection title="Call recordings"
+                        description="Every call your agents make or receive, newest first. Press Play to listen, or Details to see the transcript.">
+                        <CallRecordingsList />
+                    </PageSection>
+                </TabsContent>
                 <TabsContent value="recordings">
                     <PageSection title="All Recordings"
                         description="Audio recordings shared across all agents in your organization"
