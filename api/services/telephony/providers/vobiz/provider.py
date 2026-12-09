@@ -5,9 +5,9 @@ Vobiz implementation of the TelephonyProvider interface.
 import asyncio
 import base64
 import hashlib
-import os
 import hmac
 import json
+import os
 from typing import TYPE_CHECKING, Any, Dict, List, Optional
 from urllib.parse import quote, urlparse, urlunparse
 
