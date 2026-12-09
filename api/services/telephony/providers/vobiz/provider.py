@@ -2,10 +2,12 @@
 Vobiz implementation of the TelephonyProvider interface.
 """
 
+import asyncio
 import base64
 import hashlib
 import hmac
 import json
+import os
 from typing import TYPE_CHECKING, Any, Dict, List, Optional
 from urllib.parse import quote, urlparse, urlunparse
 
@@ -27,6 +29,21 @@ from api.utils.telephony_address import normalize_telephony_address
 
 if TYPE_CHECKING:
     from fastapi import WebSocket
+
+
+def _stream_start_timeout_seconds() -> float:
+    """Seconds to wait for the media stream's start event (0 = no limit).
+
+    Off by default (Dograh's behaviour). Set
+    ``VOBIZ_STREAM_START_TIMEOUT_SECONDS`` to end calls whose stream never
+    starts instead of leaving the caller in silence.
+    """
+    raw = os.getenv("VOBIZ_STREAM_START_TIMEOUT_SECONDS", "")
+    try:
+        value = float(raw) if raw.strip() else 0.0
+    except ValueError:
+        return 0.0
+    return value if value > 0 else 0.0
 
 
 class VobizProvider(TelephonyProvider):
@@ -360,7 +377,19 @@ class VobizProvider(TelephonyProvider):
         """
         from api.services.pipecat.run_pipeline import run_pipeline_telephony
 
-        first_msg = await websocket.receive_text()
+        start_timeout = _stream_start_timeout_seconds()
+        if start_timeout:
+            try:
+                first_msg = await asyncio.wait_for(
+                    websocket.receive_text(), timeout=start_timeout
+                )
+            except asyncio.TimeoutError:
+                await self._end_call_without_stream_start(
+                    websocket, workflow_run_id, organization_id, start_timeout
+                )
+                return
+        else:
+            first_msg = await websocket.receive_text()
         start_msg = json.loads(first_msg)
         logger.debug(f"Received the first message: {start_msg}")
 
@@ -400,6 +429,64 @@ class VobizProvider(TelephonyProvider):
         )
 
         logger.info(f"[run {workflow_run_id}] Vobiz pipeline completed")
+
+    async def _end_call_without_stream_start(
+        self,
+        websocket: "WebSocket",
+        workflow_run_id: int,
+        organization_id: int,
+        waited_seconds: float,
+    ) -> None:
+        """End a call whose media stream never sent its start event.
+
+        Only used when ``VOBIZ_STREAM_START_TIMEOUT_SECONDS`` is set. The
+        stream XML keeps the call alive, so closing the socket alone would
+        leave the caller in silence; the call is hung up by its UUID too.
+        """
+        from api.db import db_client
+        from api.services.workflow_run_failure import mark_workflow_run_failed
+
+        reason = f"Vobiz media stream sent no start event within {waited_seconds:g}s"
+        logger.error(f"[run {workflow_run_id}] {reason}; ending the call")
+
+        call_id = ""
+        try:
+            workflow_run = await db_client.get_workflow_run(
+                workflow_run_id, organization_id=organization_id
+            )
+            gathered = (workflow_run.gathered_context or {}) if workflow_run else {}
+            call_id = str(gathered.get("call_id") or "").strip()
+        except Exception as e:
+            logger.warning(f"[run {workflow_run_id}] Could not load call id: {e}")
+
+        # Never call the hangup endpoint without a call id: on Plivo-style APIs
+        # an empty id means "all calls on the account".
+        if call_id and self.validate_config():
+            endpoint = f"{self.base_url}/v1/Account/{self.auth_id}/Call/{quote(call_id, safe='')}/"
+            headers = {"X-Auth-ID": self.auth_id, "X-Auth-Token": self.auth_token}
+            try:
+                async with aiohttp.ClientSession() as session:
+                    async with session.delete(endpoint, headers=headers) as response:
+                        if response.status not in (200, 202, 204):
+                            body = await response.text()
+                            logger.warning(
+                                f"[run {workflow_run_id}] Vobiz hangup returned "
+                                f"{response.status}: {body}"
+                            )
+            except Exception as e:
+                logger.warning(f"[run {workflow_run_id}] Vobiz hangup failed: {e}")
+        else:
+            logger.warning(f"[run {workflow_run_id}] No Vobiz call id to hang up")
+
+        try:
+            await mark_workflow_run_failed(workflow_run_id, reason)
+        except Exception as e:
+            logger.warning(f"[run {workflow_run_id}] Could not mark run failed: {e}")
+
+        try:
+            await websocket.close(code=4408, reason="No start event")
+        except Exception as e:
+            logger.debug(f"[run {workflow_run_id}] Socket already closed: {e}")
 
     # ======== INBOUND CALL METHODS ========
 
