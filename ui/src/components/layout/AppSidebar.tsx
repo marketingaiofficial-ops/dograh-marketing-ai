@@ -5,8 +5,6 @@ import {
   ArrowUpCircle,
   AudioLines,
   Brain,
-  ChevronLeft,
-  ChevronRight,
   CircleDollarSign,
   Database,
   FileText,
@@ -15,6 +13,7 @@ import {
   LogOut,
   type LucideIcon,
   Megaphone,
+  PanelLeft,
   Phone,
   Plug,
   Settings,
@@ -28,6 +27,7 @@ import { usePathname, useRouter } from "next/navigation";
 import React from "react";
 
 import { BrandLogo } from "@/components/BrandLogo";
+import { LocalTeamSwitcher } from "@/components/layout/LocalTeamSwitcher";
 import { SidebarTeamSwitcher } from "@/components/layout/SidebarTeamSwitcher";
 import ThemeToggle from "@/components/ThemeSwitcher";
 import { Button } from "@/components/ui/button";
@@ -302,6 +302,15 @@ export function AppSidebar() {
             >
               <BrandLogo className="h-6 w-6" />
             </Link>
+            {versionInfo?.ui && (
+              <span
+                className="notranslate text-xs font-normal text-muted-foreground"
+                translate="no"
+                title={versionInfo.api ? `UI v${versionInfo.ui} · API v${versionInfo.api}` : undefined}
+              >
+                v{versionInfo.ui}
+              </span>
+            )}
             {isBehind && latestRelease && (
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -335,17 +344,19 @@ export function AppSidebar() {
           </div>
 
           <SidebarTrigger className={cn("hover:bg-accent", isCollapsed && "mx-auto")}>
-            {isCollapsed ? (
-              <ChevronRight className="h-4 w-4" />
-            ) : (
-              <ChevronLeft className="h-4 w-4" />
-            )}
+            <PanelLeft className="h-4 w-4" />
           </SidebarTrigger>
         </div>
 
         {provider === "stack" && (
           <div className={cn("mt-3 notranslate", isCollapsed && "hidden")} translate="no">
             <SidebarTeamSwitcher />
+          </div>
+        )}
+
+        {provider !== "stack" && (
+          <div className={cn("mt-3 notranslate", isCollapsed && "hidden")} translate="no">
+            <LocalTeamSwitcher />
           </div>
         )}
       </SidebarHeader>
