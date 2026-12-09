@@ -1031,3 +1031,21 @@ async def test_skipped_speech_does_not_leave_a_response_watch(response):
     assert not response.monitor.pending_response
     await asyncio.wait_for(response.idle.wait(), 1)
     assert not response.engine.is_call_disposed()
+
+
+async def test_first_reply_idle_cap_can_be_raised_by_env(response, monkeypatch):
+    monkeypatch.setenv("CALL_FIRST_REPLY_IDLE_SECONDS", "8")
+    response.monitor.user_idle_timeout = 20
+    speech = await response.engine.queue_speech(audio=b"\x01\x00" * 1600, greeting=True)
+    assert await asyncio.wait_for(speech.wait(), 1)
+    await assert_idle_window(response, 8)
+
+
+@pytest.mark.parametrize("raw", ["", "abc", "0", "-4"])
+def test_first_reply_idle_cap_defaults_to_three_seconds(monkeypatch, raw):
+    from api.services.pipecat.call_monitor_processor import (
+        _first_reply_idle_cap_seconds,
+    )
+
+    monkeypatch.setenv("CALL_FIRST_REPLY_IDLE_SECONDS", raw)
+    assert _first_reply_idle_cap_seconds() == 3.0

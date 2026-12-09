@@ -1,6 +1,7 @@
 """One call-owned policy for response progress, user idleness and call duration."""
 
 import asyncio
+import os
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
@@ -23,6 +24,21 @@ from pipecat.frames.frames import (
     UserStoppedSpeakingFrame,
 )
 from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
+
+
+def _first_reply_idle_cap_seconds() -> float:
+    """Idle cap before the caller's first reply (Dograh default: 3 s).
+
+    Phone lines add delay and callers often pause after a greeting question,
+    so deployments can raise it with ``CALL_FIRST_REPLY_IDLE_SECONDS``.
+    Invalid or non-positive values keep the default.
+    """
+    raw = os.getenv("CALL_FIRST_REPLY_IDLE_SECONDS", "")
+    try:
+        value = float(raw) if raw.strip() else 3.0
+    except ValueError:
+        return 3.0
+    return value if value > 0 else 3.0
 
 
 @dataclass
@@ -237,7 +253,7 @@ class CallMonitorProcessor(FrameProcessor):
         self._deadline_kind = "idle"
         timeout = self.user_idle_timeout
         if not self._user_spoke_after_greeting and self._greeting_finished():
-            timeout = min(timeout, 3.0)
+            timeout = min(timeout, _first_reply_idle_cap_seconds())
         self._deadline = asyncio.get_running_loop().call_later(
             timeout, self._idle_expired, self._revision
         )
