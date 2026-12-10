@@ -1,0 +1,56 @@
+# YourVoiceOS uptime alert (added for marl's PC deployment; not part of upstream Dograh).
+#
+# Every 10 minutes GitHub checks the public health address of the platform.
+# If it does not answer after 3 tries (about 1 minute apart), this run fails
+# and GitHub sends a "Run failed" email to the repository owner, so we learn
+# within ~10-20 minutes that the PC, Docker, the API or the tunnel is down.
+#
+# Manual test: Actions tab -> "Uptime check" -> Run workflow -> tick
+# "force_failure" to receive a test alert email.
+#
+# Public repository, so GitHub Actions minutes are free.
+name: Uptime check
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+    inputs:
+      force_failure:
+        description: "Fail on purpose to test the alert email"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: uptime-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    # Only on marl's fork, never on upstream copies.
+    if: github.repository == 'marketingaiofficial-ops/dograh-marketing-ai'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      HEALTH_URL: https://voice.yourmarketingai.com/api/v1/health
+    steps:
+      - name: Check platform health
+        run: |
+          if [ "${{ inputs.force_failure }}" = "true" ]; then
+            echo "::error::Test alert requested (force_failure). The platform was not checked."
+            exit 1
+          fi
+          for attempt in 1 2 3; do
+            code=$(curl -s -o /tmp/body.txt -w '%{http_code}' --max-time 20 "$HEALTH_URL" || echo 000)
+            if [ "$code" = "200" ]; then
+              echo "Platform is up (attempt $attempt): $(head -c 300 /tmp/body.txt)"
+              exit 0
+            fi
+            echo "Attempt $attempt: HTTP $code"
+            [ "$attempt" -lt 3 ] && sleep 45
+          done
+          echo "::error::YourVoiceOS is DOWN: $HEALTH_URL did not answer 200 after 3 tries. Check that the PC is on, Docker Desktop is running and the internet works."
+          exit 1
