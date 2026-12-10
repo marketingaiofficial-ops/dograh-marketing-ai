@@ -302,15 +302,6 @@ export function AppSidebar() {
             >
               <BrandLogo className="h-6 w-6" />
             </Link>
-            {versionInfo?.ui && (
-              <span
-                className="notranslate text-xs font-normal text-muted-foreground"
-                translate="no"
-                title={versionInfo.api ? `UI v${versionInfo.ui} · API v${versionInfo.api}` : undefined}
-              >
-                v{versionInfo.ui}
-              </span>
-            )}
             {isBehind && latestRelease && (
               <Tooltip>
                 <TooltipTrigger asChild>
