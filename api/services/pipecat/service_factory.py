@@ -28,6 +28,7 @@ from api.services.configuration.options.sarvam import (
     SARVAM_LLM_VOICE_REASONING_EFFORT,
     SARVAM_RUNTIME_LLM_MODELS,
     SARVAM_V1_LLM_MODELS,
+    SARVAM_V4_VOICES,
 )
 from api.services.configuration.registry import (
     ATLASCLOUD_API_BASE_URL,
@@ -52,6 +53,11 @@ from api.services.pipecat.google_credentials import (
 from api.services.pipecat.minimax_tts import MiniMaxCachingWebsocketTTSService
 from api.services.pipecat.murf_tts import MurfTTSService
 from api.services.pipecat.openai_spoken_tool_calls import OpenAISpokenToolCallMixin
+from api.services.pipecat.sarvam_multilingual_tts import (
+    MULTILINGUAL_LANGUAGE,
+    SarvamMultilingualTTSService,
+    base_language_for_voice,
+)
 from api.services.pipecat.spoken_tool_calls import SpokenToolCallMixin
 from api.services.pipecat.tts_cache.runtime import get_speech_cache
 from api.utils.url_security import validate_user_configured_service_url
@@ -1217,6 +1223,18 @@ def create_tts_service(
         }
         if speed and speed != 1.0:
             settings_kwargs["pace"] = speed
+        if language == MULTILINGUAL_LANGUAGE:
+            # Added by the fork: "Multilingual (Auto-detect)" speaks each
+            # reply in the language of its script. Other languages unchanged.
+            settings_kwargs["language"] = base_language_for_voice(voice)
+            return SarvamMultilingualTTSService(
+                base_voice=voice,
+                available_personas=SARVAM_V4_VOICES,
+                api_key=user_config.tts.api_key,
+                settings=SarvamTTSSettings(**settings_kwargs),
+                skip_text_types=["recording_router", "recording"],
+                silence_time_s=1.0,
+            )
         return SarvamTTSService(
             api_key=user_config.tts.api_key,
             settings=SarvamTTSSettings(**settings_kwargs),
