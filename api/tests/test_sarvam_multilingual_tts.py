@@ -3,9 +3,9 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
+from pipecat.services.sarvam.tts import SarvamTTSSettings
 from websockets.protocol import State
 
-from api.services.configuration.options import SARVAM_V4_VOICES
 from api.services.configuration.registry import (
     SarvamTTSConfiguration,
     ServiceProviders,
@@ -13,12 +13,9 @@ from api.services.configuration.registry import (
 from api.services.pipecat.audio_config import AudioConfig
 from api.services.pipecat.sarvam_multilingual_tts import (
     SarvamMultilingualTTSService,
-    base_language_for_voice,
     detect_sarvam_language,
-    persona_for_language,
 )
 from api.services.pipecat.service_factory import create_tts_service
-from pipecat.services.sarvam.tts import SarvamTTSSettings
 
 
 @pytest.mark.parametrize(
@@ -43,46 +40,6 @@ from pipecat.services.sarvam.tts import SarvamTTSSettings
 )
 def test_detect_sarvam_language(text, current, expected):
     assert detect_sarvam_language(text, current) == expected
-
-
-@pytest.mark.parametrize(
-    ("voice", "language", "expected"),
-    [
-        ("aarti_hi_customer", "hi-IN", "aarti_hi_customer"),
-        ("aarti_hi_customer", "gu-IN", "pooja_gu_customer"),
-        ("ishita_enhi_companion", "hi-IN", "ishita_enhi_companion"),
-        ("ishita_enhi_companion", "en-IN", "ishita_enhi_companion"),
-        ("ishita_enhi_companion", "mr-IN", "ishita_mr_conversational"),
-        ("pooja_gu_customer", "te-IN", "pooja_te_conversation"),
-        ("aarti_hi_customer", "ml-IN", "aarti_hi_customer"),
-        ("aarti_hi_customer", "od-IN", "aarti_hi_customer"),
-        ("aarti_hi_customer", "ta-IN", "gokul_ta_narration"),
-        ("priya", "gu-IN", "priya"),
-    ],
-)
-def test_persona_for_language(voice, language, expected):
-    assert persona_for_language(voice, language, SARVAM_V4_VOICES) == expected
-
-
-def test_every_fallback_persona_is_a_real_v4_voice():
-    from api.services.pipecat.sarvam_multilingual_tts import V4_FALLBACK_PERSONAS
-
-    for persona in V4_FALLBACK_PERSONAS.values():
-        assert persona in SARVAM_V4_VOICES
-
-
-@pytest.mark.parametrize(
-    ("voice", "expected"),
-    [
-        ("aarti_hi_customer", "hi-IN"),
-        ("ishita_enhi_companion", "hi-IN"),
-        ("pooja_gu_customer", "gu-IN"),
-        ("simran_en_customer", "en-IN"),
-        ("priya", "hi-IN"),
-    ],
-)
-def test_base_language_for_voice(voice, expected):
-    assert base_language_for_voice(voice) == expected
 
 
 def _user_config(language, model="bulbul:v4-flash", voice="aarti_hi_customer"):
@@ -142,8 +99,6 @@ class _FakeWebsocket:
 
 def _service(voice="aarti_hi_customer", model="bulbul:v4-flash"):
     service = SarvamMultilingualTTSService(
-        base_voice=voice,
-        available_personas=SARVAM_V4_VOICES,
         api_key="test-key",
         settings=SarvamTTSSettings(model=model, voice=voice, language="hi-IN"),
         sample_rate=8000,
@@ -162,21 +117,21 @@ async def _speak(service, text, context_id):
 
 
 @pytest.mark.asyncio
-async def test_switches_language_and_persona_once_per_reply():
+async def test_switches_language_once_per_reply_and_keeps_the_voice():
     service = _service()
     ws = service._websocket
 
     await _speak(service, "નમસ્તે, હું આરિયા છું.", "ctx-1")
     assert ws.sent[0]["type"] == "config"
     assert ws.sent[0]["data"]["target_language_code"] == "gu-IN"
-    assert ws.sent[0]["data"]["speaker"] == "pooja_gu_customer"
+    assert ws.sent[0]["data"]["speaker"] == "aarti_hi_customer"
     assert ws.sent[1] == {"type": "text", "data": {"text": "નમસ્તે, હું આરિયા છું."}}
 
     # Same reply, other script: no switch inside a reply.
     await _speak(service, "मैं मदद करूँगी।", "ctx-1")
     assert [m["type"] for m in ws.sent[2:]] == ["text"]
 
-    # Next reply in Hindi switches back to the agent's own voice.
+    # The next reply, in Hindi, switches back.
     await _speak(service, "मैं मदद करूँगी।", "ctx-2")
     assert ws.sent[3]["type"] == "config"
     assert ws.sent[3]["data"]["target_language_code"] == "hi-IN"
@@ -193,7 +148,7 @@ async def test_english_and_same_language_send_no_config():
 
 
 @pytest.mark.asyncio
-async def test_v3_keeps_its_voice_when_switching():
+async def test_v3_voice_switches_language_too():
     service = _service(voice="priya", model="bulbul:v3")
     ws = service._websocket
     await _speak(service, "வணக்கம்!", "ctx-1")

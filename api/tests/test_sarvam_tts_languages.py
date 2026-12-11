@@ -24,4 +24,6 @@ def test_sarvam_tts_offers_only_languages_sarvam_can_speak():
     offered = SarvamTTSConfiguration.model_json_schema()["properties"]["language"][
         "examples"
     ]
-    assert offered and set(offered) <= SARVAM_TTS_SUPPORTED
+    # "multi" is Dograh's own option: it switches between these codes per reply
+    # (api/services/pipecat/sarvam_multilingual_tts.py) and never reaches Sarvam.
+    assert offered and set(offered) - {"multi"} <= SARVAM_TTS_SUPPORTED

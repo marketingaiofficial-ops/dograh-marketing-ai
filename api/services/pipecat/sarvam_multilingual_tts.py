@@ -1,13 +1,16 @@
 """Sarvam TTS that speaks the language of each reply.
 
 Sarvam's streaming TTS takes one ``target_language_code`` per connection
-config, so an agent saved with ``hi-IN`` reads a Gujarati or Tamil reply with
-a Hindi voice, or not at all. When an agent's Sarvam voice language is set to
+config, so an agent saved with ``hi-IN`` treats a Gujarati or Tamil reply as
+Hindi text. When an agent's Sarvam voice language is set to
 ``multi`` ("Multilingual (Auto-detect)"), Dograh builds this service instead
 of the plain one. It looks at the script of the first sentence of every reply
 and, when that script belongs to another Sarvam language, re-sends the
-connection config with that language (and, on bulbul:v4-flash, a persona
-built for it) before the text is synthesised.
+connection config with that language before the text is synthesised. The
+agent keeps its own voice: Sarvam's voices read every one of its languages
+(checked on Dec 11 2026 by speaking Gujarati, Tamil, Punjabi, Malayalam and
+Odia with bulbul:v4-flash aarti_hi_customer, and Gujarati with bulbul:v3, and
+transcribing the audio back), so callers do not hear a different person mid-call.
 
 Only the ``multi`` setting builds this class. Every saved agent keeps the
 language it was saved with and the plain service, exactly as before.
@@ -26,9 +29,9 @@ from pipecat.utils.tracing.service_decorators import traced_tts
 
 MULTILINGUAL_LANGUAGE = "multi"
 
-# Language used until a reply shows another script. Latin text keeps the
-# current language: Sarvam's Indian voices read English and code-mixed text in
-# any language setting.
+# Language a call starts in, until a reply shows another script. Latin text
+# keeps the current language: Sarvam's Indian voices read English and
+# code-mixed text in any language setting.
 DEFAULT_BASE_LANGUAGE = "hi-IN"
 
 # Unicode block of each Indic script Sarvam TTS speaks.
@@ -79,35 +82,6 @@ _MARATHI_WORDS = frozenset(
     }
 )
 
-# bulbul:v4-flash personas are built for one language ("pooja_gu_customer").
-# When the agent's own voice has no persona for the reply's language, this one
-# is used. Malayalam and Odia have no dedicated personas; Sarvam documents that
-# any v4 persona speaks them, so the agent's own voice is kept there.
-V4_FALLBACK_PERSONAS: dict[str, str] = {
-    "bn-IN": "roopa_bn_conversational",
-    "en-IN": "ishita_en_customer",
-    "gu-IN": "pooja_gu_customer",
-    "hi-IN": "ritu_hi_customer",
-    "kn-IN": "chaitra_kn_conversation",
-    "mr-IN": "ishita_mr_conversational",
-    "pa-IN": "harpreet_pa_narration",
-    "ta-IN": "gokul_ta_narration",
-    "te-IN": "pooja_te_conversation",
-}
-
-# Language tag used in v4-flash persona names.
-_PERSONA_TAGS: dict[str, tuple[str, ...]] = {
-    "bn-IN": ("bn",),
-    "en-IN": ("en", "enhi"),
-    "gu-IN": ("gu",),
-    "hi-IN": ("hi", "enhi"),
-    "kn-IN": ("kn",),
-    "mr-IN": ("mr",),
-    "pa-IN": ("pa",),
-    "ta-IN": ("ta",),
-    "te-IN": ("te",),
-}
-
 
 def detect_sarvam_language(text: str, current: str | None = None) -> str | None:
     """Return the Sarvam language code for the script ``text`` is written in.
@@ -140,84 +114,20 @@ def detect_sarvam_language(text: str, current: str | None = None) -> str | None:
     return "hi-IN"
 
 
-def base_language_for_voice(voice: str) -> str:
-    """Language a call starts in: the one the voice is built for, else Hindi."""
-    parts = voice.split("_")
-    if len(parts) >= 2:
-        for language, tags in _PERSONA_TAGS.items():
-            if parts[1] == tags[0]:
-                return language
-    return DEFAULT_BASE_LANGUAGE
-
-
-def persona_for_language(
-    voice: str, language: str, available: tuple[str, ...] | None = None
-) -> str:
-    """Pick a bulbul:v4-flash persona that speaks ``language``.
-
-    Keeps ``voice`` when it is already built for that language, then tries the
-    same speaker's persona for the language (``ishita_enhi_customer`` ->
-    ``ishita_mr_conversational``), then a fallback persona.
-    """
-    parts = voice.split("_")
-    if len(parts) < 2:
-        return voice
-    tags = _PERSONA_TAGS.get(language)
-    if tags is None:
-        # Malayalam, Odia: any persona speaks them.
-        return voice
-    if parts[1] in tags:
-        return voice
-    if available:
-        name = parts[0]
-        same_style = "_".join(parts[2:])
-        candidates = [
-            persona
-            for persona in available
-            if persona.split("_")[0] == name
-            and len(persona.split("_")) >= 2
-            and persona.split("_")[1] in tags
-        ]
-        for persona in candidates:
-            if "_".join(persona.split("_")[2:]) == same_style:
-                return persona
-        if candidates:
-            return candidates[0]
-    return V4_FALLBACK_PERSONAS.get(language, voice)
-
-
 class SarvamMultilingualTTSService(SarvamTTSService):
     """SarvamTTSService that follows the language of each reply."""
 
-    def __init__(
-        self,
-        *,
-        base_voice: str,
-        available_personas: tuple[str, ...] | None = None,
-        **kwargs,
-    ):
+    def __init__(self, **kwargs):
         super().__init__(**kwargs)
-        self._base_voice = base_voice
-        self._available_personas = available_personas
         self._language_context_id: str | None = None
 
-    def _voice_for(self, language: str) -> str:
-        if self._settings.model == "bulbul:v4-flash":
-            return persona_for_language(
-                self._base_voice, language, self._available_personas
-            )
-        return self._base_voice
-
     async def _switch_language(self, language: str) -> None:
-        voice = self._voice_for(language)
-        if language == self._settings.language and voice == self._settings.voice:
+        if language == self._settings.language:
             return
         logger.info(
             f"Sarvam TTS switching language {self._settings.language} -> {language}"
-            f" (voice {voice})"
         )
         self._settings.language = language
-        self._settings.voice = voice
         if self._websocket:
             try:
                 await self._send_config()
@@ -225,9 +135,12 @@ class SarvamMultilingualTTSService(SarvamTTSService):
                 logger.warning(f"Sarvam TTS language switch config failed: {e}")
 
     @traced_tts
-    async def run_tts(self, text: str, context_id: str) -> AsyncGenerator[Frame | None]:
-        # Decide once per reply, on its first sentence: switching inside a
-        # reply would need a flush, which ends the reply's audio context.
+    async def run_tts(
+        self, text: str, context_id: str
+    ) -> AsyncGenerator[Frame | None, None]:
+        # Decide once per reply, on its first sentence. The previous reply was
+        # flushed when it ended, so the new config applies only to this one;
+        # switching inside a reply would need a flush, which ends its audio.
         if context_id != self._language_context_id:
             self._language_context_id = context_id
             language = detect_sarvam_language(text, self._settings.language)
