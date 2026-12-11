@@ -15,6 +15,9 @@ AZURE_REALTIME_VOICES = [
     "sage",
     "shimmer",
     "verse",
+    # Added: newer gpt-realtime voices.
+    "marin",
+    "cedar",
 ]
 AZURE_REALTIME_API_VERSIONS = [
     "v1",

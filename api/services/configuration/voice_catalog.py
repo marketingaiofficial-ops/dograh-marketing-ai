@@ -56,6 +56,10 @@ async def get_connection_voices(
             provider,
             api_key=api_key,
             base_url=connection.connection_settings.get("base_url"),
+            settings={
+                **(connection.connection_settings or {}),
+                **(connection.credentials or {}),
+            },
         )
         if catalog.url:
             await asyncio.to_thread(

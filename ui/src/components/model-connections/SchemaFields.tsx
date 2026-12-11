@@ -17,6 +17,7 @@ import { ConfigurationSelect } from "./ConfigurationSelect";
 import { getStaticVoices } from "./staticVoices";
 import type { FieldSchema, ServiceRole } from "./types";
 import { useProviderModels } from "./useProviderModels";
+import { useProviderVoices } from "./useProviderVoices";
 
 const PROVIDER_DEFAULT = "__provider_default__";
 
@@ -153,6 +154,11 @@ export function SchemaFields({ schema, values, onChange, secret = false, configu
     const resolvedValues = { ...schemaDefaults(schema), ...values };
     // Every model the connection's key can use, asked live from the provider.
     const liveModels = useProviderModels(provider, providerConnectionUuid, connectionRevision, role, !secret && Boolean(schema.properties?.model));
+    // Every voice the connection's key can use, added after the built-in voices.
+    const voiceField = schema.properties?.voice ? resolveFieldSchema(schema.properties.voice, schema) : undefined;
+    const liveVoices = useProviderVoices(provider, providerConnectionUuid, connectionRevision,
+        String(resolvedValues.model || "") || undefined, String(resolvedValues.language || "") || undefined,
+        !secret && Boolean(voiceField && !voiceField.voice_catalog && !voiceField.enum));
     return <div className={className}>
         {Object.entries(schema.properties || {}).map(([name, raw]) => {
             const field = fieldForModel(resolveFieldSchema(raw, schema), { ...context, ...resolvedValues });
@@ -161,9 +167,15 @@ export function SchemaFields({ schema, values, onChange, secret = false, configu
             const configured = secret && configuredFields.includes(name);
             const editing = !configured || replacing.includes(name);
             const removing = configured && values[name] === null;
-            const suggestions = name === "model"
+            const builtIn = name === "model"
                 ? (liveModels && !field.enum ? liveModels : undefined)
                 : field.model_options?.[String(resolvedValues.model || "")];
+            const liveVoiceIds = name === "voice" && liveVoices && !field.voice_catalog && !field.enum ? liveVoices.ids : undefined;
+            const knownVoices = builtIn || field.examples?.map(String) || [];
+            const suggestions = liveVoiceIds
+                ? [...knownVoices, ...liveVoiceIds.filter(id => !knownVoices.includes(id))]
+                : builtIn;
+            const labelled = liveVoiceIds ? { ...field, option_labels: { ...liveVoices?.labels, ...field.option_labels } } : field;
             const label = field.title || name.replaceAll("_", " ");
             const fullWidth = field.multiline || field.type === "array" || field.anyOf?.some(option => option.type === "array") || (role === "tts" && name === "voice");
             // Remount a dependent input when what it depends on changes, so local
@@ -175,7 +187,7 @@ export function SchemaFields({ schema, values, onChange, secret = false, configu
                 </div>
                 {editing ? <ValueInput key={resetKey} id={id} name={name} provider={provider} providerConnectionUuid={providerConnectionUuid} connectionRevision={connectionRevision} model={String(resolvedValues.model || "") || undefined}
                     language={String(resolvedValues.language || "") || undefined}
-                    schema={suggestions ? { ...field, examples: suggestions, enum: field.enum ? suggestions : undefined } : field}
+                    schema={suggestions ? { ...labelled, examples: suggestions, enum: field.enum ? suggestions : undefined } : field}
                     value={Object.hasOwn(values, name) ? values[name] : field.default} secret={secret}
                     required={Boolean(schema.required?.includes(name))} onChange={value => onChange(name, value)} />
                     : <div className="flex h-10 items-center justify-between rounded-md border px-3 text-sm">
