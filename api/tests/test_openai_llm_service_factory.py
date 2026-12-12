@@ -24,8 +24,15 @@ def _settings(model: str, provider: str = "openai"):
     ],
 )
 def test_first_gpt5_releases_send_minimal_effort(model):
-    # These releases reject "none".
-    assert _settings(model).extra == {
+    # These releases reject "none". OpenAI shut them down on 2026-12-11, after
+    # which the factory swaps in their replacement; check the effort mapping
+    # for the names themselves, as on a date before the shutdown.
+    with patch(
+        "api.services.pipecat.service_factory._migrate_retired_openai_chat_model",
+        side_effect=lambda name, today=None: name,
+    ):
+        settings = _settings(model)
+    assert settings.extra == {
         "reasoning_effort": "minimal",
         "verbosity": "low",
     }

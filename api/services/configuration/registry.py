@@ -1834,8 +1834,11 @@ class SarvamTTSConfiguration(BaseTTSConfiguration):
     )
     language: str = Field(
         default="hi-IN",
-        description="BCP-47 Indian-language code (e.g. hi-IN, en-IN).",
-        json_schema_extra={"examples": SARVAM_LANGUAGES},
+        description=(
+            "BCP-47 Indian-language code (e.g. hi-IN, en-IN), or multi to "
+            "speak each reply in the language it is written in."
+        ),
+        json_schema_extra={"examples": SARVAM_LANGUAGES + ("multi",)},
     )
     speed: float = Field(
         default=1.0,
