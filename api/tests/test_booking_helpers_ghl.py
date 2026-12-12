@@ -26,7 +26,10 @@ class FakeGHL:
 
     def handler(self, request: httpx.Request) -> httpx.Response:
         self.calls.append(request)
-        if self.reject_version and request.headers.get("Version") == self.reject_version:
+        if (
+            self.reject_version
+            and request.headers.get("Version") == self.reject_version
+        ):
             return httpx.Response(400, json={"message": "Version header is invalid"})
         path = request.url.path
         if path.endswith("/free-slots"):
@@ -50,19 +53,36 @@ class FakeGHL:
         if path == "/contacts/search/duplicate":
             return httpx.Response(200, json={"contact": {"id": "c123"}})
         if path == "/contacts/c123/appointments":
-            future = (datetime.now(IST) + timedelta(days=2)).strftime("%Y-%m-%d %H:%M:%S")
+            future = (datetime.now(IST) + timedelta(days=2)).strftime(
+                "%Y-%m-%d %H:%M:%S"
+            )
             return httpx.Response(
                 200,
                 json={
                     "events": [
-                        {"id": "a1", "startTime": future, "appointmentStatus": "confirmed", "title": "Demo"},
-                        {"id": "a2", "startTime": future, "appointmentStatus": "cancelled"},
-                        {"id": "a3", "startTime": "2020-01-01 10:00:00", "appointmentStatus": "confirmed"},
+                        {
+                            "id": "a1",
+                            "startTime": future,
+                            "appointmentStatus": "confirmed",
+                            "title": "Demo",
+                        },
+                        {
+                            "id": "a2",
+                            "startTime": future,
+                            "appointmentStatus": "cancelled",
+                        },
+                        {
+                            "id": "a3",
+                            "startTime": "2020-01-01 10:00:00",
+                            "appointmentStatus": "confirmed",
+                        },
                     ]
                 },
             )
         if path == "/calendars/events/appointments":
-            return httpx.Response(201, json={"id": "appt1", **json.loads(request.content)})
+            return httpx.Response(
+                201, json={"id": "appt1", **json.loads(request.content)}
+            )
         if path.startswith("/calendars/events/appointments/"):
             return httpx.Response(200, json={"id": path.rsplit("/", 1)[-1]})
         return httpx.Response(404, json={"message": "not found"})
@@ -112,7 +132,9 @@ def test_slots_converts_date_to_epoch_ms_and_returns_spoken_labels(fake, client)
     req = fake.calls[0]
     start = datetime.fromisoformat(fake.day).replace(tzinfo=IST)
     assert req.url.params["startDate"] == str(int(start.timestamp() * 1000))
-    assert int(req.url.params["endDate"]) - int(req.url.params["startDate"]) == 86_400_000
+    assert (
+        int(req.url.params["endDate"]) - int(req.url.params["startDate"]) == 86_400_000
+    )
     assert req.url.params["timezone"] == "Asia/Kolkata"
     assert req.headers["Authorization"] == "Bearer pit-test"
     assert req.headers["Version"] == "2021-04-15"
@@ -123,10 +145,15 @@ def test_slots_converts_date_to_epoch_ms_and_returns_spoken_labels(fake, client)
 
 
 def test_slots_without_date_looks_three_days_ahead(fake, client):
-    r = client.post("/api/v1/booking-helpers/ghl/slots", json={"calendar_id": "cal1"}, headers=AUTH)
+    r = client.post(
+        "/api/v1/booking-helpers/ghl/slots", json={"calendar_id": "cal1"}, headers=AUTH
+    )
     assert r.status_code == 200
     req = fake.calls[0]
-    assert int(req.url.params["endDate"]) - int(req.url.params["startDate"]) == 3 * 86_400_000
+    assert (
+        int(req.url.params["endDate"]) - int(req.url.params["startDate"])
+        == 3 * 86_400_000
+    )
 
 
 def test_missing_token_gives_clear_error(fake, client):
@@ -166,7 +193,12 @@ def test_book_upserts_contact_by_phone_then_books(fake, client):
 def test_book_uses_known_contact_id_without_upsert(fake, client):
     r = client.post(
         "/api/v1/booking-helpers/ghl/book",
-        json={"calendar_id": "cal1", "location_id": "loc1", "start_time": f"{fake.day} 11:00", "contact_id": "known1"},
+        json={
+            "calendar_id": "cal1",
+            "location_id": "loc1",
+            "start_time": f"{fake.day} 11:00",
+            "contact_id": "known1",
+        },
         headers=AUTH,
     )
     assert r.status_code == 200, r.text
@@ -179,13 +211,22 @@ def test_book_uses_known_contact_id_without_upsert(fake, client):
 def test_book_rejects_past_time_and_missing_contact_details(fake, client):
     r = client.post(
         "/api/v1/booking-helpers/ghl/book",
-        json={"calendar_id": "c", "location_id": "l", "start_time": "2020-01-01T10:00:00+05:30", "phone": "9876543210"},
+        json={
+            "calendar_id": "c",
+            "location_id": "l",
+            "start_time": "2020-01-01T10:00:00+05:30",
+            "phone": "9876543210",
+        },
         headers=AUTH,
     )
     assert r.status_code == 400 and "past" in r.json()["error"]
     r = client.post(
         "/api/v1/booking-helpers/ghl/book",
-        json={"calendar_id": "c", "location_id": "l", "start_time": f"{fake.day}T10:00:00+05:30"},
+        json={
+            "calendar_id": "c",
+            "location_id": "l",
+            "start_time": f"{fake.day}T10:00:00+05:30",
+        },
         headers=AUTH,
     )
     assert r.status_code == 400 and "phone" in r.json()["error"]
@@ -214,8 +255,15 @@ def test_reschedule_and_cancel(fake, client):
     assert r.status_code == 200, r.text
     sent = json.loads(fake.calls[0].content)
     assert fake.calls[0].method == "PUT"
-    assert sent == {"startTime": datetime.fromisoformat(new_time).isoformat(), "appointmentStatus": "confirmed"}
-    r = client.post("/api/v1/booking-helpers/ghl/cancel", json={"appointment_id": "a1"}, headers=AUTH)
+    assert sent == {
+        "startTime": datetime.fromisoformat(new_time).isoformat(),
+        "appointmentStatus": "confirmed",
+    }
+    r = client.post(
+        "/api/v1/booking-helpers/ghl/cancel",
+        json={"appointment_id": "a1"},
+        headers=AUTH,
+    )
     assert r.status_code == 200
     assert json.loads(fake.calls[1].content) == {"appointmentStatus": "cancelled"}
 
@@ -226,22 +274,39 @@ def test_version_error_retries_once_with_v3(monkeypatch, client):
     monkeypatch.setattr(
         ghl.httpx,
         "AsyncClient",
-        lambda *a, **k: real_client(*a, **{**k, "transport": httpx.MockTransport(fake_api.handler)}),
+        lambda *a, **k: real_client(
+            *a, **{**k, "transport": httpx.MockTransport(fake_api.handler)}
+        ),
     )
-    r = client.post("/api/v1/booking-helpers/ghl/cancel", json={"appointment_id": "a1"}, headers=AUTH)
+    r = client.post(
+        "/api/v1/booking-helpers/ghl/cancel",
+        json={"appointment_id": "a1"},
+        headers=AUTH,
+    )
     assert r.status_code == 200, r.text
     assert [c.headers["Version"] for c in fake_api.calls] == ["2021-04-15", "v3"]
 
 
 def test_ghl_errors_are_passed_back_readably(monkeypatch, client):
     real_client = httpx.AsyncClient
-    handler = lambda req: httpx.Response(422, json={"message": ["The slot you have selected is no longer available"]})
+    handler = lambda req: httpx.Response(
+        422, json={"message": ["The slot you have selected is no longer available"]}
+    )
     monkeypatch.setattr(
-        ghl.httpx, "AsyncClient", lambda *a, **k: real_client(*a, **{**k, "transport": httpx.MockTransport(handler)})
+        ghl.httpx,
+        "AsyncClient",
+        lambda *a, **k: real_client(
+            *a, **{**k, "transport": httpx.MockTransport(handler)}
+        ),
     )
     r = client.post(
         "/api/v1/booking-helpers/ghl/book",
-        json={"calendar_id": "c", "location_id": "l", "start_time": "2099-01-01T10:00:00+05:30", "contact_id": "x"},
+        json={
+            "calendar_id": "c",
+            "location_id": "l",
+            "start_time": "2099-01-01T10:00:00+05:30",
+            "contact_id": "x",
+        },
         headers=AUTH,
     )
     assert r.status_code == 422
@@ -267,4 +332,6 @@ def test_normalize_phone(raw, expected):
 
 def test_parse_start_variants():
     assert parse_start("2026-12-15T10:00:00Z", IST).utcoffset() == timedelta(0)
-    assert parse_start("2026-12-15 10:00", IST).isoformat() == "2026-12-15T10:00:00+05:30"
+    assert (
+        parse_start("2026-12-15 10:00", IST).isoformat() == "2026-12-15T10:00:00+05:30"
+    )

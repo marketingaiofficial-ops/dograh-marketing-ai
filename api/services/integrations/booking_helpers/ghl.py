@@ -152,7 +152,9 @@ def parse_day(value: str | None, tz: ZoneInfo) -> date:
     try:
         return date.fromisoformat(text[:10])
     except ValueError as exc:
-        raise HelperError(400, f"date must look like 2026-12-31, got {value!r}") from exc
+        raise HelperError(
+            400, f"date must look like 2026-12-31, got {value!r}"
+        ) from exc
 
 
 def parse_start(value: str, tz: ZoneInfo) -> datetime:
@@ -167,7 +169,8 @@ def parse_start(value: str, tz: ZoneInfo) -> datetime:
         parsed = datetime.fromisoformat(text)
     except ValueError as exc:
         raise HelperError(
-            400, f"start_time must be ISO 8601, e.g. 2026-12-31T10:30:00+05:30, got {value!r}"
+            400,
+            f"start_time must be ISO 8601, e.g. 2026-12-31T10:30:00+05:30, got {value!r}",
         ) from exc
     if parsed.tzinfo is None:
         parsed = parsed.replace(tzinfo=tz)
@@ -264,7 +267,11 @@ async def find_contact_id(auth: str, location_id: str, phone: str, email: str) -
     else:
         return ""
     data = await ghl_request(
-        "GET", "/contacts/search/duplicate", auth=auth, version=CONTACTS_VERSION, params=params
+        "GET",
+        "/contacts/search/duplicate",
+        auth=auth,
+        version=CONTACTS_VERSION,
+        params=params,
     )
     contact = (data or {}).get("contact") if isinstance(data, dict) else None
     return _clean((contact or {}).get("id")) if isinstance(contact, dict) else ""
@@ -295,7 +302,9 @@ async def upsert_contact(
 
 
 def _error(exc: HelperError) -> JSONResponse:
-    return JSONResponse(status_code=exc.status_code, content={"ok": False, "error": exc.message})
+    return JSONResponse(
+        status_code=exc.status_code, content={"ok": False, "error": exc.message}
+    )
 
 
 def _parse_ghl_time(value: Any, tz: ZoneInfo) -> datetime | None:
@@ -335,7 +344,9 @@ async def ghl_slots(body: SlotsRequest, request: Request):
         )
         slots: list[dict[str, str]] = []
         now = datetime.now(tz)
-        for day_key in sorted(k for k in (data or {}) if re.match(r"\d{4}-\d{2}-\d{2}$", k)):
+        for day_key in sorted(
+            k for k in (data or {}) if re.match(r"\d{4}-\d{2}-\d{2}$", k)
+        ):
             day = data.get(day_key) or {}
             raw = day.get("slots") if isinstance(day, dict) else day
             for item in raw or []:
@@ -343,7 +354,10 @@ async def ghl_slots(body: SlotsRequest, request: Request):
                 if moment is None or moment < now:
                     continue
                 slots.append(
-                    {"start_time": moment.isoformat(), "label": spoken_label(moment, tz)}
+                    {
+                        "start_time": moment.isoformat(),
+                        "label": spoken_label(moment, tz),
+                    }
                 )
         total = len(slots)
         slots = slots[: body.max_slots]
@@ -379,7 +393,9 @@ async def ghl_book(body: BookRequest, request: Request):
         contact_id = _clean(body.contact_id)
         if not contact_id:
             if not phone and not email:
-                raise HelperError(400, "Need the caller's phone number or email to book.")
+                raise HelperError(
+                    400, "Need the caller's phone number or email to book."
+                )
             contact_id = await upsert_contact(
                 auth, location_id, name=name, phone=phone, email=email
             )
@@ -389,7 +405,8 @@ async def ghl_book(body: BookRequest, request: Request):
             "contactId": contact_id,
             "startTime": start.isoformat(),
             "appointmentStatus": "confirmed",
-            "title": _clean(body.title) or (f"Call booking - {name}" if name else "Call booking"),
+            "title": _clean(body.title)
+            or (f"Call booking - {name}" if name else "Call booking"),
         }
         notes = _clean(body.notes)
         if notes:
@@ -401,7 +418,9 @@ async def ghl_book(body: BookRequest, request: Request):
             version=CALENDARS_VERSION,
             json=appointment,
         )
-        appointment_id = _clean((data or {}).get("id")) if isinstance(data, dict) else ""
+        appointment_id = (
+            _clean((data or {}).get("id")) if isinstance(data, dict) else ""
+        )
         return {
             "ok": True,
             "booked": True,
@@ -428,7 +447,11 @@ async def ghl_appointments(body: AppointmentsRequest, request: Request):
                 _clean(body.email),
             )
         if not contact_id:
-            return {"ok": True, "appointments": [], "note": "No contact found for this caller."}
+            return {
+                "ok": True,
+                "appointments": [],
+                "note": "No contact found for this caller.",
+            }
         data = await ghl_request(
             "GET",
             f"/contacts/{contact_id}/appointments",
@@ -441,7 +464,9 @@ async def ghl_appointments(body: AppointmentsRequest, request: Request):
         for event in events or []:
             if not isinstance(event, dict):
                 continue
-            status = _clean(event.get("appointmentStatus") or event.get("status")).lower()
+            status = _clean(
+                event.get("appointmentStatus") or event.get("status")
+            ).lower()
             if status in {"cancelled", "canceled", "invalid"}:
                 continue
             moment = _parse_ghl_time(event.get("startTime"), tz)
