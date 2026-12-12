@@ -2470,6 +2470,12 @@ export type EndCallConfig = {
      * Description shown to the model for the reason parameter. Used only when endCallReason is enabled.
      */
     endCallReasonDescription?: string | null;
+    /**
+     * Goodbyeincallerlanguage
+     *
+     * When enabled, the model writes a short goodbye in the caller's language and it is spoken instead of the fixed goodbye message. The fixed message is still used if the model sends no goodbye.
+     */
+    goodbyeInCallerLanguage?: boolean;
 };
 
 /**
