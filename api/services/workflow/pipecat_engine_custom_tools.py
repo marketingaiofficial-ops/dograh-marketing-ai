@@ -429,7 +429,19 @@ class CustomToolManager:
                     properties=properties,
                 )
 
-                speech = await self._play_tool_message(tool.definition)
+                speech = None
+                # Added by the fork: speak the model's goodbye in the caller's
+                # language when the tool is set up for it; otherwise (or if the
+                # model sent none) the tool's own message, as before.
+                if config.get("goodbyeInCallerLanguage", False):
+                    raw_goodbye = function_call_params.arguments.get("goodbye")
+                    goodbye = (
+                        raw_goodbye.strip() if isinstance(raw_goodbye, str) else ""
+                    )
+                    if goodbye:
+                        speech = await self._engine.queue_speech(text=goodbye)
+                if speech is None:
+                    speech = await self._play_tool_message(tool.definition)
                 if speech is not None and speech.outcome not in (
                     PlaybackOutcome.FAILED,
                     PlaybackOutcome.SKIPPED,

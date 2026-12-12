@@ -35,6 +35,14 @@ TYPE_MAP = {
     "array": "array",
 }
 
+GOODBYE_PARAMETER_DESCRIPTION = (
+    "The goodbye to say before hanging up: one short, warm sentence (under 15 "
+    "words) in the same language as the caller's last message, written in that "
+    "language's own script. If the caller wrote in English, the goodbye must be "
+    "in English only (e.g. 'Thanks for your time, have a great day!'); Gujarati "
+    "in Gujarati script; Hindi or Hinglish in Devanagari."
+)
+
 _FULL_PLACEHOLDER = re.compile(r"^\{\{\s*([^|\s}]+)(?:\s*\|[^}]*)?\s*\}\}$")
 
 
@@ -152,6 +160,16 @@ def tool_to_function_schema(tool: Any) -> dict[str, Any]:
             or default_description,
         }
         required.append("reason")
+
+    # Added by the fork: a goodbye written by the model in the caller's language.
+    if definition.get("type") == "end_call" and config.get(
+        "goodbyeInCallerLanguage", False
+    ):
+        properties["goodbye"] = {
+            "type": "string",
+            "description": GOODBYE_PARAMETER_DESCRIPTION,
+        }
+        required.append("goodbye")
 
     function_name = custom_tool_function_name(tool.name)
 

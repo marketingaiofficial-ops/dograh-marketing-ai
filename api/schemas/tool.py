@@ -196,6 +196,14 @@ class EndCallConfig(BaseModel):
             "when endCallReason is enabled."
         ),
     )
+    goodbyeInCallerLanguage: bool = Field(
+        default=False,
+        description=(
+            "When enabled, the model writes a short goodbye in the caller's "
+            "language and it is spoken instead of the fixed goodbye message. "
+            "The fixed message is still used if the model sends no goodbye."
+        ),
+    )
 
 
 class HttpTransferResolverConfig(BaseModel):
