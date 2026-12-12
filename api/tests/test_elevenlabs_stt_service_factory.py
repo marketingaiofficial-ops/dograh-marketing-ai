@@ -66,7 +66,7 @@ def test_elevenlabs_stt_configuration_exposes_defaults_and_languages():
     assert config.model == "scribe_v2_realtime"
     assert config.language == "en"
     assert config.base_url == "https://api.elevenlabs.io"
-    assert ELEVENLABS_STT_MODELS == ("scribe_v2_realtime",)
+    assert ELEVENLABS_STT_MODELS == ("scribe_v2_realtime", "scribe_v3_live")
     assert "auto" in ELEVENLABS_STT_LANGUAGES
     assert "es" in ELEVENLABS_STT_LANGUAGES
     assert language_schema["examples"] == list(ELEVENLABS_STT_LANGUAGES)

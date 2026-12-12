@@ -1093,7 +1093,7 @@ class AWSNovaSonicRealtimeLLMConfiguration(BaseLLMConfiguration):
     )
 
 
-GROK_REALTIME_MODELS = ["grok-voice-think-fast-1.0"]
+GROK_REALTIME_MODELS = ["grok-voice-think-fast-1.0", "grok-voice-latest"]
 GROK_REALTIME_VOICES = ["ara", "rex", "sal", "eve", "leo"]
 ULTRAVOX_REALTIME_MODELS = ["ultravox-v0.7", "fixie-ai/ultravox"]
 
@@ -1447,7 +1447,7 @@ class DeepgramTTSConfiguration(BaseServiceConfiguration):
         )
 
 
-MURF_TTS_MODELS = ["falcon-2"]
+MURF_TTS_MODELS = ["falcon-2", "falcon-2.1"]
 
 
 @register_tts(provider=MURF_PROVIDER)
@@ -1503,6 +1503,7 @@ ELEVENLABS_TTS_MODELS = [
     "eleven_turbo_v2_5",
     "eleven_multilingual_v2",
     *ELEVENLABS_DIALOGUE_TTS_MODELS,
+    "eleven_flash_v2",
 ]
 
 
@@ -1891,12 +1892,15 @@ class CambTTSConfiguration(BaseTTSConfiguration):
     language: str = Field(default="en-us", description="BCP-47 language code.")
 
 
-RIME_TTS_MODELS = ["arcana", "mistv3", "mistv2", "mist"]
+# Rime retired Arcana on 2026-08-15; "arcana" requests are served by Coda.
+# https://docs.rime.ai/docs/migrate-arcana-to-coda
+RIME_TTS_MODELS = ["arcana", "mistv3", "mistv2", "mist", "coda"]
 RIME_TTS_LANGUAGES = ["en", "de", "fr", "es", "hi"]
 # https://docs.rime.ai/docs/voices (Mist v3) and the 2026-02-05 changelog (Arcana v3)
 # Each list keeps every language offered before, so nothing disappears.
 RIME_ARCANA_TTS_LANGUAGES = [*RIME_TTS_LANGUAGES, "he", "ja", "pt"]
 RIME_MISTV3_TTS_LANGUAGES = list(RIME_TTS_LANGUAGES)
+RIME_CODA_TTS_LANGUAGES = [*RIME_TTS_LANGUAGES, "ja", "pt", "ar", "it", "nl"]
 
 
 @register_tts(provider=RIME_PROVIDER)
@@ -1923,6 +1927,7 @@ class RimeTTSConfiguration(BaseTTSConfiguration):
             "model_options": {
                 "arcana": RIME_ARCANA_TTS_LANGUAGES,
                 "mistv3": RIME_MISTV3_TTS_LANGUAGES,
+                "coda": RIME_CODA_TTS_LANGUAGES,
             },
             "allow_custom_input": True,
         },
@@ -1966,6 +1971,9 @@ MINIMAX_TTS_MODELS = [
     "speech-2.8-turbo",
     "speech-2.6-hd",
     "speech-2.6-turbo",
+    # Older models MiniMax still accepts.
+    "speech-02-hd",
+    "speech-02-turbo",
 ]
 # Languages MiniMax can be told to favour (language_boost). Persian, Filipino and
 # Tamil work only on the speech-2.6 models. "auto" lets MiniMax detect it.
@@ -1981,6 +1989,8 @@ MINIMAX_TTS_LANGUAGES_BY_MODEL = {
     "speech-2.8-turbo": _MINIMAX_TTS_COMMON_LANGUAGES,
     "speech-2.6-hd": [*_MINIMAX_TTS_COMMON_LANGUAGES, "ta", "fa", "fil"],
     "speech-2.6-turbo": [*_MINIMAX_TTS_COMMON_LANGUAGES, "ta", "fa", "fil"],
+    "speech-02-hd": _MINIMAX_TTS_COMMON_LANGUAGES,
+    "speech-02-turbo": _MINIMAX_TTS_COMMON_LANGUAGES,
 }
 MINIMAX_TTS_VOICES = [
     "English_Graceful_Lady",

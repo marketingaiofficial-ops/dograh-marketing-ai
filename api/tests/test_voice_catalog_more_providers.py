@@ -368,3 +368,25 @@ async def test_speechify_unknown_model_name_shows_every_voice(connection, upstre
     )
     voices = await _voices("speechify", model="simba-3.2")
     assert {v.voice_id for v in voices} == {"a", "b"}
+
+
+@pytest.mark.asyncio
+async def test_rime_arcana_shows_coda_voices_after_retirement(connection, upstream):
+    _use(connection, "rime")
+    upstream(
+        lambda request: httpx.Response(
+            200,
+            json={
+                "coda": {"eng": ["astra"], "nld": ["daan"]},
+                "mistv3": {"eng": ["cove"]},
+            },
+        )
+    )
+    assert [v.voice_id for v in await _voices("rime", model="arcana")] == [
+        "astra",
+        "daan",
+    ]
+    assert [v.voice_id for v in await _voices("rime", model="coda", language="nl")] == [
+        "daan"
+    ]
+    assert [v.voice_id for v in await _voices("rime", model="mistv3")] == ["cove"]

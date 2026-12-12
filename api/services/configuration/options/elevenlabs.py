@@ -1,4 +1,4 @@
-ELEVENLABS_STT_MODELS = ("scribe_v2_realtime",)
+ELEVENLABS_STT_MODELS = ("scribe_v2_realtime", "scribe_v3_live")
 
 ELEVENLABS_STT_LANGUAGES = (
     "auto",

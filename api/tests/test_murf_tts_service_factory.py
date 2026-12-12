@@ -30,7 +30,7 @@ def test_murf_tts_configuration_defaults():
     assert config.locale == "en-US"
     assert config.model == "falcon-2"
     assert config.base_url == MURF_DEFAULT_BASE_URL
-    assert MURF_TTS_MODELS == ["falcon-2"]
+    assert MURF_TTS_MODELS == ["falcon-2", "falcon-2.1"]
 
 
 def test_murf_is_registered_tts_provider():
