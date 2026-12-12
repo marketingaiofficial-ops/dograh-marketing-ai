@@ -37,8 +37,10 @@ TYPE_MAP = {
 
 GOODBYE_PARAMETER_DESCRIPTION = (
     "The goodbye to say before hanging up: one short, warm sentence (under 15 "
-    "words) in the language the caller is speaking, written in that language's "
-    "own script (e.g. Gujarati in Gujarati script, Hindi in Devanagari)."
+    "words) in the same language as the caller's last message, written in that "
+    "language's own script. If the caller wrote in English, the goodbye must be "
+    "in English only (e.g. 'Thanks for your time, have a great day!'); Gujarati "
+    "in Gujarati script; Hindi or Hinglish in Devanagari."
 )
 
 _FULL_PLACEHOLDER = re.compile(r"^\{\{\s*([^|\s}]+)(?:\s*\|[^}]*)?\s*\}\}$")
