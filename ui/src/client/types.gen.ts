@@ -11296,7 +11296,7 @@ export type GetVoicesApiV1UserConfigurationsVoicesProviderGetData = {
         /**
          * Provider
          */
-        provider: 'elevenlabs' | 'deepgram' | 'sarvam' | 'cartesia' | 'dograh' | 'rime';
+        provider: 'elevenlabs' | 'deepgram' | 'sarvam' | 'cartesia' | 'dograh' | 'rime' | 'google' | 'azure_speech' | 'inworld' | 'smallest' | 'minimax' | 'camb' | 'speechify' | 'murf' | 'ultravox_realtime';
     };
     query?: {
         /**

@@ -393,7 +393,24 @@ async def get_models(
 
 
 # Voice Configuration Endpoints
-TTSProvider = Literal["elevenlabs", "deepgram", "sarvam", "cartesia", "dograh", "rime"]
+TTSProvider = Literal[
+    "elevenlabs",
+    "deepgram",
+    "sarvam",
+    "cartesia",
+    "dograh",
+    "rime",
+    # Added: live voice lists for these providers (fork addition).
+    "google",
+    "azure_speech",
+    "inworld",
+    "smallest",
+    "minimax",
+    "camb",
+    "speechify",
+    "murf",
+    "ultravox_realtime",
+]
 
 
 @router.get("/configurations/voices/{provider}")
