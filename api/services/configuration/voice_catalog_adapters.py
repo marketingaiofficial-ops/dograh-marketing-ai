@@ -275,13 +275,19 @@ class RimeVoiceCatalog(VoiceCatalog):
         "jpn": "ja",
         "ara": "ar",
         "ita": "it",
+        "nld": "nl",
     }
 
     async def voices(self, client, query):
         data = await self.get(client)
+        wanted = query.model
+        # Rime serves "arcana" requests with Coda and dropped Arcana from this
+        # catalog, so show Coda's voices for agents still set to arcana.
+        if wanted == "arcana" and "arcana" not in data and "coda" in data:
+            wanted = "coda"
         voices = []
         for model, languages in data.items():
-            if query.model and model != query.model:
+            if wanted and model != wanted:
                 continue
             for language, names in languages.items():
                 language = self.languages.get(language, language)
