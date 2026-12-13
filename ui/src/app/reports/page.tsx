@@ -18,6 +18,7 @@ import { Card } from '@/components/ui/card';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
+import { detailFromError } from '@/lib/apiError';
 import { useAuth } from '@/lib/auth';
 import { getLocalTimezone } from '@/lib/dateTime';
 
@@ -52,23 +53,40 @@ interface DailyReport {
   }>;
 }
 
+function reportCalendar(timezone: string) {
+  const formatter = new Intl.DateTimeFormat('en-US', {
+    timeZone: timezone,
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric',
+  });
+  return { timezone, formatter };
+}
+
+const defaultReportCalendar = reportCalendar('America/New_York');
+
 export default function ReportsPage() {
-  const [selectedDate, setSelectedDate] = useState<Date>(new Date());
+  const [chosenDate, setSelectedDate] = useState<Date | null>(null);
   const [selectedWorkflow, setSelectedWorkflow] = useState<string>('all');
   const [workflows, setWorkflows] = useState<WorkflowOption[]>([]);
   const [report, setReport] = useState<DailyReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  // Default to the browser's timezone (as Agent Runs does) instead of a fixed
-  // America/New_York; the organization preference below still wins. Resolved
-  // after mount so server and browser render the same markup.
-  const [timezone, setTimezone] = useState<string | null>(null);
+  const [calendar, setCalendar] = useState<ReturnType<typeof reportCalendar> | null>(null);
   const auth = useAuth();
+  const timezone = calendar?.timezone;
+  const calendarParts = Object.fromEntries(
+    (calendar ?? defaultReportCalendar).formatter.formatToParts(new Date()).map(({ type, value }) => [type, value]),
+  );
+  // DayPicker expects a browser-local Date. Carry the report's year, month and day as its local fields.
+  const today = new Date(Number(calendarParts.year), Number(calendarParts.month) - 1, Number(calendarParts.day));
+  const selectedDate = chosenDate ?? today;
+  const dateStr = format(selectedDate, 'yyyy-MM-dd');
 
   // Fetch workflows on mount
   useEffect(() => {
     const fetchWorkflows = async () => {
-      if (!auth.isAuthenticated) return;
+      if (auth.loading || !auth.isAuthenticated) return;
 
       try {
         const response = await getWorkflowOptionsApiV1OrganizationsReportsWorkflowsGet({
@@ -81,36 +99,56 @@ export default function ReportsPage() {
       }
     };
     fetchWorkflows();
-  }, [auth.isAuthenticated]);
+  }, [auth.isAuthenticated, auth.loading]);
 
   useEffect(() => {
+    if (auth.loading || !auth.isAuthenticated) {
+      setCalendar(null);
+      return;
+    }
+    const controller = new AbortController();
     const fetchPreferences = async () => {
-      if (!auth.isAuthenticated) return;
-
       try {
-        const response = await getPreferencesApiV1OrganizationsPreferencesGet();
-        setTimezone(response.data?.timezone || getLocalTimezone());
+        const response = await getPreferencesApiV1OrganizationsPreferencesGet({ signal: controller.signal });
+        if (controller.signal.aborted) return;
+        if (response.error) {
+          console.error('Failed to fetch organization preferences:', detailFromError(response.error, 'Preferences unavailable'));
+          setCalendar(reportCalendar(getLocalTimezone()));
+          return;
+        }
+        // Default to the browser's timezone (as Agent Runs does) instead of a fixed
+        // America/New_York; the organization preference still wins.
+        setCalendar(reportCalendar(response.data?.timezone || getLocalTimezone()));
       } catch (err) {
-        console.error('Failed to fetch organization preferences:', err);
-        setTimezone(getLocalTimezone());
+        if (!controller.signal.aborted) {
+          console.error('Failed to fetch organization preferences:', err);
+          setCalendar(reportCalendar(getLocalTimezone()));
+        }
       }
     };
     fetchPreferences();
-  }, [auth.isAuthenticated]);
+    return () => controller.abort();
+  }, [auth.isAuthenticated, auth.loading]);
 
   // Fetch report data when date or workflow changes
   useEffect(() => {
+    setError(null);
+    setReport(null);
+    if (auth.loading || !auth.isAuthenticated) {
+      setLoading(auth.loading);
+      return;
+    }
+    setLoading(true);
+    if (!timezone) return;
+
+    const controller = new AbortController();
+    const { signal } = controller;
     const fetchReport = async () => {
-      if (!auth.isAuthenticated || !timezone) return;
-
-      setLoading(true);
-      setError(null);
-
       try {
-        const dateStr = format(selectedDate, 'yyyy-MM-dd');
         const workflowId = selectedWorkflow === 'all' ? undefined : parseInt(selectedWorkflow);
 
         const response = await getDailyReportApiV1OrganizationsReportsDailyGet({
+          signal,
           query: {
             date: dateStr,
             timezone,
@@ -118,19 +156,24 @@ export default function ReportsPage() {
           },
         });
 
-        if (response.data) {
-          setReport(response.data as DailyReport);
+        if (signal.aborted) return;
+        if (response.error || !response.data) {
+          setError(detailFromError(response.error, 'Failed to load report data'));
+          return;
         }
+        setReport(response.data as DailyReport);
       } catch (err) {
+        if (signal.aborted) return;
         console.error('Failed to fetch report:', err);
         setError('Failed to load report data');
       } finally {
-        setLoading(false);
+        if (!signal.aborted) setLoading(false);
       }
     };
 
     fetchReport();
-  }, [selectedDate, selectedWorkflow, timezone, auth.isAuthenticated]);
+    return () => controller.abort();
+  }, [dateStr, selectedWorkflow, timezone, auth.isAuthenticated, auth.loading]);
 
   const handlePreviousDay = () => {
     setSelectedDate(subDays(selectedDate, 1));
@@ -144,7 +187,6 @@ export default function ReportsPage() {
     if (!auth.isAuthenticated || !timezone) return;
 
     try {
-      const dateStr = format(selectedDate, 'yyyy-MM-dd');
       const workflowId = selectedWorkflow === 'all' ? undefined : parseInt(selectedWorkflow);
 
       // Fetch detailed runs data
@@ -172,7 +214,7 @@ export default function ReportsPage() {
         // Create CSV content
         const csvContent = [
           headers.join(','),
-          ...rows.map((row: string[]) => row.map((cell: string) => `"${cell}"`).join(','))
+          ...rows.map((row) => row.map((cell) => `"${cell.replaceAll('"', '""')}"`).join(','))
         ].join('\n');
 
         // Create blob and download
@@ -199,7 +241,7 @@ export default function ReportsPage() {
     }
   };
 
-  const isToday = format(selectedDate, 'yyyy-MM-dd') === format(new Date(), 'yyyy-MM-dd');
+  const latestDaySelected = dateStr >= format(today, 'yyyy-MM-dd');
 
   return (
     <PageLayout eyebrow="manage" title="Analytics" description="Review daily call outcomes and activity across your voice agents."
@@ -225,13 +267,14 @@ export default function ReportsPage() {
             variant="outline"
             size="icon"
             onClick={handlePreviousDay}
+            disabled={!timezone}
           >
             <ChevronLeft className="h-4 w-4" />
           </Button>
 
           <Popover>
             <PopoverTrigger asChild>
-              <Button variant="outline" className="w-[200px]">
+              <Button variant="outline" className="w-[200px]" disabled={!timezone}>
                 <Calendar className="mr-2 h-4 w-4" />
                 {format(selectedDate, 'MMM dd, yyyy')}
               </Button>
@@ -240,8 +283,9 @@ export default function ReportsPage() {
               <CalendarPicker
                 mode="single"
                 selected={selectedDate}
+                today={today}
                 onSelect={(date) => date && setSelectedDate(date)}
-                disabled={(date) => date > new Date()}
+                disabled={{ after: today }}
               />
             </PopoverContent>
           </Popover>
@@ -250,7 +294,7 @@ export default function ReportsPage() {
             variant="outline"
             size="icon"
             onClick={handleNextDay}
-            disabled={isToday}
+            disabled={!timezone || latestDaySelected}
           >
             <ChevronRight className="h-4 w-4" />
           </Button>
@@ -259,7 +303,7 @@ export default function ReportsPage() {
       {/* Timezone Display and Download Button */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
         <div className="text-sm text-muted-foreground">
-          Showing data for {timezone ?? '…'} timezone
+          {timezone && <>Showing data for {timezone} timezone</>}
           {selectedWorkflow !== 'all' && (
             <span> • Filtered by: {workflows.find(w => w.id.toString() === selectedWorkflow)?.name}</span>
           )}
