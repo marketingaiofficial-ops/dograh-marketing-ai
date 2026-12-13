@@ -850,8 +850,9 @@ async def test_voices_come_from_the_saved_connection_or_a_note(
     catalog.assert_awaited_once_with(
         "elevenlabs", world.org.id, world.eleven.uuid, q="rach"
     )
-    # OpenAI lists no voices in the registry and has no catalog call.
-    assert any(
+    # YourVoiceOS fork: the registry lists OpenAI's voices, so OpenAI is
+    # answered from that list (none match "rach") instead of with a note.
+    assert not any(
         "OpenAI voices cannot be listed here" in note for note in result["notes"]
     )
 

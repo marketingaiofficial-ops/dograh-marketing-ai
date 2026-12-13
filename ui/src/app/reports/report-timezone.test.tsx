@@ -17,6 +17,12 @@ vi.mock('@/components/layout/PageLayout', () => ({
     <main>{actions}{children}</main>
   ),
 }));
+// YourVoiceOS: the reports page falls back to the browser's timezone, not a
+// fixed America/New_York. Pin the "browser" timezone so the dates stay fixed.
+vi.mock('@/lib/dateTime', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/dateTime')>()),
+  getLocalTimezone: () => 'America/New_York',
+}));
 vi.mock('./components/DispositionChart', () => ({ DispositionChart: () => null }));
 vi.mock('./components/DurationChart', () => ({ DurationChart: () => null }));
 
@@ -64,7 +70,7 @@ it('uses the organization calendar day for the first report and the latest navig
   expect(next.disabled).toBe(true);
 });
 
-it('uses the fallback timezone calendar day when preferences are unavailable', async () => {
+it('uses the browser timezone calendar day when preferences are unavailable', async () => {
   const logError = vi.spyOn(console, 'error').mockImplementation(() => {});
   mocks.preferences.mockResolvedValue({ error: { detail: 'Preferences unavailable' } });
   render(<ReportsPage />);

@@ -17,8 +17,8 @@ from api.utils.credential_auth import build_auth_header
 from api.utils.template_renderer import render_template
 from api.utils.url_security import (
     effective_http_timeout,
+    reject_cloud_metadata_url_on_oss,
     user_http_client,
-    validate_user_configured_service_url,
 )
 
 
@@ -286,7 +286,7 @@ async def _execute_http_resolver(
     resolution_id: str,
 ) -> dict[str, Any]:
     url = resolver.get("url", "")
-    validate_user_configured_service_url(url, field_name="config.resolver.url")
+    reject_cloud_metadata_url_on_oss(url, field_name="config.resolver.url")
 
     method = "POST"
     headers = dict(resolver.get("headers", {}) or {})

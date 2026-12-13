@@ -27,8 +27,8 @@ from api.utils.template_renderer import (
 )
 from api.utils.url_security import (
     effective_http_timeout,
+    reject_cloud_metadata_url_on_oss,
     user_http_client,
-    validate_user_configured_service_url,
 )
 
 # Map tool parameter types to JSON schema types
@@ -445,7 +445,7 @@ async def execute_http_tool(
         )
 
     try:
-        validate_user_configured_service_url(url, field_name="config.url")
+        reject_cloud_metadata_url_on_oss(url, field_name="config.url")
     except ValueError as e:
         logger.error(f"Custom tool '{tool.name}' URL validation failed: {e}")
         return build_result(

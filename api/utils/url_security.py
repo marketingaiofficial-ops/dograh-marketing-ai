@@ -109,11 +109,22 @@ def _reject_cloud_metadata_url(url: str, *, field_name: str) -> None:
         )
 
 
+def reject_cloud_metadata_url_on_oss(url: str, *, field_name: str) -> None:
+    """Self-hosted installs: refuse cloud-metadata targets for outbound calls.
+
+    Hosted (SaaS) mode needs no call here: user_http_client only dials public
+    addresses. On OSS installs user_http_client is a plain client, so callers
+    run this first to keep metadata endpoints out of reach.
+    """
+    if DEPLOYMENT_MODE == "oss":
+        _reject_cloud_metadata_url(url, field_name=field_name)
+
+
 def _resolve_hostname_ips(
     hostname: str, port: int | None
 ) -> list[ipaddress.IPv4Address | ipaddress.IPv6Address]:
     try:
-        return [_unmap_ipv4(ipaddress.ip_address(hostname))]
+        return [ipaddress.ip_address(hostname)]
     except ValueError:
         pass
 
@@ -122,9 +133,9 @@ def _resolve_hostname_ips(
     except socket.gaierror as e:
         raise ValueError("Could not resolve service URL hostname") from e
 
-    return [
-        _unmap_ipv4(ipaddress.ip_address(addr_info[4][0])) for addr_info in addr_infos
-    ]
+    # Mapped forms such as ::ffff:a.b.c.d stay IPv6 here: hosted mode rejects
+    # every IPv4-translation range outright (_TRANSLATION_NETWORKS).
+    return [ipaddress.ip_address(addr_info[4][0]) for addr_info in addr_infos]
 
 
 def _unmap_ipv4(

@@ -42,7 +42,7 @@ describe('deployment-specific key management', () => {
         state.appConfig.config = { deploymentMode: 'oss' };
         render(<APIKeysPage />);
         await screen.findByText('No API keys found');
-        expect(screen.getByText('Manage API keys for accessing this Dograh installation.')).toBeDefined();
+        expect(screen.getByText('Manage your API keys to use YourVoiceOS from your own code')).toBeDefined();
         expect(screen.queryByRole('heading', { name: 'Dograh Service Keys' })).toBeNull();
         expect(screen.queryByRole('button', { name: 'Create Service Key' })).toBeNull();
         expect(screen.queryByText('No service keys found')).toBeNull();
