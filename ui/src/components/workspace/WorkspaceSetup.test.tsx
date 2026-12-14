@@ -112,7 +112,7 @@ describe('WorkspaceSetupForm', () => {
         });
         render(<WorkspaceSetupForm />);
         await waitFor(() => expect((screen.getByLabelText('Workspace name') as HTMLInputElement).value).toBe('Acme'));
-        expect(screen.getByRole('button', { name: 'Tamil' }).getAttribute('aria-pressed')).toBe('true');
+        expect(screen.queryByText('Which languages will your agents speak?')).toBeNull();
         expect((screen.getByRole('button', { name: 'Continue' }) as HTMLButtonElement).disabled).toBe(false);
         fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
         // Step 2: how did you hear about us. Continue needs a choice.

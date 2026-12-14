@@ -24,7 +24,7 @@ export default function SettingsPage() {
         <CardHeader>
           <CardTitle>Workspace</CardTitle>
           <CardDescription>
-            Your workspace name, who it is for and the languages your agents speak.
+            Your workspace name and who it is for.
           </CardDescription>
         </CardHeader>
         <CardContent>

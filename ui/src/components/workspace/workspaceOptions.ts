@@ -28,39 +28,6 @@ export const HUMAN_AGENTS = [
     { value: "500_plus", label: "More than 500 people" },
 ] as const;
 
-// Indian languages first: that's where YourVoiceOS is strongest.
-export const LANGUAGES = [
-    "English",
-    "Hindi",
-    "Hinglish",
-    "Gujarati",
-    "Marathi",
-    "Tamil",
-    "Telugu",
-    "Kannada",
-    "Malayalam",
-    "Bengali",
-    "Punjabi",
-    "Odia",
-    "Urdu",
-    "Arabic",
-    "Spanish",
-    "Other",
-] as const;
-
-const INDIAN = new Set([
-    "Hindi", "Hinglish", "Gujarati", "Marathi", "Tamil", "Telugu",
-    "Kannada", "Malayalam", "Bengali", "Punjabi", "Odia", "Urdu",
-]);
-
-/** One-line voice tip for the chosen languages (shown, never applied). */
-export function voiceTip(languages: string[]): string {
-    if (languages.some((l) => INDIAN.has(l))) {
-        return "Tip: for Indian languages, Sarvam speech-to-text and Bulbul voices sound the most natural. You can pick them in Models.";
-    }
-    return "Tip: you can pick any speech, LLM and voice provider for each agent in Models.";
-}
-
 export function workspaceInitials(name: string): string {
     const parts = name.trim().split(/\s+/).filter(Boolean);
     if (parts.length === 0) return "W";

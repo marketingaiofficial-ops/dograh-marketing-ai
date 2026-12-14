@@ -28,11 +28,9 @@ import { cn } from '@/lib/utils';
 import {
     HEARD_FROM,
     HUMAN_AGENTS,
-    LANGUAGES,
     MONTHLY_MINUTES,
     type Persona,
     PERSONAS,
-    voiceTip,
     workspaceInitials,
 } from './workspaceOptions';
 
@@ -56,7 +54,7 @@ function detectTimezone(): string | undefined {
 
 /**
  * "Create your workspace" screen for brand-new sign-ups. One page: name,
- * who you are, expected call volume and the languages your agents speak,
+ * who you are and expected call volume,
  * with a live preview of the workspace on the right.
  */
 export function WorkspaceSetupForm({ afterSave = '/after-sign-in' }: { afterSave?: string }) {
@@ -65,7 +63,8 @@ export function WorkspaceSetupForm({ afterSave = '/after-sign-in' }: { afterSave
     const [persona, setPersona] = useState<Persona | null>(null);
     const [minutes, setMinutes] = useState<Minutes | ''>('');
     const [agents, setAgents] = useState<Agents | ''>('');
-    const [languages, setLanguages] = useState<string[]>(['English', 'Hindi']);
+    // Not asked on this screen any more; an earlier saved value is kept.
+    const [languages, setLanguages] = useState<string[]>([]);
     const [heardFrom, setHeardFrom] = useState<string[]>([]);
     const [step, setStep] = useState<1 | 2>(1);
     const [saving, setSaving] = useState(false);
@@ -96,7 +95,6 @@ export function WorkspaceSetupForm({ afterSave = '/after-sign-in' }: { afterSave
         persona !== null &&
         minutes !== '' &&
         (!needsAgents || agents !== '') &&
-        languages.length > 0 &&
         !saving;
     const canSubmit = canContinue && (step === 1 || heardFrom.length > 0);
 
@@ -104,7 +102,6 @@ export function WorkspaceSetupForm({ afterSave = '/after-sign-in' }: { afterSave
         setter((prev) =>
             prev.includes(item) ? prev.filter((l) => l !== item) : [...prev, item],
         );
-    const toggleLanguage = toggle(setLanguages);
     const toggleHeardFrom = toggle(setHeardFrom);
 
     // Step 1 only moves on; step 2 saves everything (Skip saves without it).
@@ -239,31 +236,6 @@ export function WorkspaceSetupForm({ afterSave = '/after-sign-in' }: { afterSave
                             </div>
                         )}
 
-                        <fieldset className="space-y-2">
-                            <legend className="text-sm font-medium">Which languages will your agents speak?</legend>
-                            <div className="flex flex-wrap gap-2 pt-1">
-                                {LANGUAGES.map((lang) => {
-                                    const active = languages.includes(lang);
-                                    return (
-                                        <button
-                                            key={lang}
-                                            type="button"
-                                            aria-pressed={active}
-                                            onClick={() => toggleLanguage(lang)}
-                                            className={cn(
-                                                'rounded-full border px-3 py-1.5 text-xs font-medium transition-colors',
-                                                active
-                                                    ? 'border-cta bg-cta text-cta-foreground'
-                                                    : 'border-border text-muted-foreground hover:border-foreground/30',
-                                            )}
-                                        >
-                                            {lang}
-                                        </button>
-                                    );
-                                })}
-                            </div>
-                            <p className="text-xs text-muted-foreground">{voiceTip(languages)}</p>
-                        </fieldset>
 
                         </>)}
 
@@ -285,13 +257,13 @@ export function WorkspaceSetupForm({ afterSave = '/after-sign-in' }: { afterSave
                 </div>
             </main>
 
-            <WorkspacePreview name={trimmed} persona={persona} languages={languages} />
+            <WorkspacePreview name={trimmed} persona={persona} />
         </div>
     );
 }
 
 /** Right-hand live preview: a sketch of the YourVoiceOS sidebar. */
-function WorkspacePreview({ name, persona, languages }: { name: string; persona: Persona | null; languages: string[] }) {
+function WorkspacePreview({ name, persona }: { name: string; persona: Persona | null }) {
     const personaLabel = PERSONAS.find((p) => p.value === persona)?.title;
     return (
         <aside
@@ -328,13 +300,6 @@ function WorkspacePreview({ name, persona, languages }: { name: string; persona:
                             </div>
                         ))}
                     </div>
-                    {languages.length > 0 && (
-                        <div className="flex flex-wrap gap-1.5 pt-2">
-                            {languages.slice(0, 8).map((l) => (
-                                <span key={l} className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">{l}</span>
-                            ))}
-                        </div>
-                    )}
                 </div>
                 <div className="flex-1 space-y-4 p-6">
                     <div className="h-3 w-40 rounded-full bg-muted" />
