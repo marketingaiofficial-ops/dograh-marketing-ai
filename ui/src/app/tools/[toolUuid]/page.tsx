@@ -138,6 +138,7 @@ export default function ToolDetailPage() {
     const [endCallMessageType, setEndCallMessageType] = useState<EndCallMessageType>("none");
     const [endCallReason, setEndCallReason] = useState(false);
     const [endCallReasonDescription, setEndCallReasonDescription] = useState("");
+    const [goodbyeInCallerLanguage, setGoodbyeInCallerLanguage] = useState(false);
     const [audioRecordingId, setAudioRecordingId] = useState("");
 
     const handleEndCallReasonChange = (enabled: boolean) => {
@@ -257,9 +258,11 @@ export default function ToolDetailPage() {
             if (config) {
                 setEndCallReason(config.endCallReason ?? false);
                 setEndCallReasonDescription(config.endCallReasonDescription || "");
+                setGoodbyeInCallerLanguage(config.goodbyeInCallerLanguage ?? false);
             } else {
                 setEndCallReason(false);
                 setEndCallReasonDescription("");
+                setGoodbyeInCallerLanguage(false);
             }
         } else if (tool.category === "transfer_call") {
             // Populate transfer call specific fields
@@ -654,6 +657,7 @@ export default function ToolDetailPage() {
                         config: {
                             endCallReason,
                             endCallReasonDescription: endCallReason ? endCallReasonDescription || undefined : undefined,
+                            goodbyeInCallerLanguage,
                         },
                     },
                 };
@@ -1026,6 +1030,8 @@ const data = await response.json();`;
                         onEndCallReasonChange={handleEndCallReasonChange}
                         endCallReasonDescription={endCallReasonDescription}
                         onEndCallReasonDescriptionChange={setEndCallReasonDescription}
+                        goodbyeInCallerLanguage={goodbyeInCallerLanguage}
+                        onGoodbyeInCallerLanguageChange={setGoodbyeInCallerLanguage}
                     />
                 ) : isTransferCallTool ? (
                     <TransferCallToolConfig
@@ -1237,7 +1243,7 @@ const data = await response.json();`;
 
                 <div className="flex justify-end gap-2 mt-6">
                     {isHttpApiTool && (
-                        hasUnsavedHttpChanges ? (
+                        tool.status === "archived" || hasUnsavedHttpChanges ? (
                             <Tooltip>
                                 <TooltipTrigger asChild>
                                     <span className="inline-flex" tabIndex={0}>
@@ -1248,7 +1254,9 @@ const data = await response.json();`;
                                     </span>
                                 </TooltipTrigger>
                                 <TooltipContent side="top">
-                                    Save the tool before testing.
+                                    {tool.status === "archived"
+                                        ? "Restore this tool from the tools list before testing."
+                                        : "Save the tool before testing."}
                                 </TooltipContent>
                             </Tooltip>
                         ) : (

@@ -8,6 +8,8 @@ from typing import Optional
 import aiohttp
 from loguru import logger
 
+from api.constants import CLOUDFLARED_METRICS_URL
+
 # How long a lookup result is reused. Without a cache every webhook URL build
 # and every /health call queried cloudflared, and on installs where the
 # "cloudflared" host doesn't resolve each query took seconds, which tripped the
@@ -103,11 +105,10 @@ class TunnelURLProvider:
         Returns:
             Optional[tuple[str, str]]: (https_url, wss_url) with full protocols, or None if not found
         """
+        metrics_url = CLOUDFLARED_METRICS_URL
+        if not metrics_url:
+            return None
         try:
-            # Try to connect to cloudflared metrics endpoint
-            # The service name in docker-compose is 'cloudflared'
-            metrics_url = "http://cloudflared:2000/metrics"
-
             async with aiohttp.ClientSession() as session:
                 async with session.get(
                     metrics_url,

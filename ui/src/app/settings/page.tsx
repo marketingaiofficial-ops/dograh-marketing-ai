@@ -14,10 +14,23 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { WorkspaceProfileSection } from "@/components/workspace/WorkspaceProfileSection";
 
 export default function SettingsPage() {
   return (
     <PageLayout eyebrow="workspace" title="Settings" description="Manage your platform configuration and integrations." width="narrow">
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Workspace</CardTitle>
+          <CardDescription>
+            Your workspace name and who it is for.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <WorkspaceProfileSection />
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>

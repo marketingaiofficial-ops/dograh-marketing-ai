@@ -27,6 +27,8 @@ export interface EndCallToolConfigProps {
     onEndCallReasonChange: (enabled: boolean) => void;
     endCallReasonDescription: string;
     onEndCallReasonDescriptionChange: (description: string) => void;
+    goodbyeInCallerLanguage?: boolean;
+    onGoodbyeInCallerLanguageChange?: (enabled: boolean) => void;
 }
 
 export function EndCallToolConfig({
@@ -45,6 +47,8 @@ export function EndCallToolConfig({
     onEndCallReasonChange,
     endCallReasonDescription,
     onEndCallReasonDescriptionChange,
+    goodbyeInCallerLanguage = false,
+    onGoodbyeInCallerLanguageChange,
 }: EndCallToolConfigProps) {
     return (
         <Card>
@@ -170,6 +174,24 @@ export function EndCallToolConfig({
                             </div>
                         )}
                     </RadioGroup>
+                    {onGoodbyeInCallerLanguageChange && (
+                        <div className="grid gap-2 pt-2">
+                            <div className="flex items-center space-x-2">
+                                <Switch
+                                    id="goodbye-in-caller-language"
+                                    checked={goodbyeInCallerLanguage}
+                                    onCheckedChange={onGoodbyeInCallerLanguageChange}
+                                />
+                                <Label htmlFor="goodbye-in-caller-language">
+                                    Say goodbye in the caller&apos;s language
+                                </Label>
+                            </div>
+                            <Label className="text-xs text-muted-foreground">
+                                The AI writes a short goodbye in the language the caller is speaking, and it is
+                                played instead of the message above. The message above is used if the AI sends none.
+                            </Label>
+                        </div>
+                    )}
                 </div>
             </CardContent>
         </Card>

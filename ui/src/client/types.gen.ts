@@ -455,6 +455,30 @@ export type BodyTranscribeAudioApiV1WorkflowRecordingsTranscribePost = {
 };
 
 /**
+ * BuilderApprovalDetail
+ *
+ * One row of an approval card: a labelled value, or a change from one to another.
+ */
+export type BuilderApprovalDetail = {
+    /**
+     * Label
+     */
+    label: string;
+    /**
+     * Value
+     */
+    value?: unknown;
+    /**
+     * Before
+     */
+    before?: unknown;
+    /**
+     * After
+     */
+    after?: unknown;
+};
+
+/**
  * BuilderCancelResponse
  */
 export type BuilderCancelResponse = {
@@ -462,6 +486,96 @@ export type BuilderCancelResponse = {
      * Cancel Requested
      */
     cancel_requested: boolean;
+};
+
+/**
+ * BuilderChecklistItem
+ */
+export type BuilderChecklistItem = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Text
+     */
+    text: string;
+    /**
+     * Kind
+     */
+    kind?: string;
+    /**
+     * Status
+     */
+    status?: 'open' | 'done';
+    /**
+     * Href
+     */
+    href?: string | null;
+};
+
+/**
+ * BuilderConversation
+ */
+export type BuilderConversation = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Status
+     */
+    status: 'open' | 'closed';
+    /**
+     * Read Only
+     */
+    read_only: boolean;
+    /**
+     * Workflow Id
+     */
+    workflow_id?: number | null;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Last Activity At
+     */
+    last_activity_at: string;
+    /**
+     * Expires At
+     */
+    expires_at?: string | null;
+    /**
+     * Changes Summary
+     */
+    changes_summary?: string;
+    /**
+     * Continued From
+     */
+    continued_from?: string | null;
+    /**
+     * Can Restore
+     */
+    can_restore?: boolean;
+    /**
+     * Can Undo
+     */
+    can_undo?: boolean;
+};
+
+/**
+ * BuilderConversationList
+ */
+export type BuilderConversationList = {
+    /**
+     * Conversations
+     */
+    conversations: Array<BuilderConversation>;
 };
 
 /**
@@ -475,7 +589,7 @@ export type BuilderInterrupt = {
     /**
      * Kind
      */
-    kind: 'questions' | 'plan_approval' | 'mcp' | 'tool_approval';
+    kind: 'questions' | 'plan_approval' | 'mcp' | 'approval';
     brief?: CallBrief | null;
     /**
      * Brief Revision
@@ -486,6 +600,10 @@ export type BuilderInterrupt = {
      */
     questions?: Array<BuilderQuestion>;
     /**
+     * Skippable
+     */
+    skippable?: boolean;
+    /**
      * Tool Name
      */
     tool_name?: string | null;
@@ -495,6 +613,26 @@ export type BuilderInterrupt = {
     arguments?: {
         [key: string]: unknown;
     };
+    /**
+     * Action
+     */
+    action?: 'create_tool' | 'update_tool' | 'update_agent_settings' | 'replace_agent' | null;
+    /**
+     * Title
+     */
+    title?: string | null;
+    /**
+     * Plain Language
+     */
+    plain_language?: string | null;
+    /**
+     * Details
+     */
+    details?: Array<BuilderApprovalDetail>;
+    /**
+     * Warning
+     */
+    warning?: string | null;
     /**
      * Operation
      */
@@ -510,13 +648,33 @@ export type BuilderInterrupt = {
      */
     tool_uuid?: string | null;
     /**
-     * Plain Language
-     */
-    plain_language?: string | null;
-    /**
      * Used By Count
      */
     used_by_count?: number | null;
+};
+
+/**
+ * BuilderMemory
+ */
+export type BuilderMemory = {
+    notes?: BuilderNotes;
+    /**
+     * Checklist
+     */
+    checklist?: Array<BuilderChecklistItem>;
+};
+
+/**
+ * BuilderMemoryUpdate
+ */
+export type BuilderMemoryUpdate = {
+    notes?: BuilderNotes | null;
+    /**
+     * Checklist
+     */
+    checklist?: {
+        [key: string]: 'open' | 'done';
+    } | null;
 };
 
 /**
@@ -535,6 +693,34 @@ export type BuilderMessage = {
      * Content
      */
     content: string;
+    /**
+     * Receipt
+     */
+    receipt?: string | null;
+    /**
+     * Card
+     */
+    card?: {
+        [key: string]: unknown;
+    } | null;
+};
+
+/**
+ * BuilderNotes
+ */
+export type BuilderNotes = {
+    /**
+     * Purpose
+     */
+    purpose?: string;
+    /**
+     * Decisions
+     */
+    decisions?: string;
+    /**
+     * Findings
+     */
+    findings?: string;
 };
 
 /**
@@ -610,6 +796,26 @@ export type BuilderQuestion = {
 };
 
 /**
+ * BuilderRenameRequest
+ */
+export type BuilderRenameRequest = {
+    /**
+     * Title
+     */
+    title: string;
+};
+
+/**
+ * BuilderRevertResponse
+ */
+export type BuilderRevertResponse = {
+    /**
+     * Workflow Id
+     */
+    workflow_id: number;
+};
+
+/**
  * BuilderSaveRequest
  */
 export type BuilderSaveRequest = {
@@ -678,6 +884,41 @@ export type BuilderSession = {
      * Run Status
      */
     run_status?: 'queued' | 'running' | 'completed' | 'failed' | 'cancelled' | null;
+    /**
+     * Holder
+     */
+    holder?: string | null;
+    /**
+     * Mode
+     */
+    mode?: 'assist' | 'plan' | 'build' | null;
+    /**
+     * Loaded Packs
+     */
+    loaded_packs?: Array<string>;
+    notes?: BuilderNotes;
+    /**
+     * Checklist
+     */
+    checklist?: Array<BuilderChecklistItem>;
+    /**
+     * Changes
+     */
+    changes?: {
+        [key: string]: number;
+    };
+    /**
+     * Receipts
+     */
+    receipts?: Array<{
+        [key: string]: unknown;
+    }>;
+    /**
+     * Harness Version
+     */
+    harness_version?: number | null;
+    conversation?: BuilderConversation | null;
+    previous?: BuilderConversation | null;
 };
 
 /**
@@ -726,8 +967,16 @@ export type BuilderTurnRequest = {
             [key: string]: Array<string>;
         };
     } | null;
+    /**
+     * Skip Questions
+     */
+    skip_questions?: boolean;
     approval?: BuilderPlanApproval | null;
     tool_approval?: BuilderToolApproval | null;
+    /**
+     * Capability
+     */
+    capability?: string | null;
 };
 
 /**
@@ -796,6 +1045,24 @@ export type CallBrief = {
      * Optional or deferred details resolved with a sensible default, stated so the customer can correct them.
      */
     assumptions?: Array<string>;
+    /**
+     * Built Now
+     *
+     * Requested actions the first draft performs with no setup, for example 'collects the caller's preferred time'.
+     */
+    built_now?: Array<string>;
+    /**
+     * Needs Setup
+     *
+     * Requested actions that are possible but need a connection, credential, number or setting first. Say what is needed, for example 'booking the slot: needs your booking system's API endpoint'.
+     */
+    needs_setup?: Array<string>;
+    /**
+     * Not Supported
+     *
+     * Requested actions the platform cannot do today, each with the closest alternative, for example 'sending an SMS confirmation: not available; a webhook after the call can trigger it in your system'.
+     */
+    not_supported?: Array<string>;
 };
 
 /**
@@ -1949,6 +2216,29 @@ export type DefaultModelConfigurationResponse = {
 };
 
 /**
+ * DialConfigurationRequest
+ *
+ * Request schema for Dial configuration.
+ *
+ * The API key is the only thing the customer supplies. Everything else the
+ * integration needs (the Dial account id, the Self-Hosted audio signing
+ * secret, the call-status webhook and its secret) is resolved from the
+ * account on save and stored as server-managed credentials.
+ */
+export type DialConfigurationRequest = {
+    /**
+     * Provider
+     */
+    provider?: 'dial';
+    /**
+     * Api Key
+     *
+     * Dial API key (starts with sk_live_)
+     */
+    api_key: string;
+};
+
+/**
  * DisplayOptions
  *
  * Conditional visibility rules.
@@ -2470,6 +2760,12 @@ export type EndCallConfig = {
      * Description shown to the model for the reason parameter. Used only when endCallReason is enabled.
      */
     endCallReasonDescription?: string | null;
+    /**
+     * Goodbyeincallerlanguage
+     *
+     * When enabled, the model writes a short goodbye in the caller's language and it is spoken instead of the fixed goodbye message. The fixed message is still used if the model sends no goodbye.
+     */
+    goodbyeInCallerLanguage?: boolean;
 };
 
 /**
@@ -3683,6 +3979,18 @@ export type NodeTypesResponse = {
      * Node Types
      */
     node_types: Array<NodeSpec>;
+    /**
+     * Platform Variables
+     *
+     * Template variables Dograh sets in every run, test calls included (for example `workflow_run_id`), so a workflow never needs a value for them.
+     */
+    platform_variables?: Array<string>;
+    /**
+     * Pre Call Fetch Variables
+     *
+     * Template variables Dograh fills in when rendering the Start-node pre-call fetch request (`pre_call_fetch_*` fields).
+     */
+    pre_call_fetch_variables?: Array<string>;
 };
 
 /**
@@ -5506,6 +5814,8 @@ export type TelephonyConfigurationCreateRequest = {
     } & AriConfigurationRequest) | ({
         provider: 'cloudonix';
     } & CloudonixConfigurationRequest) | ({
+        provider: 'dial';
+    } & DialConfigurationRequest) | ({
         provider: 'exotel';
     } & ExotelConfigurationRequest) | ({
         provider: 'plivo';
@@ -5686,6 +5996,8 @@ export type TelephonyConfigurationUpdateRequest = {
     } & AriConfigurationRequest) | ({
         provider: 'cloudonix';
     } & CloudonixConfigurationRequest) | ({
+        provider: 'dial';
+    } & DialConfigurationRequest) | ({
         provider: 'exotel';
     } & ExotelConfigurationRequest) | ({
         provider: 'plivo';
@@ -8179,6 +8491,158 @@ export type WorkflowVersionSummaryResponse = {
     published_at: string | null;
 };
 
+/**
+ * WorkspaceProfile
+ *
+ * Stored profile: the submitted fields plus when setup finished.
+ */
+export type WorkspaceProfile = {
+    /**
+     * Name
+     */
+    name?: string;
+    /**
+     * Persona
+     */
+    persona?: 'business' | 'agency' | 'developer' | 'other' | null;
+    /**
+     * Monthly Minutes
+     */
+    monthly_minutes?: 'under_1k' | '1k_5k' | '5k_20k' | '20k_100k' | '100k_1m' | '1m_plus' | null;
+    /**
+     * Human Agents
+     *
+     * Business only: size of their human calling team.
+     */
+    human_agents?: 'none' | 'under_20' | '21_50' | '51_200' | '201_500' | '500_plus' | null;
+    /**
+     * Company Name
+     */
+    company_name?: string | null;
+    /**
+     * Website
+     */
+    website?: string | null;
+    /**
+     * Industry
+     */
+    industry?: string | null;
+    /**
+     * Use Cases
+     */
+    use_cases?: Array<string>;
+    /**
+     * Languages
+     */
+    languages?: Array<string>;
+    /**
+     * Heard From
+     *
+     * How did you hear about us? (chips)
+     */
+    heard_from?: Array<string>;
+    /**
+     * Call Direction
+     */
+    call_direction?: 'inbound' | 'outbound' | 'both' | null;
+    /**
+     * Team Size
+     */
+    team_size?: 'just_me' | '2_10' | '11_50' | '51_200' | '200_plus' | null;
+    /**
+     * Timezone
+     */
+    timezone?: string | null;
+    /**
+     * Completed At
+     */
+    completed_at?: string | null;
+    /**
+     * Skipped
+     */
+    skipped?: boolean;
+};
+
+/**
+ * WorkspaceProfileResponse
+ */
+export type WorkspaceProfileResponse = {
+    /**
+     * Null until the workspace was set up or skipped.
+     */
+    profile?: WorkspaceProfile | null;
+    /**
+     * Needs Setup
+     *
+     * True only for a brand-new workspace (created after this feature shipped, no agents yet, never set up or skipped). The UI shows the setup screen only then, so existing workspaces are untouched.
+     */
+    needs_setup: boolean;
+};
+
+/**
+ * WorkspaceProfileUpdate
+ *
+ * What the setup screen (or Settings) submits.
+ */
+export type WorkspaceProfileUpdate = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Persona
+     */
+    persona?: 'business' | 'agency' | 'developer' | 'other' | null;
+    /**
+     * Monthly Minutes
+     */
+    monthly_minutes?: 'under_1k' | '1k_5k' | '5k_20k' | '20k_100k' | '100k_1m' | '1m_plus' | null;
+    /**
+     * Human Agents
+     *
+     * Business only: size of their human calling team.
+     */
+    human_agents?: 'none' | 'under_20' | '21_50' | '51_200' | '201_500' | '500_plus' | null;
+    /**
+     * Company Name
+     */
+    company_name?: string | null;
+    /**
+     * Website
+     */
+    website?: string | null;
+    /**
+     * Industry
+     */
+    industry?: string | null;
+    /**
+     * Use Cases
+     */
+    use_cases?: Array<string>;
+    /**
+     * Languages
+     */
+    languages?: Array<string>;
+    /**
+     * Heard From
+     *
+     * How did you hear about us? (chips)
+     */
+    heard_from?: Array<string>;
+    /**
+     * Call Direction
+     */
+    call_direction?: 'inbound' | 'outbound' | 'both' | null;
+    /**
+     * Team Size
+     */
+    team_size?: 'just_me' | '2_10' | '11_50' | '51_200' | '200_plus' | null;
+    /**
+     * Timezone
+     */
+    timezone?: string | null;
+};
+
 export type InitiateCallApiV1TelephonyInitiateCallPostData = {
     body: InitiateCallRequest;
     headers?: {
@@ -8422,6 +8886,38 @@ export type HandleCloudonixCdrApiV1TelephonyCloudonixCdrPostErrors = {
 };
 
 export type HandleCloudonixCdrApiV1TelephonyCloudonixCdrPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type DialEventsApiV1TelephonyDialEventsAccountIdPostData = {
+    body?: never;
+    path: {
+        /**
+         * Account Id
+         */
+        account_id: string;
+    };
+    query?: never;
+    url: '/api/v1/telephony/dial/events/{account_id}';
+};
+
+export type DialEventsApiV1TelephonyDialEventsAccountIdPostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DialEventsApiV1TelephonyDialEventsAccountIdPostError = DialEventsApiV1TelephonyDialEventsAccountIdPostErrors[keyof DialEventsApiV1TelephonyDialEventsAccountIdPostErrors];
+
+export type DialEventsApiV1TelephonyDialEventsAccountIdPostResponses = {
     /**
      * Successful Response
      */
@@ -8957,7 +9453,14 @@ export type OpenWorkflowBuilderSessionApiV1WorkflowBuilderWorkflowWorkflowIdSess
          */
         workflow_id: number;
     };
-    query?: never;
+    query?: {
+        /**
+         * New
+         *
+         * Start a new conversation now
+         */
+        new?: boolean;
+    };
     url: '/api/v1/workflow/builder/workflow/{workflow_id}/session';
 };
 
@@ -8982,6 +9485,184 @@ export type OpenWorkflowBuilderSessionApiV1WorkflowBuilderWorkflowWorkflowIdSess
 };
 
 export type OpenWorkflowBuilderSessionApiV1WorkflowBuilderWorkflowWorkflowIdSessionPostResponse = OpenWorkflowBuilderSessionApiV1WorkflowBuilderWorkflowWorkflowIdSessionPostResponses[keyof OpenWorkflowBuilderSessionApiV1WorkflowBuilderWorkflowWorkflowIdSessionPostResponses];
+
+export type ListBuilderConversationsApiV1WorkflowBuilderConversationsGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: {
+        /**
+         * Workflow Id
+         *
+         * Omit to list conversations whose agent was never saved
+         */
+        workflow_id?: number | null;
+    };
+    url: '/api/v1/workflow/builder/conversations';
+};
+
+export type ListBuilderConversationsApiV1WorkflowBuilderConversationsGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListBuilderConversationsApiV1WorkflowBuilderConversationsGetError = ListBuilderConversationsApiV1WorkflowBuilderConversationsGetErrors[keyof ListBuilderConversationsApiV1WorkflowBuilderConversationsGetErrors];
+
+export type ListBuilderConversationsApiV1WorkflowBuilderConversationsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: BuilderConversationList;
+};
+
+export type ListBuilderConversationsApiV1WorkflowBuilderConversationsGetResponse = ListBuilderConversationsApiV1WorkflowBuilderConversationsGetResponses[keyof ListBuilderConversationsApiV1WorkflowBuilderConversationsGetResponses];
+
+export type GetBuilderMemoryApiV1WorkflowBuilderWorkflowWorkflowIdMemoryGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Workflow Id
+         */
+        workflow_id: number;
+    };
+    query?: never;
+    url: '/api/v1/workflow/builder/workflow/{workflow_id}/memory';
+};
+
+export type GetBuilderMemoryApiV1WorkflowBuilderWorkflowWorkflowIdMemoryGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetBuilderMemoryApiV1WorkflowBuilderWorkflowWorkflowIdMemoryGetError = GetBuilderMemoryApiV1WorkflowBuilderWorkflowWorkflowIdMemoryGetErrors[keyof GetBuilderMemoryApiV1WorkflowBuilderWorkflowWorkflowIdMemoryGetErrors];
+
+export type GetBuilderMemoryApiV1WorkflowBuilderWorkflowWorkflowIdMemoryGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: BuilderMemory;
+};
+
+export type GetBuilderMemoryApiV1WorkflowBuilderWorkflowWorkflowIdMemoryGetResponse = GetBuilderMemoryApiV1WorkflowBuilderWorkflowWorkflowIdMemoryGetResponses[keyof GetBuilderMemoryApiV1WorkflowBuilderWorkflowWorkflowIdMemoryGetResponses];
+
+export type UpdateBuilderMemoryApiV1WorkflowBuilderWorkflowWorkflowIdMemoryPatchData = {
+    body: BuilderMemoryUpdate;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Workflow Id
+         */
+        workflow_id: number;
+    };
+    query?: never;
+    url: '/api/v1/workflow/builder/workflow/{workflow_id}/memory';
+};
+
+export type UpdateBuilderMemoryApiV1WorkflowBuilderWorkflowWorkflowIdMemoryPatchErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UpdateBuilderMemoryApiV1WorkflowBuilderWorkflowWorkflowIdMemoryPatchError = UpdateBuilderMemoryApiV1WorkflowBuilderWorkflowWorkflowIdMemoryPatchErrors[keyof UpdateBuilderMemoryApiV1WorkflowBuilderWorkflowWorkflowIdMemoryPatchErrors];
+
+export type UpdateBuilderMemoryApiV1WorkflowBuilderWorkflowWorkflowIdMemoryPatchResponses = {
+    /**
+     * Successful Response
+     */
+    200: BuilderMemory;
+};
+
+export type UpdateBuilderMemoryApiV1WorkflowBuilderWorkflowWorkflowIdMemoryPatchResponse = UpdateBuilderMemoryApiV1WorkflowBuilderWorkflowWorkflowIdMemoryPatchResponses[keyof UpdateBuilderMemoryApiV1WorkflowBuilderWorkflowWorkflowIdMemoryPatchResponses];
+
+export type DeleteBuilderConversationApiV1WorkflowBuilderSessionIdDeleteData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Session Id
+         */
+        session_id: string;
+    };
+    query?: never;
+    url: '/api/v1/workflow/builder/{session_id}';
+};
+
+export type DeleteBuilderConversationApiV1WorkflowBuilderSessionIdDeleteErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteBuilderConversationApiV1WorkflowBuilderSessionIdDeleteError = DeleteBuilderConversationApiV1WorkflowBuilderSessionIdDeleteErrors[keyof DeleteBuilderConversationApiV1WorkflowBuilderSessionIdDeleteErrors];
+
+export type DeleteBuilderConversationApiV1WorkflowBuilderSessionIdDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteBuilderConversationApiV1WorkflowBuilderSessionIdDeleteResponse = DeleteBuilderConversationApiV1WorkflowBuilderSessionIdDeleteResponses[keyof DeleteBuilderConversationApiV1WorkflowBuilderSessionIdDeleteResponses];
 
 export type GetBuilderSessionApiV1WorkflowBuilderSessionIdGetData = {
     body?: never;
@@ -9026,6 +9707,182 @@ export type GetBuilderSessionApiV1WorkflowBuilderSessionIdGetResponses = {
 };
 
 export type GetBuilderSessionApiV1WorkflowBuilderSessionIdGetResponse = GetBuilderSessionApiV1WorkflowBuilderSessionIdGetResponses[keyof GetBuilderSessionApiV1WorkflowBuilderSessionIdGetResponses];
+
+export type RenameBuilderConversationApiV1WorkflowBuilderSessionIdPatchData = {
+    body: BuilderRenameRequest;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Session Id
+         */
+        session_id: string;
+    };
+    query?: never;
+    url: '/api/v1/workflow/builder/{session_id}';
+};
+
+export type RenameBuilderConversationApiV1WorkflowBuilderSessionIdPatchErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RenameBuilderConversationApiV1WorkflowBuilderSessionIdPatchError = RenameBuilderConversationApiV1WorkflowBuilderSessionIdPatchErrors[keyof RenameBuilderConversationApiV1WorkflowBuilderSessionIdPatchErrors];
+
+export type RenameBuilderConversationApiV1WorkflowBuilderSessionIdPatchResponses = {
+    /**
+     * Successful Response
+     */
+    200: BuilderSession;
+};
+
+export type RenameBuilderConversationApiV1WorkflowBuilderSessionIdPatchResponse = RenameBuilderConversationApiV1WorkflowBuilderSessionIdPatchResponses[keyof RenameBuilderConversationApiV1WorkflowBuilderSessionIdPatchResponses];
+
+export type ContinueBuilderConversationApiV1WorkflowBuilderSessionIdContinuePostData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Session Id
+         */
+        session_id: string;
+    };
+    query?: never;
+    url: '/api/v1/workflow/builder/{session_id}/continue';
+};
+
+export type ContinueBuilderConversationApiV1WorkflowBuilderSessionIdContinuePostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ContinueBuilderConversationApiV1WorkflowBuilderSessionIdContinuePostError = ContinueBuilderConversationApiV1WorkflowBuilderSessionIdContinuePostErrors[keyof ContinueBuilderConversationApiV1WorkflowBuilderSessionIdContinuePostErrors];
+
+export type ContinueBuilderConversationApiV1WorkflowBuilderSessionIdContinuePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: BuilderSession;
+};
+
+export type ContinueBuilderConversationApiV1WorkflowBuilderSessionIdContinuePostResponse = ContinueBuilderConversationApiV1WorkflowBuilderSessionIdContinuePostResponses[keyof ContinueBuilderConversationApiV1WorkflowBuilderSessionIdContinuePostResponses];
+
+export type UndoBuilderEditApiV1WorkflowBuilderSessionIdUndoPostData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Session Id
+         */
+        session_id: string;
+    };
+    query?: never;
+    url: '/api/v1/workflow/builder/{session_id}/undo';
+};
+
+export type UndoBuilderEditApiV1WorkflowBuilderSessionIdUndoPostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UndoBuilderEditApiV1WorkflowBuilderSessionIdUndoPostError = UndoBuilderEditApiV1WorkflowBuilderSessionIdUndoPostErrors[keyof UndoBuilderEditApiV1WorkflowBuilderSessionIdUndoPostErrors];
+
+export type UndoBuilderEditApiV1WorkflowBuilderSessionIdUndoPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: BuilderRevertResponse;
+};
+
+export type UndoBuilderEditApiV1WorkflowBuilderSessionIdUndoPostResponse = UndoBuilderEditApiV1WorkflowBuilderSessionIdUndoPostResponses[keyof UndoBuilderEditApiV1WorkflowBuilderSessionIdUndoPostResponses];
+
+export type RestoreBuilderStartApiV1WorkflowBuilderSessionIdRestorePostData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Session Id
+         */
+        session_id: string;
+    };
+    query?: never;
+    url: '/api/v1/workflow/builder/{session_id}/restore';
+};
+
+export type RestoreBuilderStartApiV1WorkflowBuilderSessionIdRestorePostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RestoreBuilderStartApiV1WorkflowBuilderSessionIdRestorePostError = RestoreBuilderStartApiV1WorkflowBuilderSessionIdRestorePostErrors[keyof RestoreBuilderStartApiV1WorkflowBuilderSessionIdRestorePostErrors];
+
+export type RestoreBuilderStartApiV1WorkflowBuilderSessionIdRestorePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: BuilderRevertResponse;
+};
+
+export type RestoreBuilderStartApiV1WorkflowBuilderSessionIdRestorePostResponse = RestoreBuilderStartApiV1WorkflowBuilderSessionIdRestorePostResponses[keyof RestoreBuilderStartApiV1WorkflowBuilderSessionIdRestorePostResponses];
 
 export type SendBuilderTurnApiV1WorkflowBuilderSessionIdTurnPostData = {
     body: BuilderTurnRequest;
@@ -16445,6 +17302,96 @@ export type InitiateCallTestByWorkflowUuidApiV1PublicAgentTestWorkflowWorkflowUu
 
 export type InitiateCallTestByWorkflowUuidApiV1PublicAgentTestWorkflowWorkflowUuidPostResponse = InitiateCallTestByWorkflowUuidApiV1PublicAgentTestWorkflowWorkflowUuidPostResponses[keyof InitiateCallTestByWorkflowUuidApiV1PublicAgentTestWorkflowWorkflowUuidPostResponses];
 
+export type InitiateCallFromGhlApiV1PublicAgentGhlUuidPostData = {
+    /**
+     * Payload
+     */
+    body: {
+        [key: string]: unknown;
+    };
+    headers?: {
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Uuid
+         */
+        uuid: string;
+    };
+    query?: never;
+    url: '/api/v1/public/agent/ghl/{uuid}';
+};
+
+export type InitiateCallFromGhlApiV1PublicAgentGhlUuidPostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type InitiateCallFromGhlApiV1PublicAgentGhlUuidPostError = InitiateCallFromGhlApiV1PublicAgentGhlUuidPostErrors[keyof InitiateCallFromGhlApiV1PublicAgentGhlUuidPostErrors];
+
+export type InitiateCallFromGhlApiV1PublicAgentGhlUuidPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: TriggerCallResponse;
+};
+
+export type InitiateCallFromGhlApiV1PublicAgentGhlUuidPostResponse = InitiateCallFromGhlApiV1PublicAgentGhlUuidPostResponses[keyof InitiateCallFromGhlApiV1PublicAgentGhlUuidPostResponses];
+
+export type InitiateCallFromGhlTestApiV1PublicAgentGhlTestUuidPostData = {
+    /**
+     * Payload
+     */
+    body: {
+        [key: string]: unknown;
+    };
+    headers?: {
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Uuid
+         */
+        uuid: string;
+    };
+    query?: never;
+    url: '/api/v1/public/agent/ghl/test/{uuid}';
+};
+
+export type InitiateCallFromGhlTestApiV1PublicAgentGhlTestUuidPostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type InitiateCallFromGhlTestApiV1PublicAgentGhlTestUuidPostError = InitiateCallFromGhlTestApiV1PublicAgentGhlTestUuidPostErrors[keyof InitiateCallFromGhlTestApiV1PublicAgentGhlTestUuidPostErrors];
+
+export type InitiateCallFromGhlTestApiV1PublicAgentGhlTestUuidPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: TriggerCallResponse;
+};
+
+export type InitiateCallFromGhlTestApiV1PublicAgentGhlTestUuidPostResponse = InitiateCallFromGhlTestApiV1PublicAgentGhlTestUuidPostResponses[keyof InitiateCallFromGhlTestApiV1PublicAgentGhlTestUuidPostResponses];
+
 export type DownloadWorkflowArtifactApiV1PublicDownloadWorkflowTokenArtifactTypeGetData = {
     body?: never;
     path: {
@@ -17782,6 +18729,123 @@ export type GetNodeTypeApiV1NodeTypesNameGetResponses = {
 };
 
 export type GetNodeTypeApiV1NodeTypesNameGetResponse = GetNodeTypeApiV1NodeTypesNameGetResponses[keyof GetNodeTypeApiV1NodeTypesNameGetResponses];
+
+export type GetProfileApiV1WorkspaceProfileGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/workspace/profile';
+};
+
+export type GetProfileApiV1WorkspaceProfileGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetProfileApiV1WorkspaceProfileGetError = GetProfileApiV1WorkspaceProfileGetErrors[keyof GetProfileApiV1WorkspaceProfileGetErrors];
+
+export type GetProfileApiV1WorkspaceProfileGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: WorkspaceProfileResponse;
+};
+
+export type GetProfileApiV1WorkspaceProfileGetResponse = GetProfileApiV1WorkspaceProfileGetResponses[keyof GetProfileApiV1WorkspaceProfileGetResponses];
+
+export type PutProfileApiV1WorkspaceProfilePutData = {
+    body: WorkspaceProfileUpdate;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/workspace/profile';
+};
+
+export type PutProfileApiV1WorkspaceProfilePutErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PutProfileApiV1WorkspaceProfilePutError = PutProfileApiV1WorkspaceProfilePutErrors[keyof PutProfileApiV1WorkspaceProfilePutErrors];
+
+export type PutProfileApiV1WorkspaceProfilePutResponses = {
+    /**
+     * Successful Response
+     */
+    200: WorkspaceProfileResponse;
+};
+
+export type PutProfileApiV1WorkspaceProfilePutResponse = PutProfileApiV1WorkspaceProfilePutResponses[keyof PutProfileApiV1WorkspaceProfilePutResponses];
+
+export type SkipProfileApiV1WorkspaceProfileSkipPostData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/workspace/profile/skip';
+};
+
+export type SkipProfileApiV1WorkspaceProfileSkipPostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SkipProfileApiV1WorkspaceProfileSkipPostError = SkipProfileApiV1WorkspaceProfileSkipPostErrors[keyof SkipProfileApiV1WorkspaceProfileSkipPostErrors];
+
+export type SkipProfileApiV1WorkspaceProfileSkipPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: WorkspaceProfileResponse;
+};
+
+export type SkipProfileApiV1WorkspaceProfileSkipPostResponse = SkipProfileApiV1WorkspaceProfileSkipPostResponses[keyof SkipProfileApiV1WorkspaceProfileSkipPostResponses];
 
 export type HealthApiV1HealthGetData = {
     body?: never;
