@@ -8,6 +8,7 @@ import React, { ReactNode } from "react";
 import { NewUserOnboarding } from "@/components/onboarding/NewUserOnboarding";
 import { Button } from "@/components/ui/button";
 import { SidebarInset, SidebarProvider, useSidebar } from "@/components/ui/sidebar";
+import { WorkspaceSetupGate } from "@/components/workspace/WorkspaceSetupGate";
 import { useAppConfig } from "@/context/AppConfigContext";
 import { LeadFormsProvider } from "@/context/LeadFormsContext";
 
@@ -80,7 +81,7 @@ const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
 
   // Check if current route should have sidebar
   // Hide sidebar for root (/), /handler routes (Stack Auth routes), and /auth routes
-  const shouldShowSidebar = pathname !== "/" && !pathname.startsWith("/handler") && !pathname.startsWith("/auth") && !pathname.startsWith("/get-service-key") && pathname !== "/connect";
+  const shouldShowSidebar = pathname !== "/" && !pathname.startsWith("/handler") && !pathname.startsWith("/auth") && !pathname.startsWith("/get-service-key") && pathname !== "/connect" && !pathname.startsWith("/workspace/setup");
 
   // Only match the exact editor page /workflow/<id>, not sub-routes like /workflow/<id>/runs
   const isWorkflowEditor = /^\/workflow\/\d+$/.test(pathname);
@@ -94,6 +95,7 @@ const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
       {shouldShowSidebar ? (
         <LeadFormsProvider>
           <NewUserOnboarding />
+          <WorkspaceSetupGate />
           <div className="flex min-h-screen w-full">
             <AppSidebar />
             <SidebarInset className="flex-1">

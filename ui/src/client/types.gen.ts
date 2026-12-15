@@ -8491,6 +8491,158 @@ export type WorkflowVersionSummaryResponse = {
     published_at: string | null;
 };
 
+/**
+ * WorkspaceProfile
+ *
+ * Stored profile: the submitted fields plus when setup finished.
+ */
+export type WorkspaceProfile = {
+    /**
+     * Name
+     */
+    name?: string;
+    /**
+     * Persona
+     */
+    persona?: 'business' | 'agency' | 'developer' | 'other' | null;
+    /**
+     * Monthly Minutes
+     */
+    monthly_minutes?: 'under_1k' | '1k_5k' | '5k_20k' | '20k_100k' | '100k_1m' | '1m_plus' | null;
+    /**
+     * Human Agents
+     *
+     * Business only: size of their human calling team.
+     */
+    human_agents?: 'none' | 'under_20' | '21_50' | '51_200' | '201_500' | '500_plus' | null;
+    /**
+     * Company Name
+     */
+    company_name?: string | null;
+    /**
+     * Website
+     */
+    website?: string | null;
+    /**
+     * Industry
+     */
+    industry?: string | null;
+    /**
+     * Use Cases
+     */
+    use_cases?: Array<string>;
+    /**
+     * Languages
+     */
+    languages?: Array<string>;
+    /**
+     * Heard From
+     *
+     * How did you hear about us? (chips)
+     */
+    heard_from?: Array<string>;
+    /**
+     * Call Direction
+     */
+    call_direction?: 'inbound' | 'outbound' | 'both' | null;
+    /**
+     * Team Size
+     */
+    team_size?: 'just_me' | '2_10' | '11_50' | '51_200' | '200_plus' | null;
+    /**
+     * Timezone
+     */
+    timezone?: string | null;
+    /**
+     * Completed At
+     */
+    completed_at?: string | null;
+    /**
+     * Skipped
+     */
+    skipped?: boolean;
+};
+
+/**
+ * WorkspaceProfileResponse
+ */
+export type WorkspaceProfileResponse = {
+    /**
+     * Null until the workspace was set up or skipped.
+     */
+    profile?: WorkspaceProfile | null;
+    /**
+     * Needs Setup
+     *
+     * True only for a brand-new workspace (created after this feature shipped, no agents yet, never set up or skipped). The UI shows the setup screen only then, so existing workspaces are untouched.
+     */
+    needs_setup: boolean;
+};
+
+/**
+ * WorkspaceProfileUpdate
+ *
+ * What the setup screen (or Settings) submits.
+ */
+export type WorkspaceProfileUpdate = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Persona
+     */
+    persona?: 'business' | 'agency' | 'developer' | 'other' | null;
+    /**
+     * Monthly Minutes
+     */
+    monthly_minutes?: 'under_1k' | '1k_5k' | '5k_20k' | '20k_100k' | '100k_1m' | '1m_plus' | null;
+    /**
+     * Human Agents
+     *
+     * Business only: size of their human calling team.
+     */
+    human_agents?: 'none' | 'under_20' | '21_50' | '51_200' | '201_500' | '500_plus' | null;
+    /**
+     * Company Name
+     */
+    company_name?: string | null;
+    /**
+     * Website
+     */
+    website?: string | null;
+    /**
+     * Industry
+     */
+    industry?: string | null;
+    /**
+     * Use Cases
+     */
+    use_cases?: Array<string>;
+    /**
+     * Languages
+     */
+    languages?: Array<string>;
+    /**
+     * Heard From
+     *
+     * How did you hear about us? (chips)
+     */
+    heard_from?: Array<string>;
+    /**
+     * Call Direction
+     */
+    call_direction?: 'inbound' | 'outbound' | 'both' | null;
+    /**
+     * Team Size
+     */
+    team_size?: 'just_me' | '2_10' | '11_50' | '51_200' | '200_plus' | null;
+    /**
+     * Timezone
+     */
+    timezone?: string | null;
+};
+
 export type InitiateCallApiV1TelephonyInitiateCallPostData = {
     body: InitiateCallRequest;
     headers?: {
@@ -17150,6 +17302,96 @@ export type InitiateCallTestByWorkflowUuidApiV1PublicAgentTestWorkflowWorkflowUu
 
 export type InitiateCallTestByWorkflowUuidApiV1PublicAgentTestWorkflowWorkflowUuidPostResponse = InitiateCallTestByWorkflowUuidApiV1PublicAgentTestWorkflowWorkflowUuidPostResponses[keyof InitiateCallTestByWorkflowUuidApiV1PublicAgentTestWorkflowWorkflowUuidPostResponses];
 
+export type InitiateCallFromGhlApiV1PublicAgentGhlUuidPostData = {
+    /**
+     * Payload
+     */
+    body: {
+        [key: string]: unknown;
+    };
+    headers?: {
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Uuid
+         */
+        uuid: string;
+    };
+    query?: never;
+    url: '/api/v1/public/agent/ghl/{uuid}';
+};
+
+export type InitiateCallFromGhlApiV1PublicAgentGhlUuidPostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type InitiateCallFromGhlApiV1PublicAgentGhlUuidPostError = InitiateCallFromGhlApiV1PublicAgentGhlUuidPostErrors[keyof InitiateCallFromGhlApiV1PublicAgentGhlUuidPostErrors];
+
+export type InitiateCallFromGhlApiV1PublicAgentGhlUuidPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: TriggerCallResponse;
+};
+
+export type InitiateCallFromGhlApiV1PublicAgentGhlUuidPostResponse = InitiateCallFromGhlApiV1PublicAgentGhlUuidPostResponses[keyof InitiateCallFromGhlApiV1PublicAgentGhlUuidPostResponses];
+
+export type InitiateCallFromGhlTestApiV1PublicAgentGhlTestUuidPostData = {
+    /**
+     * Payload
+     */
+    body: {
+        [key: string]: unknown;
+    };
+    headers?: {
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Uuid
+         */
+        uuid: string;
+    };
+    query?: never;
+    url: '/api/v1/public/agent/ghl/test/{uuid}';
+};
+
+export type InitiateCallFromGhlTestApiV1PublicAgentGhlTestUuidPostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type InitiateCallFromGhlTestApiV1PublicAgentGhlTestUuidPostError = InitiateCallFromGhlTestApiV1PublicAgentGhlTestUuidPostErrors[keyof InitiateCallFromGhlTestApiV1PublicAgentGhlTestUuidPostErrors];
+
+export type InitiateCallFromGhlTestApiV1PublicAgentGhlTestUuidPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: TriggerCallResponse;
+};
+
+export type InitiateCallFromGhlTestApiV1PublicAgentGhlTestUuidPostResponse = InitiateCallFromGhlTestApiV1PublicAgentGhlTestUuidPostResponses[keyof InitiateCallFromGhlTestApiV1PublicAgentGhlTestUuidPostResponses];
+
 export type DownloadWorkflowArtifactApiV1PublicDownloadWorkflowTokenArtifactTypeGetData = {
     body?: never;
     path: {
@@ -18487,6 +18729,123 @@ export type GetNodeTypeApiV1NodeTypesNameGetResponses = {
 };
 
 export type GetNodeTypeApiV1NodeTypesNameGetResponse = GetNodeTypeApiV1NodeTypesNameGetResponses[keyof GetNodeTypeApiV1NodeTypesNameGetResponses];
+
+export type GetProfileApiV1WorkspaceProfileGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/workspace/profile';
+};
+
+export type GetProfileApiV1WorkspaceProfileGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetProfileApiV1WorkspaceProfileGetError = GetProfileApiV1WorkspaceProfileGetErrors[keyof GetProfileApiV1WorkspaceProfileGetErrors];
+
+export type GetProfileApiV1WorkspaceProfileGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: WorkspaceProfileResponse;
+};
+
+export type GetProfileApiV1WorkspaceProfileGetResponse = GetProfileApiV1WorkspaceProfileGetResponses[keyof GetProfileApiV1WorkspaceProfileGetResponses];
+
+export type PutProfileApiV1WorkspaceProfilePutData = {
+    body: WorkspaceProfileUpdate;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/workspace/profile';
+};
+
+export type PutProfileApiV1WorkspaceProfilePutErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PutProfileApiV1WorkspaceProfilePutError = PutProfileApiV1WorkspaceProfilePutErrors[keyof PutProfileApiV1WorkspaceProfilePutErrors];
+
+export type PutProfileApiV1WorkspaceProfilePutResponses = {
+    /**
+     * Successful Response
+     */
+    200: WorkspaceProfileResponse;
+};
+
+export type PutProfileApiV1WorkspaceProfilePutResponse = PutProfileApiV1WorkspaceProfilePutResponses[keyof PutProfileApiV1WorkspaceProfilePutResponses];
+
+export type SkipProfileApiV1WorkspaceProfileSkipPostData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/workspace/profile/skip';
+};
+
+export type SkipProfileApiV1WorkspaceProfileSkipPostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SkipProfileApiV1WorkspaceProfileSkipPostError = SkipProfileApiV1WorkspaceProfileSkipPostErrors[keyof SkipProfileApiV1WorkspaceProfileSkipPostErrors];
+
+export type SkipProfileApiV1WorkspaceProfileSkipPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: WorkspaceProfileResponse;
+};
+
+export type SkipProfileApiV1WorkspaceProfileSkipPostResponse = SkipProfileApiV1WorkspaceProfileSkipPostResponses[keyof SkipProfileApiV1WorkspaceProfileSkipPostResponses];
 
 export type HealthApiV1HealthGetData = {
     body?: never;
