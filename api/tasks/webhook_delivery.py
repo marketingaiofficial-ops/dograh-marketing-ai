@@ -34,6 +34,12 @@ from api.errors.failure import (
     classify_http_response,
     log_failure,
 )
+from api.services.yvos.webhook_signing import (
+    signature_headers as yvos_signature_headers,
+)
+from api.services.yvos.webhook_signing import (
+    signature_headers as yvos_signature_headers,
+)
 from api.tasks.function_names import FunctionNames
 from api.utils.credential_auth import build_auth_header
 from api.utils.url_security import (
@@ -213,6 +219,13 @@ async def _build_headers(delivery: WebhookDeliveryModel, attempt: int) -> dict:
     headers["X-Dograh-Delivery-Id"] = delivery.delivery_uuid
     headers["X-Dograh-Workflow-Run-Id"] = str(delivery.workflow_run_id)
     headers["X-Dograh-Delivery-Attempt"] = str(attempt)
+    # YourVoiceOS (fork, add-only): HMAC signature headers. Returns {} unless
+    # the workspace turned webhook signing on, so other deliveries are unchanged.
+    headers.update(
+        await yvos_signature_headers(
+            delivery.organization_id, delivery.http_method or "POST", delivery.payload
+        )
+    )
     return headers
 
 

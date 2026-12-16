@@ -30,6 +30,7 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table";
+import { YvosBillingSwitch } from "@/components/yvos/YvosBillingSwitch";
 import { useAccess } from "@/context/AccessContext";
 import { useAppConfig } from "@/context/AppConfigContext";
 import { useDograhAccount } from "@/context/DograhAccountContext";
@@ -132,7 +133,7 @@ const getPageFromSearchParams = (
     return Number.isFinite(page) && page > 0 ? page : 1;
 };
 
-export default function BillingPage() {
+function DograhBillingPage() {
     const router = useRouter();
     const searchParams = useSearchParams();
     const auth = useAuth();
@@ -529,4 +530,10 @@ export default function BillingPage() {
             )}
         </PageLayout>
     );
+}
+
+// YourVoiceOS (fork add-on): workspaces with the INR wallet switched on see
+// the wallet; every other workspace sees Dograh's billing page unchanged.
+export default function BillingPage() {
+    return <YvosBillingSwitch fallback={<DograhBillingPage />} />;
 }

@@ -38,6 +38,9 @@ from api.routes.workflow_recording import router as workflow_recording_router
 from api.routes.workflow_text_chat import router as workflow_text_chat_router
 from api.routes.workspace import router as workspace_router
 from api.routes.workspace_setup import router as workspace_setup_router
+from api.routes.yvos import admin_router as yvos_admin_router
+from api.routes.yvos import public_router as yvos_public_router
+from api.routes.yvos import router as yvos_router
 from api.services.enterprise import enterprise
 from api.services.integrations import all_routers
 
@@ -79,6 +82,11 @@ router.include_router(node_types_router)
 router.include_router(agent_stream_router)
 # YourVoiceOS workspace setup screen (fork, add-only).
 router.include_router(workspace_setup_router)
+# YourVoiceOS SaaS add-ons (fork, add-only): wallet billing, invoices, admin
+# customer list, data deletion, branding, webhook signing, API key limits.
+router.include_router(yvos_router)
+router.include_router(yvos_admin_router)
+router.include_router(yvos_public_router)
 
 router.include_router(workspace_router)
 

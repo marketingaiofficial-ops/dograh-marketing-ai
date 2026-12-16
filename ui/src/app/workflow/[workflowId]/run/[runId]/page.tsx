@@ -33,6 +33,7 @@ import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/componen
 import { Skeleton } from '@/components/ui/skeleton';
 import { ConversationRailFrame, RealtimeFeedback, WorkflowRunLogs } from '@/components/workflow/conversation';
 import { conversationItemsFromRealtimeFeedbackEvents } from '@/components/workflow/conversation/adapters/fromRealtimeFeedback';
+import { DeleteCallButton } from '@/components/yvos/DeleteCallButton';
 import { PostHogEvent } from '@/constants/posthog-events';
 import { WORKFLOW_RUN_MODES } from '@/constants/workflowRunModes';
 import { useOrganizationTimezone } from '@/hooks/useOrganizationTimezone';
@@ -902,6 +903,7 @@ export default function WorkflowRunPage() {
                                 )}
                             </div>
                             <div className="flex shrink-0 items-center gap-2">
+                                <DeleteCallButton runId={Number(params.runId)} returnTo={`/workflow/${params.workflowId}/runs`} />
                                 <Link href={`/workflow/${params.workflowId}`}>
                                     <Button
                                         ref={customizeButtonRef}

@@ -17,6 +17,9 @@ vi.mock('@/hooks/useOrganizationTimezone', () => ({ useOrganizationTimezone: () 
 vi.mock('@/lib/logger', () => ({ default: { debug: vi.fn() } }));
 vi.mock('@/client/sdk.gen', () => ({
     getApiKeysApiV1UserApiKeysGet: state.getApiKeys,
+    // YourVoiceOS add-on: per-key limits (off in these tests).
+    getApiKeyScopesApiV1YvosApiKeyScopesGet: vi.fn().mockResolvedValue({ data: null, error: null }),
+    setApiKeyScopeApiV1YvosApiKeysApiKeyIdScopePut: vi.fn(),
     getServiceKeysApiV1UserServiceKeysGet: state.getServiceKeys,
     createServiceKeyApiV1UserServiceKeysPost: state.createServiceKey,
     createApiKeyApiV1UserApiKeysPost: vi.fn(),

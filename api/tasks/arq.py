@@ -84,6 +84,7 @@ from api.tasks.text_chat_inactivity import (
     sweep_inactive_text_chat_sessions,
 )
 from api.tasks.webhook_delivery import deliver_webhook, sweep_webhook_deliveries
+from api.tasks.yvos_billing import yvos_billing_sweep
 from api.tasks.workflow_builder import (
     process_builder_run,
     sweep_builder_checkpoints,
@@ -198,6 +199,9 @@ class WorkerSettings:
             second=30,
             run_at_startup=True,
         ),
+        # YourVoiceOS (fork, add-only): charge finished calls to prepaid
+        # wallets. A no-op for workspaces without a wallet.
+        cron(yvos_billing_sweep, minute=set(range(60)), second=50),
     ]
     redis_settings = REDIS_SETTINGS
     max_jobs = 10

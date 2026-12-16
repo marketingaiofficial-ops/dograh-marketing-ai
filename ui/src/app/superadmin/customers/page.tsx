@@ -1,0 +1,454 @@
+"use client";
+
+/**
+ * YourVoiceOS (fork add-on): platform admin view of every customer
+ * workspace: wallet, plan, this month's use. Turn billing on, change plan,
+ * add or remove credit, manage per-minute plans.
+ */
+
+import { RefreshCw } from "lucide-react";
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
+
+import {
+    adminAdjustBalanceApiV1YvosAdminCustomersOrganizationIdAdjustPost,
+    adminChangePlanApiV1YvosAdminCustomersOrganizationIdPlanPut,
+    adminCreatePlanApiV1YvosAdminPlansPost,
+    adminEnableBillingApiV1YvosAdminCustomersOrganizationIdBillingPost,
+    adminListCustomersApiV1YvosAdminCustomersGet,
+    adminListPlansApiV1YvosAdminPlansGet,
+    adminRunSweepApiV1YvosAdminBillingSweepPost,
+    adminUpdatePlanApiV1YvosAdminPlansPlanIdPut,
+} from "@/client/sdk.gen";
+import type { CustomerOut, PlanOut } from "@/client/types.gen";
+import { PageLayout } from "@/components/layout/PageLayout";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { minutesFromSeconds, perMinute, rupees } from "@/components/yvos/format";
+import { detailFromError } from "@/lib/apiError";
+import { useAuth } from "@/lib/auth";
+
+type Action = { kind: "enable" | "adjust" | "plan"; customer: CustomerOut } | null;
+
+const toPaise = (value: string) => Math.round(Number(value || 0) * 100);
+
+export default function CustomersPage() {
+    const { user, loading: authLoading } = useAuth();
+    const [customers, setCustomers] = useState<CustomerOut[]>([]);
+    const [plans, setPlans] = useState<PlanOut[]>([]);
+    const [error, setError] = useState<string | null>(null);
+    const [loading, setLoading] = useState(true);
+    const [search, setSearch] = useState("");
+    const [action, setAction] = useState<Action>(null);
+    const [planEdit, setPlanEdit] = useState<PlanOut | "new" | null>(null);
+    const hasFetched = useRef(false);
+
+    const load = useCallback(async () => {
+        setLoading(true);
+        const [c, p] = await Promise.all([
+            adminListCustomersApiV1YvosAdminCustomersGet(),
+            adminListPlansApiV1YvosAdminPlansGet(),
+        ]);
+        if (c.error) {
+            setError(detailFromError(c.error, "Could not load customers. Platform admins only."));
+        } else {
+            setError(null);
+            setCustomers(c.data ?? []);
+        }
+        if (!p.error) setPlans(p.data ?? []);
+        setLoading(false);
+    }, []);
+
+    useEffect(() => {
+        if (authLoading || !user || hasFetched.current) return;
+        hasFetched.current = true;
+        void load();
+    }, [authLoading, user, load]);
+
+    const shown = useMemo(() => {
+        const q = search.trim().toLowerCase();
+        if (!q) return customers;
+        return customers.filter((c) =>
+            [c.name, c.owner_email, String(c.organization_id)].some((v) => v?.toLowerCase().includes(q)),
+        );
+    }, [customers, search]);
+
+    const totals = useMemo(() => ({
+        active: customers.filter((c) => c.billing_enabled).length,
+        balance: customers.reduce((s, c) => s + (c.balance_paise ?? 0), 0),
+        spent: customers.reduce((s, c) => s + (c.spent_paise_this_period ?? 0), 0),
+        seconds: customers.reduce((s, c) => s + (c.billed_seconds_this_period ?? 0), 0),
+    }), [customers]);
+
+    const sweep = async () => {
+        const res = await adminRunSweepApiV1YvosAdminBillingSweepPost();
+        if (res.error) toast.error(detailFromError(res.error, "Sweep failed."));
+        else toast.success("Finished calls charged.");
+        await load();
+    };
+
+    return (
+        <PageLayout
+            eyebrow="platform"
+            title="Customers & billing"
+            description="Every workspace on the platform, its wallet and this month's use."
+            actions={
+                <div className="flex gap-2">
+                    <Button variant="outline" asChild><Link href="/superadmin">Back</Link></Button>
+                    <Button variant="outline" onClick={() => void sweep()}>Charge now</Button>
+                    <Button variant="outline" size="icon" aria-label="Refresh" onClick={() => void load()}>
+                        <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+                    </Button>
+                </div>
+            }
+        >
+            {error ? (
+                <p className="text-sm text-destructive">{error}</p>
+            ) : (
+                <div className="space-y-6">
+                    <div className="grid gap-4 md:grid-cols-4">
+                        <Stat label="Workspaces" value={String(customers.length)} />
+                        <Stat label="Billing on" value={String(totals.active)} />
+                        <Stat label="Wallet balances" value={rupees(totals.balance)} />
+                        <Stat label="Charged this month" value={`${rupees(totals.spent)} · ${minutesFromSeconds(totals.seconds)}`} />
+                    </div>
+
+                    <Card>
+                        <CardHeader className="flex flex-row items-center justify-between gap-4 space-y-0">
+                            <CardTitle>Customers</CardTitle>
+                            <Input placeholder="Search name, email or id" value={search} onChange={(e) => setSearch(e.target.value)} className="max-w-xs" />
+                        </CardHeader>
+                        <CardContent>
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead>Workspace</TableHead>
+                                        <TableHead>Owner</TableHead>
+                                        <TableHead>Plan</TableHead>
+                                        <TableHead className="text-right">Balance</TableHead>
+                                        <TableHead className="text-right">This month</TableHead>
+                                        <TableHead>Last call</TableHead>
+                                        <TableHead />
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {shown.map((c) => (
+                                        <TableRow key={c.organization_id}>
+                                            <TableCell>
+                                                <div className="font-medium">{c.name || `Workspace ${c.organization_id}`}</div>
+                                                <div className="text-xs text-muted-foreground">
+                                                    #{c.organization_id} · {c.members} member{c.members === 1 ? "" : "s"}
+                                                    {c.deleted ? " · deleted" : ""}
+                                                </div>
+                                            </TableCell>
+                                            <TableCell className="text-sm">{c.owner_email ?? "-"}</TableCell>
+                                            <TableCell className="text-sm">
+                                                {c.billing_enabled ? (c.plan_name ?? "-") : <Badge variant="secondary">Billing off</Badge>}
+                                            </TableCell>
+                                            <TableCell className="text-right">
+                                                {c.billing_enabled ? rupees(c.balance_paise) : "-"}
+                                                {c.paused && <Badge variant="destructive" className="ml-2">Paused</Badge>}
+                                            </TableCell>
+                                            <TableCell className="text-right text-sm">
+                                                {c.calls_this_period} calls · {minutesFromSeconds(c.billed_seconds_this_period)}
+                                                <div className="text-xs text-muted-foreground">{rupees(c.spent_paise_this_period)}</div>
+                                            </TableCell>
+                                            <TableCell className="text-sm">{c.last_call_at ? new Date(c.last_call_at).toLocaleDateString() : "-"}</TableCell>
+                                            <TableCell className="text-right">
+                                                {c.billing_enabled ? (
+                                                    <div className="flex justify-end gap-1">
+                                                        <Button size="sm" variant="outline" onClick={() => setAction({ kind: "adjust", customer: c })}>Credit</Button>
+                                                        <Button size="sm" variant="ghost" onClick={() => setAction({ kind: "plan", customer: c })}>Plan</Button>
+                                                    </div>
+                                                ) : (
+                                                    <Button size="sm" onClick={() => setAction({ kind: "enable", customer: c })} disabled={c.deleted}>Turn on billing</Button>
+                                                )}
+                                            </TableCell>
+                                        </TableRow>
+                                    ))}
+                                    {shown.length === 0 && !loading && (
+                                        <TableRow><TableCell colSpan={7} className="text-center text-sm text-muted-foreground">No workspaces.</TableCell></TableRow>
+                                    )}
+                                </TableBody>
+                            </Table>
+                        </CardContent>
+                    </Card>
+
+                    <Card>
+                        <CardHeader className="flex flex-row items-center justify-between space-y-0">
+                            <div>
+                                <CardTitle>Plans</CardTitle>
+                                <CardDescription>Per-minute prices in rupees. The default plan is used for new workspaces.</CardDescription>
+                            </div>
+                            <Button onClick={() => setPlanEdit("new")}>New plan</Button>
+                        </CardHeader>
+                        <CardContent>
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead>Name</TableHead>
+                                        <TableHead>Price</TableHead>
+                                        <TableHead>Billed per</TableHead>
+                                        <TableHead>Status</TableHead>
+                                        <TableHead />
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {plans.map((p) => (
+                                        <TableRow key={p.id}>
+                                            <TableCell className="font-medium">{p.name}{p.is_default && <Badge className="ml-2">Default</Badge>}</TableCell>
+                                            <TableCell>{perMinute(p.price_per_minute_paise)}</TableCell>
+                                            <TableCell>{p.billing_increment_seconds} s</TableCell>
+                                            <TableCell>{p.is_active ? "Active" : <Badge variant="secondary">Hidden</Badge>}</TableCell>
+                                            <TableCell className="text-right"><Button size="sm" variant="ghost" onClick={() => setPlanEdit(p)}>Edit</Button></TableCell>
+                                        </TableRow>
+                                    ))}
+                                    {plans.length === 0 && (
+                                        <TableRow><TableCell colSpan={5} className="text-center text-sm text-muted-foreground">No plans yet. Make one before turning billing on.</TableCell></TableRow>
+                                    )}
+                                </TableBody>
+                            </Table>
+                        </CardContent>
+                    </Card>
+                </div>
+            )}
+
+            <CustomerActionDialog action={action} plans={plans} onClose={() => setAction(null)} onDone={load} />
+            <PlanDialog plan={planEdit} onClose={() => setPlanEdit(null)} onDone={load} />
+        </PageLayout>
+    );
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+    return (
+        <Card>
+            <CardHeader className="pb-2">
+                <CardDescription>{label}</CardDescription>
+                <CardTitle className="text-xl">{value}</CardTitle>
+            </CardHeader>
+        </Card>
+    );
+}
+
+function CustomerActionDialog({
+    action,
+    plans,
+    onClose,
+    onDone,
+}: {
+    action: Action;
+    plans: PlanOut[];
+    onClose: () => void;
+    onDone: () => Promise<void>;
+}) {
+    const [planId, setPlanId] = useState<string>("");
+    const [amount, setAmount] = useState("");
+    const [note, setNote] = useState("");
+    const [busy, setBusy] = useState(false);
+
+    useEffect(() => {
+        if (!action) return;
+        const preferred = action.customer.plan_id ?? plans.find((p) => p.is_default)?.id ?? plans[0]?.id;
+        setPlanId(preferred ? String(preferred) : "");
+        setAmount("");
+        setNote("");
+    }, [action, plans]);
+
+    if (!action) return null;
+    const { kind, customer } = action;
+    const orgId = customer.organization_id;
+
+    const submit = async () => {
+        setBusy(true);
+        try {
+            let res;
+            if (kind === "enable") {
+                res = await adminEnableBillingApiV1YvosAdminCustomersOrganizationIdBillingPost({
+                    path: { organization_id: orgId },
+                    body: { plan_id: planId ? Number(planId) : null, opening_credit_paise: amount ? toPaise(amount) : null },
+                });
+            } else if (kind === "plan") {
+                res = await adminChangePlanApiV1YvosAdminCustomersOrganizationIdPlanPut({
+                    path: { organization_id: orgId },
+                    body: { plan_id: Number(planId) },
+                });
+            } else {
+                res = await adminAdjustBalanceApiV1YvosAdminCustomersOrganizationIdAdjustPost({
+                    path: { organization_id: orgId },
+                    body: { amount_paise: toPaise(amount), note },
+                });
+            }
+            if (res.error) {
+                toast.error(detailFromError(res.error, "Could not save."));
+                return;
+            }
+            toast.success("Saved.");
+            onClose();
+            await onDone();
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const title = kind === "enable" ? "Turn on billing" : kind === "plan" ? "Change plan" : "Add or remove credit";
+    const canSubmit = kind === "adjust" ? toPaise(amount) !== 0 && note.trim().length > 0 : !!planId;
+
+    return (
+        <Dialog open onOpenChange={(open) => !open && onClose()}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>{title}</DialogTitle>
+                    <DialogDescription>{customer.name || `Workspace ${orgId}`}</DialogDescription>
+                </DialogHeader>
+                <div className="space-y-4">
+                    {kind !== "adjust" && (
+                        <div className="space-y-1">
+                            <Label>Plan</Label>
+                            <Select value={planId} onValueChange={setPlanId}>
+                                <SelectTrigger><SelectValue placeholder="Pick a plan" /></SelectTrigger>
+                                <SelectContent>
+                                    {plans.filter((p) => p.is_active).map((p) => (
+                                        <SelectItem key={p.id} value={String(p.id)}>{p.name} · {perMinute(p.price_per_minute_paise)}</SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                    )}
+                    {kind === "enable" && (
+                        <>
+                            <div className="space-y-1">
+                                <Label htmlFor="opening">Opening credit (₹, optional)</Label>
+                                <Input id="opening" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))} />
+                            </div>
+                            <p className="text-xs text-muted-foreground">
+                                Only calls from now on are charged. With a zero balance new calls are paused until money is added.
+                            </p>
+                        </>
+                    )}
+                    {kind === "adjust" && (
+                        <>
+                            <div className="space-y-1">
+                                <Label htmlFor="adjust">Amount (₹). Use a minus sign to remove.</Label>
+                                <Input id="adjust" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.-]/g, ""))} />
+                            </div>
+                            <div className="space-y-1">
+                                <Label htmlFor="note">Reason (shown to the customer)</Label>
+                                <Input id="note" value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} />
+                            </div>
+                        </>
+                    )}
+                </div>
+                <DialogFooter>
+                    <Button variant="outline" onClick={onClose}>Cancel</Button>
+                    <Button onClick={() => void submit()} disabled={busy || !canSubmit}>{busy ? "Saving…" : "Save"}</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+function PlanDialog({
+    plan,
+    onClose,
+    onDone,
+}: {
+    plan: PlanOut | "new" | null;
+    onClose: () => void;
+    onDone: () => Promise<void>;
+}) {
+    const [name, setName] = useState("");
+    const [description, setDescription] = useState("");
+    const [price, setPrice] = useState("");
+    const [increment, setIncrement] = useState("1");
+    const [isDefault, setIsDefault] = useState(false);
+    const [isActive, setIsActive] = useState(true);
+    const [busy, setBusy] = useState(false);
+
+    useEffect(() => {
+        if (!plan) return;
+        const p = plan === "new" ? null : plan;
+        setName(p?.name ?? "");
+        setDescription(p?.description ?? "");
+        setPrice(p ? String(p.price_per_minute_paise / 100) : "6");
+        setIncrement(String(p?.billing_increment_seconds ?? 1));
+        setIsDefault(p?.is_default ?? false);
+        setIsActive(p?.is_active ?? true);
+    }, [plan]);
+
+    if (!plan) return null;
+
+    const submit = async () => {
+        setBusy(true);
+        try {
+            const body = {
+                name,
+                description: description || null,
+                price_per_minute_paise: toPaise(price),
+                billing_increment_seconds: Number(increment) || 1,
+                is_default: isDefault,
+                is_active: isActive,
+            };
+            const res = plan === "new"
+                ? await adminCreatePlanApiV1YvosAdminPlansPost({ body })
+                : await adminUpdatePlanApiV1YvosAdminPlansPlanIdPut({ path: { plan_id: plan.id }, body });
+            if (res.error) {
+                toast.error(detailFromError(res.error, "Could not save the plan."));
+                return;
+            }
+            toast.success("Plan saved.");
+            onClose();
+            await onDone();
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    return (
+        <Dialog open onOpenChange={(open) => !open && onClose()}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>{plan === "new" ? "New plan" : `Edit ${plan.name}`}</DialogTitle>
+                    <DialogDescription>Price changes apply to calls charged from now on.</DialogDescription>
+                </DialogHeader>
+                <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="space-y-1 sm:col-span-2">
+                        <Label htmlFor="plan-name">Name</Label>
+                        <Input id="plan-name" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />
+                    </div>
+                    <div className="space-y-1 sm:col-span-2">
+                        <Label htmlFor="plan-desc">Description</Label>
+                        <Input id="plan-desc" value={description} maxLength={500} onChange={(e) => setDescription(e.target.value)} />
+                    </div>
+                    <div className="space-y-1">
+                        <Label htmlFor="plan-price">Price per minute (₹)</Label>
+                        <Input id="plan-price" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value.replace(/[^0-9.]/g, ""))} />
+                    </div>
+                    <div className="space-y-1">
+                        <Label htmlFor="plan-inc">Billed per (seconds, 1-60)</Label>
+                        <Input id="plan-inc" inputMode="numeric" value={increment} onChange={(e) => setIncrement(e.target.value.replace(/[^0-9]/g, ""))} />
+                    </div>
+                    <div className="flex items-center gap-2">
+                        <Switch id="plan-default" checked={isDefault} onCheckedChange={setIsDefault} />
+                        <Label htmlFor="plan-default">Default plan</Label>
+                    </div>
+                    <div className="flex items-center gap-2">
+                        <Switch id="plan-active" checked={isActive} onCheckedChange={setIsActive} />
+                        <Label htmlFor="plan-active">Active</Label>
+                    </div>
+                </div>
+                <DialogFooter>
+                    <Button variant="outline" onClick={onClose}>Cancel</Button>
+                    <Button onClick={() => void submit()} disabled={busy || !name.trim() || !price}>{busy ? "Saving…" : "Save"}</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}

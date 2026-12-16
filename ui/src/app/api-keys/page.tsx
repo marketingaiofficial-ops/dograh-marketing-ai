@@ -21,6 +21,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ApiKeyScopeControl, useApiKeyScopes } from '@/components/yvos/ApiKeyScope';
 import { useAppConfig } from '@/context/AppConfigContext';
 import { useOrganizationTimezone } from '@/hooks/useOrganizationTimezone';
 import { detailFromError } from '@/lib/apiError';
@@ -43,6 +44,8 @@ export default function APIKeysPage() {
         timestamp: new Date().toISOString()
     });
 
+    // YourVoiceOS (fork add-on): per-key access limits.
+    const { scopes: yvosScopes, setScopes: setYvosScopes } = useApiKeyScopes();
     const [apiKeys, setApiKeys] = useState<ApiKeyResponse[]>([]);
     const [serviceKeys, setServiceKeys] = useState<ServiceKeyResponse[]>([]);
     const [isLoading, setIsLoading] = useState(true);
@@ -407,6 +410,9 @@ export default function APIKeysPage() {
                                         </div>
                                     </div>
                                     <div className="flex gap-2">
+                                        {!key.archived_at && (
+                                            <ApiKeyScopeControl apiKeyId={key.id} keyName={key.name} scopes={yvosScopes} onChange={setYvosScopes} />
+                                        )}
                                         {key.archived_at ? (
                                             <Button
                                                 variant="outline"
