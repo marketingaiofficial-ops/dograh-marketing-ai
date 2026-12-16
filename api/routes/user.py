@@ -389,7 +389,7 @@ async def get_models(
     provider: str,
     role: Literal["llm", "stt", "tts", "realtime", "embeddings"],
     provider_connection_uuid: Optional[str] = None,
-    user: UserModel = Depends(get_user),
+    user: UserModel = Depends(require()),
 ) -> ModelsResponse:
     """List the models a saved provider connection can use for a role.
 

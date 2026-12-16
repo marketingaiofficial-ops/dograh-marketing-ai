@@ -95,6 +95,9 @@ PUBLIC_PREFIXES = (
     f"{API}/public/",
     f"{API}/ws/public/",
     f"{API}/agent-stream/",
+    # YourVoiceOS booking helpers: called by agents' HTTP tools, authorised by
+    # the GoHighLevel token the tool passes through, not by a Dograh login.
+    f"{API}/booking-helpers/",
 )
 
 

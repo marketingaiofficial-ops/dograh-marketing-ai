@@ -195,7 +195,7 @@ export function AppSidebar() {
   const pathname = usePathname();
   const { state, isMobile, setOpenMobile } = useSidebar();
   const { provider, logout, user } = useAuth();
-  const { access, can } = useAccess();
+  const { can } = useAccess();
   const { config } = useAppConfig();
   const {
     telnyxMissingWebhookPublicKeyCount,

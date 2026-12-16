@@ -10,6 +10,8 @@ from fastapi.testclient import TestClient
 import api.services.workspace_profile as svc
 from api.routes.workspace_setup import router
 from api.services.auth.depends import get_user_with_selected_organization
+from api.services.authz.context import AuthContext, get_auth_context
+from api.services.authz.permissions import Perm
 
 
 class FakeDB:
@@ -47,8 +49,11 @@ def _client(monkeypatch, db):
     monkeypatch.delenv("WORKSPACE_SETUP_SINCE", raising=False)
     app = FastAPI()
     app.include_router(router)
-    app.dependency_overrides[get_user_with_selected_organization] = lambda: (
-        SimpleNamespace(id=1, selected_organization_id=7)
+    user = SimpleNamespace(id=1, selected_organization_id=7)
+    app.dependency_overrides[get_user_with_selected_organization] = lambda: user
+    # Dograh 1.55 checks workspace permissions; the owner holds them all.
+    app.dependency_overrides[get_auth_context] = lambda: AuthContext(
+        user=user, organization_id=7, role="owner", permissions=frozenset(Perm)
     )
     return TestClient(app)
 

@@ -10,8 +10,8 @@ from api.db import db_client
 from api.enums import OrganizationConfigurationKey
 from api.schemas.workspace_profile import (
     WorkspaceProfile,
-    WorkspaceSetupProfileResponse,
     WorkspaceProfileUpdate,
+    WorkspaceSetupProfileResponse,
 )
 
 _KEY = OrganizationConfigurationKey.WORKSPACE_PROFILE.value
