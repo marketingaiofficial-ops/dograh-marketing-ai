@@ -37,9 +37,6 @@ from api.errors.failure import (
 from api.services.yvos.webhook_signing import (
     signature_headers as yvos_signature_headers,
 )
-from api.services.yvos.webhook_signing import (
-    signature_headers as yvos_signature_headers,
-)
 from api.tasks.function_names import FunctionNames
 from api.utils.credential_auth import build_auth_header
 from api.utils.url_security import (

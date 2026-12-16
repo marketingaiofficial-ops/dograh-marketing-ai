@@ -84,7 +84,6 @@ from api.tasks.text_chat_inactivity import (
     sweep_inactive_text_chat_sessions,
 )
 from api.tasks.webhook_delivery import deliver_webhook, sweep_webhook_deliveries
-from api.tasks.yvos_billing import yvos_billing_sweep
 from api.tasks.workflow_builder import (
     process_builder_run,
     sweep_builder_checkpoints,
@@ -94,6 +93,7 @@ from api.tasks.workflow_completion import (
     process_workflow_completion,
     sweep_workflow_completions,
 )
+from api.tasks.yvos_billing import yvos_billing_sweep
 
 # Touched from the worker's event loop; the liveness probe fails when it goes
 # stale. A process that only exists is not alive: on 2026-12-05 every worker's
