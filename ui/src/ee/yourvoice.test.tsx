@@ -1,0 +1,171 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const { auth, sdk, toast } = vi.hoisted(() => ({
+    auth: {
+        user: null as null | { id: number; email: string },
+        loading: false,
+        logout: vi.fn(),
+    },
+    sdk: {
+        listInvitationsApiV1TeamInvitationsGet: vi.fn(),
+        createInvitationApiV1TeamInvitationsPost: vi.fn(),
+        revokeInvitationApiV1TeamInvitationsInvitationIdDelete: vi.fn(),
+        changeMemberRoleApiV1TeamMembersUserIdPatch: vi.fn(),
+        lookupInvitationApiV1TeamInvitationsLookupGet: vi.fn(),
+        acceptInvitationApiV1TeamInvitationsAcceptPost: vi.fn(),
+        signupWithInvitationApiV1TeamInvitationsSignupPost: vi.fn(),
+        loginApiV1AuthLoginPost: vi.fn(),
+    },
+    toast: { success: vi.fn(), error: vi.fn() },
+}));
+
+vi.mock("@/lib/auth", () => ({ useAuth: () => auth }));
+vi.mock("@/client/sdk.gen", () => sdk);
+vi.mock("sonner", () => ({ toast }));
+vi.mock("@/context/AccessContext", () => ({
+    useAccess: () => ({ access: { deployment_mode: "oss", manages_membership: true, auth_provider: "local" } }),
+}));
+
+import {
+    AcceptInvitation,
+    changeMemberRole,
+    EnterpriseNotice,
+    InvitationsSection,
+    LicenseSection,
+    teamFeaturesEnabled,
+} from "@/ee";
+
+const roles = [
+    { role: "owner", description: "Everything", permissions: [], assignable: true },
+    { role: "admin", description: "Manages members", permissions: [], assignable: true },
+    { role: "editor", description: "Builds agents", permissions: [], assignable: true },
+    { role: "viewer", description: "Read only", permissions: [], assignable: true },
+];
+
+const lookup = {
+    workspace_name: "Acme",
+    email: "new@example.com",
+    role: "editor",
+    invited_by_email: "owner@example.com",
+    account_exists: false,
+};
+
+let assigned: string;
+beforeEach(() => {
+    vi.clearAllMocks();
+    auth.user = null;
+    auth.loading = false;
+    sdk.listInvitationsApiV1TeamInvitationsGet.mockResolvedValue({ data: { invitations: [] } });
+    sdk.lookupInvitationApiV1TeamInvitationsLookupGet.mockResolvedValue({ data: lookup });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true }));
+    assigned = "";
+    Object.defineProperty(window, "location", {
+        configurable: true,
+        value: { origin: "http://localhost:3010", reload: vi.fn(), set href(v: string) { assigned = v; }, get href() { return assigned; } },
+    });
+});
+
+describe("Enterprise upsell", () => {
+    it("is hidden", () => {
+        const { container } = render(<><EnterpriseNotice>Upgrade to Dograh Enterprise</EnterpriseNotice><LicenseSection /></>);
+        expect(container.textContent).toBe("");
+    });
+
+    it("team features need Dograh-managed local sign-in", () => {
+        expect(teamFeaturesEnabled({ manages_membership: true, auth_provider: "local" } as never)).toBe(true);
+        expect(teamFeaturesEnabled({ manages_membership: false, auth_provider: "stack" } as never)).toBe(false);
+        expect(teamFeaturesEnabled(null)).toBe(false);
+    });
+});
+
+describe("InvitationsSection", () => {
+    it("creates a link, shows it, lists and cancels pending invitations", async () => {
+        const pending = { id: 7, email: "new@example.com", role: "editor", created_at: "2026-12-16", expires_at: "2026-12-23" };
+        sdk.createInvitationApiV1TeamInvitationsPost.mockResolvedValue({ data: { ...pending, token: "tok123", delivery: "link" } });
+        sdk.revokeInvitationApiV1TeamInvitationsInvitationIdDelete.mockResolvedValue({ data: undefined });
+        render(<InvitationsSection roles={roles} />);
+        expect(await screen.findByText("No pending invitations.")).toBeTruthy();
+
+        sdk.listInvitationsApiV1TeamInvitationsGet.mockResolvedValue({ data: { invitations: [pending] } });
+        fireEvent.change(screen.getByLabelText("Email"), { target: { value: "new@example.com" } });
+        fireEvent.click(screen.getByRole("button", { name: /Create invite link/ }));
+
+        await waitFor(() => expect(sdk.createInvitationApiV1TeamInvitationsPost).toHaveBeenCalledWith({
+            body: { email: "new@example.com", role: "editor" },
+        }));
+        expect(((await screen.findByLabelText("Invitation link")) as HTMLInputElement).value)
+            .toBe("http://localhost:3010/invite/tok123");
+        expect(await screen.findByRole("button", { name: "Cancel invitation for new@example.com" })).toBeTruthy();
+
+        fireEvent.click(screen.getByRole("button", { name: "Cancel invitation for new@example.com" }));
+        await waitFor(() => expect(sdk.revokeInvitationApiV1TeamInvitationsInvitationIdDelete)
+            .toHaveBeenCalledWith({ path: { invitation_id: 7 } }));
+    });
+
+    it("reports a refused invitation", async () => {
+        sdk.createInvitationApiV1TeamInvitationsPost.mockResolvedValue({ error: { detail: "x is already a member" } });
+        render(<InvitationsSection roles={roles} />);
+        fireEvent.change(screen.getByLabelText("Email"), { target: { value: "x@example.com" } });
+        fireEvent.click(screen.getByRole("button", { name: /Create invite link/ }));
+        await waitFor(() => expect(toast.error).toHaveBeenCalledWith("x is already a member"));
+        expect(screen.queryByLabelText("Invitation link")).toBeNull();
+    });
+});
+
+it("changeMemberRole calls the YourVoiceOS route", async () => {
+    sdk.changeMemberRoleApiV1TeamMembersUserIdPatch.mockResolvedValue({ data: {} });
+    await changeMemberRole(5, "viewer");
+    expect(sdk.changeMemberRoleApiV1TeamMembersUserIdPatch).toHaveBeenCalledWith({ path: { user_id: 5 }, body: { role: "viewer" } });
+});
+
+describe("AcceptInvitation", () => {
+    it("lets a new person create an account and join", async () => {
+        sdk.signupWithInvitationApiV1TeamInvitationsSignupPost.mockResolvedValue({ data: { token: "jwt", user: { id: 9 } } });
+        render(<AcceptInvitation token="tok" />);
+        expect(await screen.findByRole("heading", { name: "Join Acme" })).toBeTruthy();
+        fireEvent.change(screen.getByLabelText("Your name"), { target: { value: "Neha" } });
+        fireEvent.change(screen.getByLabelText("Choose a password"), { target: { value: "password123" } });
+        fireEvent.click(screen.getByRole("button", { name: "Create account and join" }));
+        await waitFor(() => expect(assigned).toBe("/after-sign-in"));
+        expect(sdk.signupWithInvitationApiV1TeamInvitationsSignupPost).toHaveBeenCalledWith({
+            body: { token: "tok", password: "password123", name: "Neha" },
+        });
+        expect(fetch).toHaveBeenCalledWith("/api/auth/session", expect.anything());
+    });
+
+    it("signs an existing account in, then accepts with its token", async () => {
+        sdk.lookupInvitationApiV1TeamInvitationsLookupGet.mockResolvedValue({ data: { ...lookup, account_exists: true } });
+        sdk.loginApiV1AuthLoginPost.mockResolvedValue({ data: { token: "jwt", user: { id: 9 } } });
+        sdk.acceptInvitationApiV1TeamInvitationsAcceptPost.mockResolvedValue({ data: { id: 3, name: "Acme", role: "editor" } });
+        render(<AcceptInvitation token="tok" />);
+        fireEvent.change(await screen.findByLabelText("Password for new@example.com"), { target: { value: "pw" } });
+        fireEvent.click(screen.getByRole("button", { name: "Sign in and join" }));
+        await waitFor(() => expect(assigned).toBe("/after-sign-in"));
+        expect(sdk.loginApiV1AuthLoginPost).toHaveBeenCalledWith({ body: { email: "new@example.com", password: "pw" } });
+        expect(sdk.acceptInvitationApiV1TeamInvitationsAcceptPost).toHaveBeenCalledWith({
+            body: { token: "tok" }, headers: { Authorization: "Bearer jwt" },
+        });
+    });
+
+    it("accepts for the signed-in invitee and refuses another account", async () => {
+        sdk.acceptInvitationApiV1TeamInvitationsAcceptPost.mockResolvedValue({ data: { id: 3, name: "Acme", role: "editor" } });
+        auth.user = { id: 1, email: "other@example.com" };
+        const { unmount } = render(<AcceptInvitation token="tok" />);
+        expect(await screen.findByText(/You are signed in as other@example.com/)).toBeTruthy();
+        expect(screen.queryByRole("button", { name: "Join Acme" })).toBeNull();
+        unmount();
+
+        auth.user = { id: 2, email: "New@Example.com" };
+        render(<AcceptInvitation token="tok" />);
+        fireEvent.click(await screen.findByRole("button", { name: "Join Acme" }));
+        await waitFor(() => expect(assigned).toBe("/after-sign-in"));
+        expect(sdk.acceptInvitationApiV1TeamInvitationsAcceptPost).toHaveBeenCalledWith({ body: { token: "tok" } });
+    });
+
+    it("explains an expired or used link", async () => {
+        sdk.lookupInvitationApiV1TeamInvitationsLookupGet.mockResolvedValue({ error: { detail: "This invitation link is no longer valid. Ask for a new one." } });
+        render(<AcceptInvitation token="old" />);
+        expect((await screen.findByRole("alert")).textContent).toMatch(/no longer valid/);
+    });
+});

@@ -169,3 +169,18 @@ def test_corrupt_stored_value_is_ignored(monkeypatch):
     client = _client(monkeypatch, FakeDB(NEW, stored={"name": 5, "skipped": "x"}))
     body = client.get("/workspace/profile").json()
     assert body["profile"] is None
+
+
+def test_invited_member_without_org_manage_is_not_sent_to_setup(monkeypatch):
+    client = _client(monkeypatch, FakeDB(NEW))
+    user = SimpleNamespace(id=2, selected_organization_id=7)
+    client.app.dependency_overrides[get_auth_context] = lambda: AuthContext(
+        user=user,
+        organization_id=7,
+        role="editor",
+        permissions=frozenset({Perm.WORKFLOWS_READ}),
+    )
+    assert client.get("/workspace/profile").json() == {
+        "profile": None,
+        "needs_setup": False,
+    }

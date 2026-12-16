@@ -25,6 +25,7 @@ from api.routes.reports import router as reports_router
 from api.routes.s3_signed_url import router as s3_router
 from api.routes.service_keys import router as service_keys_router
 from api.routes.superuser import router as superuser_router
+from api.routes.team_invites import router as team_invites_router
 from api.routes.telephony import router as telephony_router
 from api.routes.tool import router as tool_router
 from api.routes.tts_cache import router as tts_cache_router
@@ -79,6 +80,8 @@ router.include_router(node_types_router)
 router.include_router(agent_stream_router)
 # YourVoiceOS workspace setup screen (fork, add-only).
 router.include_router(workspace_setup_router)
+# YourVoiceOS team invitations and role changes (fork, add-only).
+router.include_router(team_invites_router)
 
 router.include_router(workspace_router)
 

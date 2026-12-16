@@ -7,7 +7,10 @@ const { auth, access, listMembers, listRoles, deleteWorkspace, restartApp } = vi
     auth: { user: { id: 1 }, loading: false, redirectToLogin: vi.fn() },
     access: {
         ready: true, loading: false, refresh: vi.fn(),
-        access: null as { workspace: { id: number; name: string; role: string } | null } | null,
+        access: null as {
+            workspace: { id: number; name: string; role: string } | null;
+            deployment_mode?: string; manages_membership?: boolean; auth_provider?: string;
+        } | null,
         can: vi.fn<(permission: string) => boolean>(),
         hasFeature: vi.fn<(feature: string) => boolean>(),
     },
@@ -21,6 +24,7 @@ vi.mock("@/lib/auth", () => ({ useAuth: () => auth }));
 vi.mock("@/lib/browserReload", () => ({ restartApp }));
 vi.mock("@/context/AccessContext", () => ({ useAccess: () => access }));
 vi.mock("@/client/sdk.gen", () => ({
+    listInvitationsApiV1TeamInvitationsGet: () => Promise.resolve({ data: { invitations: [] } }),
     listMembersApiV1OrganizationsMembersGet: listMembers,
     listRolesApiV1OrganizationsRolesGet: listRoles,
     deleteWorkspaceApiV1OrganizationsCurrentDelete: deleteWorkspace,
@@ -127,4 +131,43 @@ it("offers a retry when access fails and distinguishes an account with no worksp
     expect(screen.getByRole("heading", { name: "No workspace" })).toBeTruthy();
     expect(screen.queryByRole("status")).toBeNull();
     expect(listMembers).not.toHaveBeenCalled();
+});
+
+it("YourVoiceOS: local sign-in gets invites and role pickers, and no Enterprise upsell", async () => {
+    access.access = {
+        workspace: { id: 12, name: "Support", role: "owner" },
+        deployment_mode: "oss", manages_membership: true, auth_provider: "local",
+    };
+    access.can.mockReturnValue(true);
+    listRoles.mockResolvedValue({ data: [
+        { role: "owner", description: "", permissions: [], assignable: true },
+        { role: "viewer", description: "", permissions: [], assignable: true },
+    ] });
+    listMembers.mockResolvedValue({ data: { members: [
+        { user_id: 1, role: "owner", email: "me@example.com", is_you: true },
+        { user_id: 2, role: "viewer", email: "them@example.com" },
+    ] } });
+    render(<WorkspacePage />);
+    expect(await screen.findByText("them@example.com")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Invite members" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Create invite link/ })).toBeTruthy();
+    expect(await screen.findByRole("combobox", { name: "Role for them@example.com" })).toBeTruthy();
+    expect(screen.queryByText(/Enterprise/)).toBeNull();
+    expect(screen.queryByText("Multiple workspaces")).toBeNull();
+});
+
+it("YourVoiceOS: Stack sign-in keeps Dograh's own gating", async () => {
+    access.access = {
+        workspace: { id: 12, name: "Support", role: "owner" },
+        deployment_mode: "oss", manages_membership: false, auth_provider: "stack",
+    };
+    access.can.mockReturnValue(true);
+    listMembers.mockResolvedValue({ data: { members: [
+        { user_id: 2, role: "viewer", email: "them@example.com" },
+    ] } });
+    render(<WorkspacePage />);
+    expect(await screen.findByText("them@example.com")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Invite members" })).toBeNull();
+    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Create invite link/ })).toBeNull();
 });
