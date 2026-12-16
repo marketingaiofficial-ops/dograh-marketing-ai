@@ -22,6 +22,13 @@ from api.schemas.workflow_configurations import (
     get_default_workflow_configurations,
 )
 from api.services.auth.depends import get_user
+from api.services.authz.context import (
+    AuthContext,
+    ensure_permission,
+    get_auth_context,
+    require,
+)
+from api.services.authz.permissions import Perm
 from api.services.configuration.ai_model_configuration import (
     get_resolved_ai_model_configuration,
 )
@@ -139,7 +146,7 @@ class UserConfigurationRequestResponseSchema(BaseModel):
 
 @router.get("/configurations/user")
 async def get_user_configurations(
-    user: UserModel = Depends(get_user),
+    user: UserModel = Depends(require(Perm.SETTINGS_READ)),
 ) -> UserConfigurationRequestResponseSchema:
     resolved_config = await get_resolved_ai_model_configuration(
         organization_id=user.selected_organization_id,
@@ -168,7 +175,8 @@ async def get_user_configurations(
 @router.put("/configurations/user")
 async def update_user_configurations(
     request: UserConfigurationRequestResponseSchema,
-    user: UserModel = Depends(get_user),
+    user: UserModel = Depends(require(Perm.CALLS_CREATE)),
+    context: AuthContext = Depends(get_auth_context),
 ) -> UserConfigurationRequestResponseSchema:
     # Model settings live in the catalog; model fields an old client still
     # sends are ignored. Only the organization preferences are updated.
@@ -188,7 +196,13 @@ async def update_user_configurations(
         preferences = await get_organization_preferences(user.selected_organization_id)
         if "test_phone_number" in preferences_update:
             preferences.test_phone_number = preferences_update["test_phone_number"]
-        if "timezone" in preferences_update:
+        if (
+            "timezone" in preferences_update
+            and preferences_update["timezone"] != preferences.timezone
+        ):
+            # The test number is saved by whoever places a test call; the
+            # timezone is a workspace setting, as on PUT /organizations/preferences.
+            ensure_permission(context, Perm.ORG_MANAGE)
             preferences.timezone = preferences_update["timezone"]
         await upsert_organization_preferences(
             user.selected_organization_id,
@@ -234,7 +248,7 @@ async def update_user_onboarding_state(
 
 @router.get("/configurations/user/validate")
 async def validate_user_configurations(
-    user: UserModel = Depends(get_user),
+    user: UserModel = Depends(require(Perm.SETTINGS_READ)),
 ) -> APIKeyStatusResponse:
     """Check the organization's default model credentials with their providers."""
     resolved_config = await get_resolved_ai_model_configuration(
@@ -276,7 +290,7 @@ class CreateAPIKeyResponse(BaseModel):
 @router.get("/api-keys")
 async def get_api_keys(
     include_archived: bool = Query(default=False),
-    user: UserModel = Depends(get_user),
+    user: UserModel = Depends(require(Perm.API_KEYS_MANAGE)),
 ) -> List[APIKeyResponse]:
     """Get all API keys for the user's selected organization."""
     if not user.selected_organization_id:
@@ -303,7 +317,7 @@ async def get_api_keys(
 @router.post("/api-keys")
 async def create_api_key(
     request: CreateAPIKeyRequest,
-    user: UserModel = Depends(get_user),
+    user: UserModel = Depends(require(Perm.API_KEYS_MANAGE)),
 ) -> CreateAPIKeyResponse:
     """Create a new API key for the user's selected organization."""
     if not user.selected_organization_id:
@@ -327,7 +341,7 @@ async def create_api_key(
 @router.delete("/api-keys/{api_key_id}")
 async def archive_api_key(
     api_key_id: int,
-    user: UserModel = Depends(get_user),
+    user: UserModel = Depends(require(Perm.API_KEYS_MANAGE)),
 ) -> dict:
     """Archive an API key (soft delete)."""
     if not user.selected_organization_id:
@@ -350,7 +364,7 @@ async def archive_api_key(
 @router.put("/api-keys/{api_key_id}/reactivate")
 async def reactivate_api_key(
     api_key_id: int,
-    user: UserModel = Depends(get_user),
+    user: UserModel = Depends(require(Perm.API_KEYS_MANAGE)),
 ) -> dict:
     """Reactivate an archived API key."""
     if not user.selected_organization_id:
@@ -375,7 +389,7 @@ async def get_models(
     provider: str,
     role: Literal["llm", "stt", "tts", "realtime", "embeddings"],
     provider_connection_uuid: Optional[str] = None,
-    user: UserModel = Depends(get_user),
+    user: UserModel = Depends(require()),
 ) -> ModelsResponse:
     """List the models a saved provider connection can use for a role.
 
@@ -422,7 +436,7 @@ async def get_voices(
     gender: Optional[str] = None,
     accent: Optional[str] = None,
     provider_connection_uuid: Optional[str] = None,
-    user: UserModel = Depends(get_user),
+    user: UserModel = Depends(require()),
 ) -> VoicesResponse:
     """Get voices from Dograh's managed catalog or a saved provider connection.
 

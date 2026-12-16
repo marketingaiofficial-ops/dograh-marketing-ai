@@ -10,8 +10,8 @@ from api.db import db_client
 from api.enums import OrganizationConfigurationKey
 from api.schemas.workspace_profile import (
     WorkspaceProfile,
-    WorkspaceProfileResponse,
     WorkspaceProfileUpdate,
+    WorkspaceSetupProfileResponse,
 )
 
 _KEY = OrganizationConfigurationKey.WORKSPACE_PROFILE.value
@@ -74,16 +74,16 @@ async def _needs_setup(organization_id: int, profile: WorkspaceProfile | None) -
 
 async def get_workspace_profile_response(
     organization_id: int,
-) -> WorkspaceProfileResponse:
+) -> WorkspaceSetupProfileResponse:
     profile = await get_workspace_profile(organization_id)
-    return WorkspaceProfileResponse(
+    return WorkspaceSetupProfileResponse(
         profile=profile, needs_setup=await _needs_setup(organization_id, profile)
     )
 
 
 async def save_workspace_profile(
     organization_id: int, update: WorkspaceProfileUpdate
-) -> WorkspaceProfileResponse:
+) -> WorkspaceSetupProfileResponse:
     existing = await get_workspace_profile(organization_id)
     profile = WorkspaceProfile(
         **update.model_dump(),
@@ -93,16 +93,16 @@ async def save_workspace_profile(
     await db_client.upsert_configuration(
         organization_id, _KEY, profile.model_dump(mode="json")
     )
-    return WorkspaceProfileResponse(profile=profile, needs_setup=False)
+    return WorkspaceSetupProfileResponse(profile=profile, needs_setup=False)
 
 
-async def skip_workspace_setup(organization_id: int) -> WorkspaceProfileResponse:
+async def skip_workspace_setup(organization_id: int) -> WorkspaceSetupProfileResponse:
     existing = await get_workspace_profile(organization_id)
     if existing is not None:
         # Already set up or skipped: never overwrite a real profile.
-        return WorkspaceProfileResponse(profile=existing, needs_setup=False)
+        return WorkspaceSetupProfileResponse(profile=existing, needs_setup=False)
     profile = WorkspaceProfile(skipped=True)
     await db_client.upsert_configuration(
         organization_id, _KEY, profile.model_dump(mode="json")
     )
-    return WorkspaceProfileResponse(profile=profile, needs_setup=False)
+    return WorkspaceSetupProfileResponse(profile=profile, needs_setup=False)

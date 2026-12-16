@@ -7,6 +7,8 @@ import pytest
 from fastapi import HTTPException
 
 from api.routes.s3_signed_url import get_signed_url
+from api.services.authz.context import AuthContext
+from api.services.authz.permissions import Perm
 from api.services.campaign.sources.csv import CSVSyncService
 
 
@@ -50,8 +52,17 @@ async def test_csv_source_from_own_org_is_read():
 )
 async def test_signed_url_rejects_path_climbing_keys(key):
     user = SimpleNamespace(is_superuser=False, selected_organization_id=1)
+    # Dograh 1.55 also checks workspace permissions; an owner holds them all.
+    context = AuthContext(
+        user=user, organization_id=1, role="owner", permissions=frozenset(Perm)
+    )
     with pytest.raises(HTTPException) as exc:
         await get_signed_url(
-            key=key, expires_in=60, inline=False, storage_backend=None, user=user
+            key=key,
+            expires_in=60,
+            inline=False,
+            storage_backend=None,
+            user=user,
+            context=context,
         )
     assert exc.value.status_code == 400
