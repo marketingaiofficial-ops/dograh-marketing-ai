@@ -12,8 +12,12 @@ under ``/organizations``. They only work where Dograh owns membership
 (local auth, which is how YourVoiceOS runs); with Stack auth they answer
 409, as Dograh's own membership routes do.
 
-Invitations are links: the inviter copies the link and sends it. The link's
-token is shown once; only its SHA-256 is stored.
+Invitations are emailed when SMTP is set up (api/services/team_invite_email.py),
+like Dograh's hosted version; otherwise the inviter copies the link and sends
+it. The link's token is shown once; only its SHA-256 is stored.
+
+``POST /team/workspaces`` lets a person own more workspaces (an agency keeps
+one per client), using Dograh's own create_organization_with_owner.
 
 * An invitee who already has an account signs in with that email and
   accepts.
@@ -22,11 +26,13 @@ token is shown once; only its SHA-256 is stored.
 """
 
 import hashlib
+import os
 import secrets
 from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from loguru import logger
+from pydantic import BaseModel
 
 from api.db import db_client
 from api.db.membership_client import (
@@ -41,6 +47,7 @@ from api.schemas.membership import (
     AcceptInvitationRequest,
     CreatedInvitationResponse,
     CreateInvitationRequest,
+    CreateWorkspaceRequest,
     InvitationLookupResponse,
     InvitationResponse,
     InvitationSignupRequest,
@@ -54,12 +61,27 @@ from api.services.auth.depends import get_user
 from api.services.authz.context import AuthContext, get_auth_context, require
 from api.services.authz.permissions import Perm, parse_role
 from api.services.membership import service
-from api.services.membership.naming import display_workspace_name
+from api.services.membership.naming import (
+    clean_workspace_name,
+    display_workspace_name,
+)
+from api.services.organization_bootstrap import ensure_organization_bootstrapped
+from api.services.team_invite_email import email_enabled, send_invitation_email
 from api.utils.auth import create_jwt_token, hash_password
 
 router = APIRouter(prefix="/team", tags=["team"], route_class=SecretSafeRoute)
 
 INVITATION_LIFETIME = timedelta(days=7)
+# Workspaces one person may create (an agency keeps one per client).
+MAX_OWNED_WORKSPACES = int(os.getenv("TEAM_MAX_WORKSPACES_PER_USER", "25"))
+
+
+class InvitationDeliveryResponse(BaseModel):
+    """How new invitations reach people: by email, or a link to send."""
+
+    delivery: str
+
+
 UNAVAILABLE = "This invitation link is no longer valid. Ask for a new one."
 
 
@@ -116,6 +138,15 @@ async def list_invitations(context: AuthContext = Depends(get_auth_context)):
     )
 
 
+@router.get(
+    "/invitations/delivery",
+    response_model=InvitationDeliveryResponse,
+    dependencies=[Depends(require(Perm.MEMBERS_MANAGE))],
+)
+async def invitation_delivery():
+    return InvitationDeliveryResponse(delivery="email" if email_enabled() else "link")
+
+
 @router.post(
     "/invitations",
     response_model=CreatedInvitationResponse,
@@ -149,12 +180,48 @@ async def create_invitation(
         invited_by_user_id=context.user.id,
         expires_at=datetime.now(UTC) + INVITATION_LIFETIME,
     )
+    if email_enabled():
+        organization = await db_client.get_organization_by_id(context.organization_id)
+        try:
+            await send_invitation_email(
+                to=email,
+                workspace=display_workspace_name(
+                    organization.name if organization else None,
+                    context.organization_id,
+                ),
+                role=role.value.capitalize(),
+                inviter=context.user.email,
+                token=token,
+            )
+        except Exception as exc:  # noqa: BLE001 - any SMTP failure
+            logger.warning("Invitation email to {} failed: {}", email, exc)
+            await db_client.revoke_organization_invitation(
+                context.organization_id, invitation.id
+            )
+            raise HTTPException(
+                status_code=502,
+                detail="Could not send the invitation email. Check the email settings and try again.",
+            )
+        service.audit(
+            "invitation_created",
+            actor_user_id=context.user.id,
+            organization_id=context.organization_id,
+            invitation_id=invitation.id,
+            role=role.value,
+            delivery="email",
+        )
+        return CreatedInvitationResponse(
+            **_invitation(invitation, context.user.email).model_dump(),
+            delivery="email",
+        )
+
     service.audit(
         "invitation_created",
         actor_user_id=context.user.id,
         organization_id=context.organization_id,
         invitation_id=invitation.id,
         role=role.value,
+        delivery="link",
     )
     return CreatedInvitationResponse(
         **_invitation(invitation, context.user.email).model_dump(),
@@ -354,3 +421,46 @@ async def signup_with_invitation(body: InvitationSignupRequest):
             provider_id=user.provider_id,
         ),
     )
+
+
+# ----------------------------------------------------------------------
+# More workspaces (agencies: one per client)
+# ----------------------------------------------------------------------
+
+
+@router.post("/workspaces", response_model=WorkspaceSummary)
+async def create_workspace(
+    body: CreateWorkspaceRequest,
+    request: Request,
+    user: UserModel = Depends(get_user),
+):
+    """Create another workspace owned by the caller and switch to it.
+
+    About the user, not a workspace: it works with no workspace selected.
+    """
+    _no_api_keys(request)
+    service.require_dograh_managed_membership()
+    try:
+        name = clean_workspace_name(body.name)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    owned = [
+        m for m in await db_client.list_user_memberships(user.id) if m.role == "owner"
+    ]
+    if len(owned) >= MAX_OWNED_WORKSPACES:
+        raise HTTPException(
+            status_code=409,
+            detail=f"You can own up to {MAX_OWNED_WORKSPACES} workspaces.",
+        )
+    organization = await db_client.create_organization_with_owner(
+        name=name, owner_user_id=user.id
+    )
+    await db_client.update_user_selected_organization(user.id, organization.id)
+    # Same provisioning a new sign-up gets. Never raises.
+    await ensure_organization_bootstrapped(organization.id, created_by=user.provider_id)
+    service.audit(
+        "workspace_created",
+        actor_user_id=user.id,
+        organization_id=organization.id,
+    )
+    return WorkspaceSummary(id=organization.id, name=name, role="owner")

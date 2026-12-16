@@ -82,6 +82,8 @@ describe("LocalTeamSwitcher", () => {
 describe("LocalTeamSwitcher with invited workspaces", () => {
   it("lists the other workspaces and switches on the server", async () => {
     access.access = {
+      manages_membership: true,
+      auth_provider: "local",
       workspace: { id: 2, name: "Acme", role: "editor" },
       workspaces: [
         { id: 1, name: "Neha's workspace", role: "owner" },
@@ -92,6 +94,7 @@ describe("LocalTeamSwitcher with invited workspaces", () => {
     renderWith("local", { id: 9, email: "neha@example.com", organizationId: 1 });
     const trigger = screen.getByRole("button", { name: "Team: Acme" });
     fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false });
+    expect(await screen.findByText("Add workspace")).toBeTruthy();
     fireEvent.click(await screen.findByText("Neha's workspace"));
     await vi.waitFor(() => expect(restartApp).toHaveBeenCalled());
     expect(switchWorkspace).toHaveBeenCalledWith({ body: { organization_id: 1 } });

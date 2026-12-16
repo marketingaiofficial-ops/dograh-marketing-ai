@@ -25,6 +25,7 @@ vi.mock("@/lib/browserReload", () => ({ restartApp }));
 vi.mock("@/context/AccessContext", () => ({ useAccess: () => access }));
 vi.mock("@/client/sdk.gen", () => ({
     listInvitationsApiV1TeamInvitationsGet: () => Promise.resolve({ data: { invitations: [] } }),
+    invitationDeliveryApiV1TeamInvitationsDeliveryGet: () => Promise.resolve({ data: { delivery: "link" } }),
     listMembersApiV1OrganizationsMembersGet: listMembers,
     listRolesApiV1OrganizationsRolesGet: listRoles,
     deleteWorkspaceApiV1OrganizationsCurrentDelete: deleteWorkspace,
@@ -133,7 +134,7 @@ it("offers a retry when access fails and distinguishes an account with no worksp
     expect(listMembers).not.toHaveBeenCalled();
 });
 
-it("YourVoiceOS: local sign-in gets invites and role pickers, and no Enterprise upsell", async () => {
+it("YourVoiceOS: local sign-in gets invites, role pickers and extra workspaces, and no Enterprise upsell", async () => {
     access.access = {
         workspace: { id: 12, name: "Support", role: "owner" },
         deployment_mode: "oss", manages_membership: true, auth_provider: "local",
@@ -150,10 +151,11 @@ it("YourVoiceOS: local sign-in gets invites and role pickers, and no Enterprise 
     render(<WorkspacePage />);
     expect(await screen.findByText("them@example.com")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Invite members" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Create invite link/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Send invitation" })).toBeTruthy();
     expect(await screen.findByRole("combobox", { name: "Role for them@example.com" })).toBeTruthy();
     expect(screen.queryByText(/Enterprise/)).toBeNull();
-    expect(screen.queryByText("Multiple workspaces")).toBeNull();
+    expect(screen.getByText("Multiple workspaces")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Add another workspace" })).toBeTruthy();
 });
 
 it("YourVoiceOS: Stack sign-in keeps Dograh's own gating", async () => {
@@ -169,5 +171,6 @@ it("YourVoiceOS: Stack sign-in keeps Dograh's own gating", async () => {
     expect(await screen.findByText("them@example.com")).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Invite members" })).toBeNull();
     expect(screen.queryByRole("combobox")).toBeNull();
-    expect(screen.queryByRole("button", { name: /Create invite link/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Send invitation" })).toBeNull();
+    expect(screen.queryByText("Multiple workspaces")).toBeNull();
 });

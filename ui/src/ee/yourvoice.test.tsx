@@ -16,6 +16,8 @@ const { auth, sdk, toast } = vi.hoisted(() => ({
         acceptInvitationApiV1TeamInvitationsAcceptPost: vi.fn(),
         signupWithInvitationApiV1TeamInvitationsSignupPost: vi.fn(),
         loginApiV1AuthLoginPost: vi.fn(),
+        invitationDeliveryApiV1TeamInvitationsDeliveryGet: vi.fn(),
+        createWorkspaceApiV1TeamWorkspacesPost: vi.fn(),
     },
     toast: { success: vi.fn(), error: vi.fn() },
 }));
@@ -23,6 +25,8 @@ const { auth, sdk, toast } = vi.hoisted(() => ({
 vi.mock("@/lib/auth", () => ({ useAuth: () => auth }));
 vi.mock("@/client/sdk.gen", () => sdk);
 vi.mock("sonner", () => ({ toast }));
+const { restartApp } = vi.hoisted(() => ({ restartApp: vi.fn() }));
+vi.mock("@/lib/browserReload", () => ({ restartApp }));
 vi.mock("@/context/AccessContext", () => ({
     useAccess: () => ({ access: { deployment_mode: "oss", manages_membership: true, auth_provider: "local" } }),
 }));
@@ -30,6 +34,7 @@ vi.mock("@/context/AccessContext", () => ({
 import {
     AcceptInvitation,
     changeMemberRole,
+    CreateWorkspaceDialog,
     EnterpriseNotice,
     InvitationsSection,
     LicenseSection,
@@ -58,6 +63,7 @@ beforeEach(() => {
     auth.loading = false;
     sdk.listInvitationsApiV1TeamInvitationsGet.mockResolvedValue({ data: { invitations: [] } });
     sdk.lookupInvitationApiV1TeamInvitationsLookupGet.mockResolvedValue({ data: lookup });
+    sdk.invitationDeliveryApiV1TeamInvitationsDeliveryGet.mockResolvedValue({ data: { delivery: "link" } });
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true }));
     assigned = "";
     Object.defineProperty(window, "location", {
@@ -89,10 +95,10 @@ describe("InvitationsSection", () => {
 
         sdk.listInvitationsApiV1TeamInvitationsGet.mockResolvedValue({ data: { invitations: [pending] } });
         fireEvent.change(screen.getByLabelText("Email"), { target: { value: "new@example.com" } });
-        fireEvent.click(screen.getByRole("button", { name: /Create invite link/ }));
+        fireEvent.click(screen.getByRole("button", { name: "Send invitation" }));
 
         await waitFor(() => expect(sdk.createInvitationApiV1TeamInvitationsPost).toHaveBeenCalledWith({
-            body: { email: "new@example.com", role: "editor" },
+            body: { email: "new@example.com", role: "viewer" },
         }));
         expect(((await screen.findByLabelText("Invitation link")) as HTMLInputElement).value)
             .toBe("http://localhost:3010/invite/tok123");
@@ -107,7 +113,7 @@ describe("InvitationsSection", () => {
         sdk.createInvitationApiV1TeamInvitationsPost.mockResolvedValue({ error: { detail: "x is already a member" } });
         render(<InvitationsSection roles={roles} />);
         fireEvent.change(screen.getByLabelText("Email"), { target: { value: "x@example.com" } });
-        fireEvent.click(screen.getByRole("button", { name: /Create invite link/ }));
+        fireEvent.click(screen.getByRole("button", { name: "Send invitation" }));
         await waitFor(() => expect(toast.error).toHaveBeenCalledWith("x is already a member"));
         expect(screen.queryByLabelText("Invitation link")).toBeNull();
     });
@@ -167,5 +173,42 @@ describe("AcceptInvitation", () => {
         sdk.lookupInvitationApiV1TeamInvitationsLookupGet.mockResolvedValue({ error: { detail: "This invitation link is no longer valid. Ask for a new one." } });
         render(<AcceptInvitation token="old" />);
         expect((await screen.findByRole("alert")).textContent).toMatch(/no longer valid/);
+    });
+});
+
+describe("Dograh-style Invitations card", () => {
+    it("says it will email and hides the link when email is set up", async () => {
+        sdk.invitationDeliveryApiV1TeamInvitationsDeliveryGet.mockResolvedValue({ data: { delivery: "email" } });
+        sdk.createInvitationApiV1TeamInvitationsPost.mockResolvedValue({
+            data: { id: 1, email: "c@example.com", role: "viewer", created_at: "", expires_at: "2026-12-23", delivery: "email", token: null },
+        });
+        render(<InvitationsSection roles={roles} />);
+        expect(await screen.findByText(/We will email the invitation/)).toBeTruthy();
+        expect(screen.getByRole("heading", { name: "Invitations" }) ?? screen.getByText("Invitations")).toBeTruthy();
+        expect((screen.getByLabelText("Email") as HTMLInputElement).placeholder).toBe("colleague@example.com");
+        fireEvent.change(screen.getByLabelText("Email"), { target: { value: "c@example.com" } });
+        fireEvent.click(screen.getByRole("button", { name: "Send invitation" }));
+        await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Invitation sent to c@example.com"));
+        expect(screen.queryByLabelText("Invitation link")).toBeNull();
+    });
+});
+
+describe("CreateWorkspaceDialog", () => {
+    it("creates a workspace and opens it", async () => {
+        sdk.createWorkspaceApiV1TeamWorkspacesPost.mockResolvedValue({ data: { id: 5, name: "Client A", role: "owner" } });
+        render(<CreateWorkspaceDialog open onOpenChange={() => {}} />);
+        fireEvent.change(screen.getByLabelText("Workspace name"), { target: { value: " Client A " } });
+        fireEvent.click(screen.getByRole("button", { name: "Create workspace" }));
+        await waitFor(() => expect(restartApp).toHaveBeenCalled());
+        expect(sdk.createWorkspaceApiV1TeamWorkspacesPost).toHaveBeenCalledWith({ body: { name: "Client A" } });
+    });
+
+    it("keeps the dialog open on an error", async () => {
+        sdk.createWorkspaceApiV1TeamWorkspacesPost.mockResolvedValue({ error: { detail: "You can own up to 25 workspaces." } });
+        render(<CreateWorkspaceDialog open onOpenChange={() => {}} />);
+        fireEvent.change(screen.getByLabelText("Workspace name"), { target: { value: "X" } });
+        fireEvent.click(screen.getByRole("button", { name: "Create workspace" }));
+        await waitFor(() => expect(toast.error).toHaveBeenCalledWith("You can own up to 25 workspaces."));
+        expect(restartApp).not.toHaveBeenCalled();
     });
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronsUpDown, Pencil } from "lucide-react";
+import { Check, ChevronsUpDown, Pencil, Plus } from "lucide-react";
 import React, { useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { useAccess } from "@/context/AccessContext";
+import { CreateWorkspaceDialog, teamFeaturesEnabled } from "@/ee";
 import { detailFromError } from "@/lib/apiError";
 import { useAuth } from "@/lib/auth";
 import type { LocalUser } from "@/lib/auth/types";
@@ -88,6 +89,8 @@ export function LocalTeamSwitcher() {
 
   const [customName, setCustomName] = useState<string | null>(null);
   const [renameOpen, setRenameOpen] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
+  const canAddWorkspace = teamFeaturesEnabled(access);
   const [draft, setDraft] = useState("");
 
   useEffect(() => {
@@ -163,8 +166,18 @@ export function LocalTeamSwitcher() {
             <Pencil className="h-4 w-4" />
             Rename team
           </DropdownMenuItem>
+          {canAddWorkspace && (
+            <DropdownMenuItem className="gap-2" onSelect={() => setCreateOpen(true)}>
+              <Plus className="h-4 w-4" />
+              Add workspace
+            </DropdownMenuItem>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
+
+      {canAddWorkspace && (
+        <CreateWorkspaceDialog open={createOpen} onOpenChange={setCreateOpen} />
+      )}
 
       <Dialog open={renameOpen} onOpenChange={setRenameOpen}>
         <DialogContent className="sm:max-w-sm">

@@ -51,6 +51,8 @@ SELF_ROUTES = {
     # YourVoiceOS team invitations: accepting is about the signed-in user,
     # who is not yet a member of the inviting workspace.
     ("POST", f"{API}/team/invitations/accept"),
+    # Creating another workspace cannot depend on the selected one.
+    ("POST", f"{API}/team/workspaces"),
 }
 
 PUBLIC_ROUTES = {

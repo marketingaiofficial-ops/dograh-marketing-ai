@@ -68,9 +68,9 @@ export default function WorkspacePage() {
     const name = draftName ?? workspace?.name ?? "";
     const canReadMembers = can(Perm.MEMBERS_READ);
     const canManageMembers = can(Perm.MEMBERS_MANAGE);
-    const canAddWorkspace = hasFeature(Feature.MULTI_WORKSPACE);
-    // YourVoiceOS: our own invitations and role changes (see @/ee).
+    // YourVoiceOS: our own invitations, role changes and extra workspaces (see @/ee).
     const yourVoiceTeam = teamFeaturesEnabled(access);
+    const canAddWorkspace = hasFeature(Feature.MULTI_WORKSPACE) || yourVoiceTeam;
     const invitationsEnabled = hasFeature(Feature.MEMBER_INVITES) || yourVoiceTeam;
     const canRename = can(Perm.ORG_MANAGE);
     const canAssignRoles = canManageMembers && (hasFeature(Feature.ROLE_ASSIGNMENT) || yourVoiceTeam);
@@ -243,7 +243,7 @@ export default function WorkspacePage() {
                 </div>
             )}
 
-            {/* YourVoiceOS: no Dograh Enterprise upsell when extra workspaces are off. */}
+            {/* YourVoiceOS: shown when workspaces can be added; never a Dograh Enterprise upsell. */}
             {canAddWorkspace && (
                 <PageSection
                     title="Multiple workspaces"

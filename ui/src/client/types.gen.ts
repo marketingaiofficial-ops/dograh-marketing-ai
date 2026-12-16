@@ -2043,6 +2043,16 @@ export type CreateWorkflowTemplateRequest = {
 };
 
 /**
+ * CreateWorkspaceRequest
+ */
+export type CreateWorkspaceRequest = {
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
  * CreatedByResponse
  *
  * Response schema for the user who created a tool.
@@ -3458,6 +3468,18 @@ export type InitiateCallRequest = {
      * From Phone Number Id
      */
     from_phone_number_id?: number | null;
+};
+
+/**
+ * InvitationDeliveryResponse
+ *
+ * How new invitations reach people: by email, or a link to send.
+ */
+export type InvitationDeliveryResponse = {
+    /**
+     * Delivery
+     */
+    delivery: string;
 };
 
 /**
@@ -19361,6 +19383,45 @@ export type CreateInvitationApiV1TeamInvitationsPostResponses = {
 
 export type CreateInvitationApiV1TeamInvitationsPostResponse = CreateInvitationApiV1TeamInvitationsPostResponses[keyof CreateInvitationApiV1TeamInvitationsPostResponses];
 
+export type InvitationDeliveryApiV1TeamInvitationsDeliveryGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/team/invitations/delivery';
+};
+
+export type InvitationDeliveryApiV1TeamInvitationsDeliveryGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type InvitationDeliveryApiV1TeamInvitationsDeliveryGetError = InvitationDeliveryApiV1TeamInvitationsDeliveryGetErrors[keyof InvitationDeliveryApiV1TeamInvitationsDeliveryGetErrors];
+
+export type InvitationDeliveryApiV1TeamInvitationsDeliveryGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: InvitationDeliveryResponse;
+};
+
+export type InvitationDeliveryApiV1TeamInvitationsDeliveryGetResponse = InvitationDeliveryApiV1TeamInvitationsDeliveryGetResponses[keyof InvitationDeliveryApiV1TeamInvitationsDeliveryGetResponses];
+
 export type RevokeInvitationApiV1TeamInvitationsInvitationIdDeleteData = {
     body?: never;
     headers?: {
@@ -19550,6 +19611,45 @@ export type SignupWithInvitationApiV1TeamInvitationsSignupPostResponses = {
 };
 
 export type SignupWithInvitationApiV1TeamInvitationsSignupPostResponse = SignupWithInvitationApiV1TeamInvitationsSignupPostResponses[keyof SignupWithInvitationApiV1TeamInvitationsSignupPostResponses];
+
+export type CreateWorkspaceApiV1TeamWorkspacesPostData = {
+    body: CreateWorkspaceRequest;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/team/workspaces';
+};
+
+export type CreateWorkspaceApiV1TeamWorkspacesPostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateWorkspaceApiV1TeamWorkspacesPostError = CreateWorkspaceApiV1TeamWorkspacesPostErrors[keyof CreateWorkspaceApiV1TeamWorkspacesPostErrors];
+
+export type CreateWorkspaceApiV1TeamWorkspacesPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: WorkspaceSummary;
+};
+
+export type CreateWorkspaceApiV1TeamWorkspacesPostResponse = CreateWorkspaceApiV1TeamWorkspacesPostResponses[keyof CreateWorkspaceApiV1TeamWorkspacesPostResponses];
 
 export type GetAccessContextApiV1UserAccessGetData = {
     body?: never;

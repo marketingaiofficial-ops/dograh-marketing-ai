@@ -278,3 +278,89 @@ async def test_stack_auth_is_left_to_dograh(client, db_session, monkeypatch):
     monkeypatch.setattr(service, "AUTH_PROVIDER", "stack")
     res = await client.get("/team/invitations/lookup", params={"token": "x"})
     assert res.status_code == 409
+
+
+async def test_email_delivery_sends_and_hides_the_token(
+    client, db_session, monkeypatch
+):
+    db = db_session
+    owner = await make_user(db, "owner@example.com")
+    org = await workspace(db, owner)
+    sent = []
+
+    async def fake_send(**kwargs):
+        sent.append(kwargs)
+
+    monkeypatch.setenv("SMTP_HOST", "smtp.example.com")
+    monkeypatch.setenv("SMTP_FROM", "team@example.com")
+    monkeypatch.setattr(team_invites, "send_invitation_email", fake_send)
+
+    res = await client.get("/team/invitations/delivery", headers=headers(owner))
+    assert res.json() == {"delivery": "email"}
+    res = await invite(client, owner, "mail@example.com", "viewer")
+    assert res.status_code == 200, res.text
+    assert res.json()["delivery"] == "email"
+    assert res.json()["token"] is None
+    assert sent[0]["to"] == "mail@example.com"
+    assert sent[0]["workspace"] == "Acme"
+    # The emailed token is the one stored.
+    lookup = await client.get(
+        "/team/invitations/lookup", params={"token": sent[0]["token"]}
+    )
+    assert lookup.status_code == 200
+
+    async def failing_send(**kwargs):
+        raise OSError("smtp down")
+
+    monkeypatch.setattr(team_invites, "send_invitation_email", failing_send)
+    res = await invite(client, owner, "fail@example.com", "viewer")
+    assert res.status_code == 502
+    pending = await db.list_pending_organization_invitations(org.id)
+    assert [i.email for i in pending] == ["mail@example.com"]
+
+
+async def test_link_delivery_without_smtp(client, db_session, monkeypatch):
+    db = db_session
+    owner = await make_user(db, "owner@example.com")
+    await workspace(db, owner)
+    monkeypatch.delenv("SMTP_HOST", raising=False)
+    res = await client.get("/team/invitations/delivery", headers=headers(owner))
+    assert res.json() == {"delivery": "link"}
+
+
+async def test_create_more_workspaces(client, db_session, monkeypatch):
+    db = db_session
+    owner = await make_user(db, "owner@example.com")
+    first = await workspace(db, owner)
+    lonely = await make_user(db, "lonely@example.com")
+    monkeypatch.setattr(team_invites, "ensure_organization_bootstrapped", AsyncMock())
+
+    res = await client.post(
+        "/team/workspaces", headers=headers(owner), json={"name": "  Client   A "}
+    )
+    assert res.status_code == 200, res.text
+    created = res.json()
+    assert created["name"] == "Client A" and created["role"] == "owner"
+    roles = {
+        m.organization_id: m.role for m in await db.list_user_memberships(owner.id)
+    }
+    assert roles == {first.id: "owner", created["id"]: "owner"}
+    access = await client.get("/user/access", headers=headers(owner))
+    assert access.json()["workspace"]["id"] == created["id"]
+
+    # Someone with no workspace at all can create one.
+    res = await client.post(
+        "/team/workspaces", headers=headers(lonely), json={"name": "Mine"}
+    )
+    assert res.status_code == 200
+
+    res = await client.post(
+        "/team/workspaces", headers=headers(owner), json={"name": "   "}
+    )
+    assert res.status_code == 422
+
+    monkeypatch.setattr(team_invites, "MAX_OWNED_WORKSPACES", 2)
+    res = await client.post(
+        "/team/workspaces", headers=headers(owner), json={"name": "Third"}
+    )
+    assert res.status_code == 409

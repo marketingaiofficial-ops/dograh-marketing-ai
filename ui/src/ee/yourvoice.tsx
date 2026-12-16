@@ -8,7 +8,7 @@
 // replaces those surfaces and hides the "Upgrade to Dograh Enterprise" notes.
 // ./community.tsx is left untouched; ./index.ts picks which file is used.
 
-import { Copy, Link2, Trash2 } from "lucide-react";
+import { Copy, Trash2 } from "lucide-react";
 import { type FC, type ReactNode, useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -16,6 +16,8 @@ import {
     acceptInvitationApiV1TeamInvitationsAcceptPost,
     changeMemberRoleApiV1TeamMembersUserIdPatch,
     createInvitationApiV1TeamInvitationsPost,
+    createWorkspaceApiV1TeamWorkspacesPost,
+    invitationDeliveryApiV1TeamInvitationsDeliveryGet,
     listInvitationsApiV1TeamInvitationsGet,
     loginApiV1AuthLoginPost,
     lookupInvitationApiV1TeamInvitationsLookupGet,
@@ -26,6 +28,14 @@ import type { AccessContextResponse, InvitationLookupResponse, InvitationRespons
 import { PageSection } from "@/components/layout/PageLayout";
 import SpinLoader from "@/components/SpinLoader";
 import { Button } from "@/components/ui/button";
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -47,8 +57,65 @@ import { useAccess } from "@/context/AccessContext";
 import { roleLabel } from "@/lib/access/permissions";
 import { detailFromError } from "@/lib/apiError";
 import { useAuth } from "@/lib/auth";
+import { restartApp } from "@/lib/browserReload";
 
-export { CreateWorkspaceDialog } from "./community";
+/** Create another workspace (an agency keeps one per client), then open it. */
+export function CreateWorkspaceDialog({ open, onOpenChange }: {
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+}) {
+    const [name, setName] = useState("");
+    const [saving, setSaving] = useState(false);
+
+    useEffect(() => { if (open) setName(""); }, [open]);
+
+    const submit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!name.trim()) return;
+        setSaving(true);
+        const res = await createWorkspaceApiV1TeamWorkspacesPost({ body: { name: name.trim() } }).catch(() => null);
+        if (!res || res.error || !res.data) {
+            setSaving(false);
+            toast.error(detailFromError(res?.error, "Could not create the workspace"));
+            return;
+        }
+        toast.success(`${res.data.name} created`);
+        restartApp();
+    };
+
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent className="sm:max-w-md">
+                <form onSubmit={submit} className="space-y-4">
+                    <DialogHeader>
+                        <DialogTitle>Add a workspace</DialogTitle>
+                        <DialogDescription>
+                            It starts empty, with you as its owner. You can switch between workspaces from the sidebar.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-2">
+                        <Label htmlFor="new-workspace-name">Workspace name</Label>
+                        <Input
+                            id="new-workspace-name"
+                            value={name}
+                            onChange={(e) => setName(e.target.value)}
+                            maxLength={80}
+                            placeholder="Client name"
+                            autoFocus
+                            required
+                        />
+                    </div>
+                    <DialogFooter>
+                        <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
+                        <Button type="submit" disabled={saving || !name.trim()}>
+                            {saving ? "Creating..." : "Create workspace"}
+                        </Button>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
+    );
+}
 
 /**
  * Whether YourVoiceOS's own invitations and role changes are on. They need
@@ -117,7 +184,8 @@ export const InvitationsSection: FC<{ roles: RoleInfo[] | null }> = ({ roles }) 
 
 const YourVoiceInvitations: FC<{ roles: RoleInfo[] | null }> = ({ roles }) => {
     const assignable = (roles ?? []).filter((r) => r.assignable);
-    const defaultRole = assignable.find((r) => r.role === "editor")?.role ?? assignable.at(-1)?.role ?? "";
+    // Dograh's default: the least access, raised later if needed.
+    const defaultRole = assignable.find((r) => r.role === "viewer")?.role ?? assignable.at(-1)?.role ?? "";
     const [email, setEmail] = useState("");
     const [role, setRole] = useState("");
     const [sending, setSending] = useState(false);
@@ -125,6 +193,7 @@ const YourVoiceInvitations: FC<{ roles: RoleInfo[] | null }> = ({ roles }) => {
     const [loadError, setLoadError] = useState<string | null>(null);
     const [lastLink, setLastLink] = useState<{ email: string; link: string } | null>(null);
     const [busyId, setBusyId] = useState<number | null>(null);
+    const [delivery, setDelivery] = useState<"email" | "link">("link");
 
     const load = useCallback(async () => {
         const res = await listInvitationsApiV1TeamInvitationsGet().catch(() => null);
@@ -137,6 +206,11 @@ const YourVoiceInvitations: FC<{ roles: RoleInfo[] | null }> = ({ roles }) => {
     }, []);
 
     useEffect(() => { void load(); }, [load]);
+    useEffect(() => {
+        invitationDeliveryApiV1TeamInvitationsDeliveryGet()
+            .then((res) => { if (res.data?.delivery === "email") setDelivery("email"); })
+            .catch(() => undefined);
+    }, []);
 
     const chosenRole = role || defaultRole;
 
@@ -148,8 +222,15 @@ const YourVoiceInvitations: FC<{ roles: RoleInfo[] | null }> = ({ roles }) => {
             body: { email: email.trim(), role: chosenRole },
         }).catch(() => null);
         setSending(false);
-        if (!res || res.error || !res.data?.token) {
-            toast.error(detailFromError(res?.error, "Could not create the invitation"));
+        if (!res || res.error || !res.data) {
+            toast.error(detailFromError(res?.error, "Could not send the invitation"));
+            return;
+        }
+        if (res.data.delivery === "email" || !res.data.token) {
+            setLastLink(null);
+            setEmail("");
+            toast.success(`Invitation sent to ${res.data.email}`);
+            await load();
             return;
         }
         const link = inviteLink(res.data.token);
@@ -179,8 +260,10 @@ const YourVoiceInvitations: FC<{ roles: RoleInfo[] | null }> = ({ roles }) => {
 
     return (
         <PageSection
-            title="Invite members"
-            description="Create an invitation link and send it to the person by email or WhatsApp. Links work once and expire after 7 days."
+            title="Invitations"
+            description={delivery === "email"
+                ? "We will email the invitation. The link expires in 7 days."
+                : "Copy the invitation link and send it by email or WhatsApp. The link expires in 7 days."}
         >
             <form onSubmit={submit} className="flex flex-wrap items-end gap-3">
                 <div className="min-w-56 flex-1 space-y-2">
@@ -188,7 +271,7 @@ const YourVoiceInvitations: FC<{ roles: RoleInfo[] | null }> = ({ roles }) => {
                     <Input
                         id="invite-email"
                         type="email"
-                        placeholder="name@company.com"
+                        placeholder="colleague@example.com"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         required
@@ -197,7 +280,7 @@ const YourVoiceInvitations: FC<{ roles: RoleInfo[] | null }> = ({ roles }) => {
                 <div className="space-y-2">
                     <Label htmlFor="invite-role">Role</Label>
                     <Select value={chosenRole} onValueChange={setRole} disabled={assignable.length === 0}>
-                        <SelectTrigger id="invite-role" className="w-40" aria-label="Role for the invited member">
+                        <SelectTrigger id="invite-role" className="w-36" aria-label="Role for the invited member">
                             <SelectValue placeholder="Role" />
                         </SelectTrigger>
                         <SelectContent>
@@ -208,14 +291,9 @@ const YourVoiceInvitations: FC<{ roles: RoleInfo[] | null }> = ({ roles }) => {
                     </Select>
                 </div>
                 <Button type="submit" disabled={sending || !email.trim() || !chosenRole}>
-                    <Link2 aria-hidden />{sending ? "Creating..." : "Create invite link"}
+                    {sending ? "Sending..." : "Send invitation"}
                 </Button>
             </form>
-            {chosenRole && (
-                <p className="text-xs text-muted-foreground">
-                    {roleLabel(chosenRole)}: {roles?.find((r) => r.role === chosenRole)?.description}
-                </p>
-            )}
 
             {lastLink && (
                 <div className="space-y-2 rounded-lg border border-border bg-muted/40 p-3">
