@@ -8,7 +8,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 import api.services.workspace_profile as svc
-from api.routes.workspace import router
+from api.routes.workspace_setup import router
 from api.services.auth.depends import get_user_with_selected_organization
 
 

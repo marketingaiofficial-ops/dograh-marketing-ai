@@ -15,6 +15,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { WorkspaceProfileSection } from "@/components/workspace/WorkspaceProfileSection";
+import { LicenseSection } from "@/ee";
 
 export default function SettingsPage() {
   return (
@@ -94,6 +95,7 @@ export default function SettingsPage() {
           <CallEventsSection />
         </CardContent>
       </Card>
+      <LicenseSection />
     </PageLayout>
   );
 }

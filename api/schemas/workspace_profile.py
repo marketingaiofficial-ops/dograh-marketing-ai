@@ -96,7 +96,7 @@ class WorkspaceProfile(WorkspaceProfileUpdate):
         return value.strip()
 
 
-class WorkspaceProfileResponse(BaseModel):
+class WorkspaceSetupProfileResponse(BaseModel):
     profile: WorkspaceProfile | None = Field(
         default=None, description="Null until the workspace was set up or skipped."
     )

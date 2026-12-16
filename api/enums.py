@@ -186,6 +186,7 @@ class OrganizationConfigurationKey(Enum):
     WORKSPACE_PROFILE = (
         "WORKSPACE_PROFILE"  # YourVoiceOS workspace setup (name, use case, languages)
     )
+    DOGRAH_CONNECTED_ACCOUNT = "DOGRAH_CONNECTED_ACCOUNT"  # Self-hosted: the Dograh account this workspace connected, and its key
 
 
 class UserConfigurationKey(Enum):

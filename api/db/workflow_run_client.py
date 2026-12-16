@@ -180,7 +180,10 @@ class WorkflowRunClient(BaseDBClient):
             workflow_query = (
                 select(WorkflowModel)
                 .options(joinedload(WorkflowModel.user))
-                .where(WorkflowModel.id == workflow_id)
+                .where(
+                    WorkflowModel.id == workflow_id,
+                    WorkflowModel.organization_id.in_(OrganizationModel.active_ids()),
+                )
             )
             if organization_id is not None:
                 workflow_query = workflow_query.where(
@@ -346,7 +349,7 @@ class WorkflowRunClient(BaseDBClient):
                     .joinedload(WorkflowModel.user)
                     .joinedload(UserModel.selected_organization),
                 )
-                .order_by(order_clause)
+                .order_by(order_clause, WorkflowRunModel.id.desc())
                 .limit(limit)
                 .offset(offset)
             )
@@ -525,7 +528,9 @@ class WorkflowRunClient(BaseDBClient):
             # Get paginated results with filters and sorting
             order_clause = get_workflow_run_order_clause(sort_by, sort_order)
             result = await session.execute(
-                base_query.order_by(order_clause).limit(limit).offset(offset)
+                base_query.order_by(order_clause, WorkflowRunModel.id.desc())
+                .limit(limit)
+                .offset(offset)
             )
             runs = [
                 WorkflowRunResponseSchema.model_validate(
@@ -738,8 +743,11 @@ class WorkflowRunClient(BaseDBClient):
         """
         async with self.async_session() as session:
             result = await session.execute(
-                select(WorkflowRunModel).where(
-                    WorkflowRunModel.public_access_token == token
+                select(WorkflowRunModel)
+                .join(WorkflowModel, WorkflowRunModel.workflow_id == WorkflowModel.id)
+                .where(
+                    WorkflowRunModel.public_access_token == token,
+                    WorkflowModel.organization_id.in_(OrganizationModel.active_ids()),
                 )
             )
             return result.scalars().first()
