@@ -486,8 +486,11 @@ class YvosClient:
     # ------------------------------------------------------------------ #
     # Admin customer list
     # ------------------------------------------------------------------ #
-    async def list_customers(self, since: datetime) -> list[dict[str, Any]]:
-        """Every workspace with its owner, wallet and this period's usage."""
+    async def list_customers(
+        self, since: datetime, exclude_modes: tuple[str, ...] = ()
+    ) -> list[dict[str, Any]]:
+        """Every workspace with its owner, wallet and this period's usage.
+        Runs whose mode is in ``exclude_modes`` (text chats) are not calls."""
         async with _session() as s:
             orgs = (
                 (
@@ -530,6 +533,7 @@ class YvosClient:
                         WorkflowModel, WorkflowModel.id == WorkflowRunModel.workflow_id
                     )
                     .where(WorkflowRunModel.created_at >= since)
+                    .where(WorkflowRunModel.mode.not_in(exclude_modes or ("",)))
                     .group_by(WorkflowModel.organization_id)
                 )
             ).all()
@@ -543,6 +547,7 @@ class YvosClient:
                     .join(
                         WorkflowModel, WorkflowModel.id == WorkflowRunModel.workflow_id
                     )
+                    .where(WorkflowRunModel.mode.not_in(exclude_modes or ("",)))
                     .group_by(WorkflowModel.organization_id)
                 )
             ).all()
@@ -765,8 +770,10 @@ class YvosClient:
             ], int(total or 0)
 
     async def workspace_detail(
-        self, organization_id: int, month: datetime
+        self, organization_id: int, month: datetime, exclude_modes: tuple[str, ...] = ()
     ) -> dict[str, Any] | None:
+        """Calls counts leave out ``exclude_modes`` (text chats); the recent
+        list shows calls and chats."""
         async with _session() as s:
             org = await s.get(OrganizationModel, organization_id)
             if org is None:
@@ -791,6 +798,7 @@ class YvosClient:
                 select(WorkflowRunModel.id)
                 .join(WorkflowModel, WorkflowModel.id == WorkflowRunModel.workflow_id)
                 .where(WorkflowModel.organization_id == organization_id)
+                .where(WorkflowRunModel.mode.not_in(exclude_modes or ("",)))
             )
             calls_total = await s.scalar(
                 select(func.count()).select_from(run_base.subquery())

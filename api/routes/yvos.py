@@ -339,7 +339,12 @@ async def razorpay_webhook(
 async def admin_list_customers(
     _user: UserModel = Depends(get_superuser),
 ) -> list[CustomerOut]:
-    return [CustomerOut(**c) for c in await yvos_db.list_customers(_month_start())]
+    return [
+        CustomerOut(**c)
+        for c in await yvos_db.list_customers(
+            _month_start(), exclude_modes=billing.UNBILLED_MODES
+        )
+    ]
 
 
 @admin_router.get("/plans", response_model=list[PlanOut])
@@ -517,7 +522,9 @@ async def admin_users(
 async def admin_workspace_detail(
     organization_id: int, _user: UserModel = Depends(get_superuser)
 ) -> WorkspaceDetailOut:
-    detail = await yvos_db.workspace_detail(organization_id, _month_start())
+    detail = await yvos_db.workspace_detail(
+        organization_id, _month_start(), exclude_modes=billing.UNBILLED_MODES
+    )
     if detail is None:
         raise HTTPException(status_code=404, detail="Workspace not found.")
     settings = await yvos_db.get_org_settings(organization_id)

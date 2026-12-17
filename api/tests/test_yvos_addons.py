@@ -473,7 +473,12 @@ async def test_admin_overview_users_detail_and_system(db_session):
         r = await client.get(f"/api/v1/yvos/admin/customers/{org.id}")
         assert r.status_code == 200, r.text
         d = r.json()
-        assert d["agents"] == 2 and d["calls_total"] == 2
+        # Text chats are not calls: same rule as the overview and billing.
+        assert d["agents"] == 2 and d["calls_total"] == 1
+        assert d["calls_this_month"] == 1
+        rows = (await client.get("/api/v1/yvos/admin/customers")).json()
+        row = next(c for c in rows if c["organization_id"] == org.id)
+        assert row["calls_this_period"] == 1
         assert d["billing"]["enabled"] is False and d["suspended"] is False
         assert {c["seconds"] for c in d["recent_calls"]} == {90, 30}
 
