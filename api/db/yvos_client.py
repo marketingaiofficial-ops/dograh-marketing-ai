@@ -28,8 +28,10 @@ from api.db.yvos_models import (
     YvosBillingPlanModel,
     YvosCounterModel,
     YvosDeletionLogModel,
+    YvosEmailLogModel,
     YvosInvoiceModel,
     YvosOrgSettingsModel,
+    YvosPasswordResetModel,
 )
 
 
@@ -586,9 +588,8 @@ class YvosClient:
                 acc = accounts.get(org.id)
                 plan = plans.get(acc.plan_id) if acc else None
                 mem = members.get(org.id, [])
-                owner = next((e for e, r in mem if r == "owner"), None) or (
-                    mem[0][0] if mem else None
-                )
+                # The customer is the owner; members are never shown here.
+                owner = next((e for e, r in mem if r == "owner"), None)
                 out.append(
                     {
                         "organization_id": org.id,
@@ -722,12 +723,28 @@ class YvosClient:
                 "invoiced_this_month_paise": int(invoiced or 0),
             }
 
-    async def list_platform_users(self, limit: int, offset: int, search: str | None):
+    async def list_platform_users(
+        self,
+        limit: int,
+        offset: int,
+        search: str | None,
+        organization_id: int | None = None,
+        role: str | None = None,
+    ):
         async with _session() as s:
             q = select(UserModel)
             if search:
                 like = f"%{search.strip()}%"
                 q = q.where(UserModel.email.ilike(like))
+            if organization_id is not None or role:
+                member = select(org_users.c.user_id)
+                if organization_id is not None:
+                    member = member.where(
+                        org_users.c.organization_id == organization_id
+                    )
+                if role:
+                    member = member.where(org_users.c.role == role)
+                q = q.where(UserModel.id.in_(member))
             total = await s.scalar(select(func.count()).select_from(q.subquery()))
             users = list(
                 (
@@ -943,6 +960,161 @@ class YvosClient:
                 .limit(200)
             )
             return list(res.scalars())
+
+    # ------------------------------------------------------------------ #
+    # Account emails (welcome once per user, admin sign-up alert)
+    # ------------------------------------------------------------------ #
+    async def get_counter(self, name: str) -> int | None:
+        async with _session() as s:
+            row = await s.get(YvosCounterModel, name, populate_existing=True)
+            return int(row.value) if row else None
+
+    async def users_without_email(
+        self, kind: str, created_after: datetime, limit: int = 50
+    ) -> list[dict[str, Any]]:
+        """New users (created after ``created_after``) with an email address
+        and no ``kind`` email yet, with their first workspace and role."""
+        async with _session() as s:
+            sent = select(YvosEmailLogModel.user_id).where(
+                YvosEmailLogModel.kind == kind
+            )
+            users = list(
+                (
+                    await s.execute(
+                        select(UserModel)
+                        .where(
+                            UserModel.created_at > created_after,
+                            UserModel.email.is_not(None),
+                            UserModel.id.not_in(sent),
+                        )
+                        .order_by(UserModel.id)
+                        .limit(limit)
+                    )
+                ).scalars()
+            )
+            out = []
+            for u in users:
+                first = (
+                    await s.execute(
+                        select(OrganizationModel.name, org_users.c.role)
+                        .join(
+                            OrganizationModel,
+                            OrganizationModel.id == org_users.c.organization_id,
+                        )
+                        .where(org_users.c.user_id == u.id)
+                        .order_by(org_users.c.organization_id)
+                        .limit(1)
+                    )
+                ).first()
+                out.append(
+                    {
+                        "id": u.id,
+                        "email": u.email,
+                        "created_at": u.created_at,
+                        "workspace": first[0] if first else None,
+                        "role": first[1] if first else None,
+                    }
+                )
+            return out
+
+    async def claim_email(self, user_id: int, kind: str) -> bool:
+        """Record that ``kind`` goes to this user. False when already taken
+        (another worker sent it), so each email is sent at most once."""
+        async with _session() as s:
+            s.add(YvosEmailLogModel(user_id=user_id, kind=kind))
+            try:
+                await s.commit()
+                return True
+            except IntegrityError:
+                await s.rollback()
+                return False
+
+    async def release_email(self, user_id: int, kind: str) -> None:
+        """Undo a claim after a failed send, so the next sweep retries."""
+        async with _session() as s:
+            await s.execute(
+                delete(YvosEmailLogModel).where(
+                    YvosEmailLogModel.user_id == user_id,
+                    YvosEmailLogModel.kind == kind,
+                )
+            )
+            await s.commit()
+
+    async def platform_admin_emails(self) -> list[str]:
+        async with _session() as s:
+            res = await s.execute(
+                select(UserModel.email).where(
+                    UserModel.is_superuser.is_(True), UserModel.email.is_not(None)
+                )
+            )
+            return [e for e in res.scalars() if e]
+
+    # ------------------------------------------------------------------ #
+    # Password reset links
+    # ------------------------------------------------------------------ #
+    async def count_password_resets(self, user_id: int, since: datetime) -> int:
+        async with _session() as s:
+            return int(
+                await s.scalar(
+                    select(func.count(YvosPasswordResetModel.id)).where(
+                        YvosPasswordResetModel.user_id == user_id,
+                        YvosPasswordResetModel.created_at >= since,
+                    )
+                )
+                or 0
+            )
+
+    async def create_password_reset(
+        self, user_id: int, token_hash: str, expires_at: datetime
+    ) -> None:
+        async with _session() as s:
+            s.add(
+                YvosPasswordResetModel(
+                    user_id=user_id,
+                    token_hash=token_hash,
+                    expires_at=expires_at,
+                    created_at=datetime.now(UTC),
+                )
+            )
+            await s.commit()
+
+    async def open_password_reset(self, token_hash: str) -> int | None:
+        """The user id of an unused, unexpired link, without using it."""
+        async with _session() as s:
+            return await s.scalar(
+                select(YvosPasswordResetModel.user_id).where(
+                    YvosPasswordResetModel.token_hash == token_hash,
+                    YvosPasswordResetModel.used_at.is_(None),
+                    YvosPasswordResetModel.expires_at > datetime.now(UTC),
+                )
+            )
+
+    async def use_password_reset(self, token_hash: str) -> int | None:
+        """Use a link once (atomic) and cancel the user's other open links.
+        Returns the user id, or None if the link is used, expired or unknown."""
+        now = datetime.now(UTC)
+        async with _session() as s:
+            user_id = await s.scalar(
+                update(YvosPasswordResetModel)
+                .where(
+                    YvosPasswordResetModel.token_hash == token_hash,
+                    YvosPasswordResetModel.used_at.is_(None),
+                    YvosPasswordResetModel.expires_at > now,
+                )
+                .values(used_at=now)
+                .returning(YvosPasswordResetModel.user_id)
+            )
+            if user_id is not None:
+                await s.execute(
+                    update(YvosPasswordResetModel)
+                    .where(
+                        YvosPasswordResetModel.user_id == user_id,
+                        YvosPasswordResetModel.used_at.is_(None),
+                    )
+                    .values(used_at=now)
+                )
+            await s.commit()
+            return user_id
 
 
 yvos_db = YvosClient()

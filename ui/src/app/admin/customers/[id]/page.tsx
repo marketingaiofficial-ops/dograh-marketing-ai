@@ -28,6 +28,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Textarea } from '@/components/ui/textarea';
 import { AdminPage } from '@/components/yvos/admin/AdminShell';
 import { type CustomerAction, CustomerActionDialog } from '@/components/yvos/admin/CustomersPanel';
+import { LoginAsButton } from '@/components/yvos/admin/LoginAsButton';
 import { KIND_LABELS, minutesFromSeconds, openHtmlInNewTab, perMinute, rupees } from '@/components/yvos/format';
 import { detailFromError } from '@/lib/apiError';
 
@@ -239,7 +240,10 @@ export default function AdminWorkspacePage() {
 
                     <div className="grid gap-6 lg:grid-cols-2">
                         <Card>
-                            <CardHeader><CardTitle>Members</CardTitle></CardHeader>
+                            <CardHeader className="flex flex-row items-center justify-between space-y-0">
+                                <CardTitle>Members</CardTitle>
+                                <Link href={`/admin/users?customer=${detail.organization_id}`} className="text-sm text-primary underline-offset-4 hover:underline">All users</Link>
+                            </CardHeader>
                             <CardContent>
                                 <Table>
                                     <TableBody>
@@ -247,6 +251,9 @@ export default function AdminWorkspacePage() {
                                             <TableRow key={m.user_id}>
                                                 <TableCell className="text-sm">{m.email ?? `User ${m.user_id}`}</TableCell>
                                                 <TableCell className="text-right text-sm capitalize text-muted-foreground">{m.role ?? '-'}</TableCell>
+                                                <TableCell className="w-0 text-right">
+                                                    {m.email && m.role !== null && <LoginAsButton userId={m.user_id} email={m.email} />}
+                                                </TableCell>
                                             </TableRow>
                                         ))}
                                         {detail.members.length === 0 && (

@@ -218,6 +218,18 @@ class PlatformUserOut(BaseModel):
     workspaces: list[PlatformUserWorkspace]
 
 
+class LoginAsUserOut(BaseModel):
+    id: int
+    email: str | None = None
+    organization_id: int | None = None
+
+
+class LoginAsOut(BaseModel):
+    token: str
+    expires_in: int
+    user: LoginAsUserOut
+
+
 class PlatformUserPage(BaseModel):
     users: list[PlatformUserOut]
     total: int
@@ -273,3 +285,16 @@ class SystemStatusOut(BaseModel):
     checks: list[SystemCheck]
     online_payments: bool
     billing_seller_configured: bool
+
+
+class PasswordResetAvailableOut(BaseModel):
+    available: bool
+
+
+class PasswordResetRequestIn(BaseModel):
+    email: str = Field(min_length=3, max_length=320)
+
+
+class PasswordResetConfirmIn(BaseModel):
+    token: str = Field(min_length=10, max_length=200)
+    password: str = Field(min_length=1, max_length=200)

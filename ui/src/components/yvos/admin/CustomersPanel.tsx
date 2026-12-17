@@ -147,7 +147,7 @@ export function CustomersPanel({ showPlans = true, detailHref }: { showPlans?: b
                                                     {c.deleted ? " · deleted" : ""}
                                                 </div>
                                             </TableCell>
-                                            <TableCell className="text-sm">{c.owner_email ?? "-"}</TableCell>
+                                            <TableCell className="text-sm">{c.owner_email ?? <span className="text-muted-foreground">No owner</span>}</TableCell>
                                             <TableCell className="text-sm">
                                                 {c.billing_enabled ? (c.plan_name ?? "-") : <Badge variant="secondary">Billing off</Badge>}
                                             </TableCell>

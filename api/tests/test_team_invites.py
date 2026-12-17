@@ -364,3 +364,50 @@ async def test_create_more_workspaces(client, db_session, monkeypatch):
         "/team/workspaces", headers=headers(owner), json={"name": "Third"}
     )
     assert res.status_code == 409
+
+
+@pytest.fixture
+def notices(monkeypatch):
+    """Capture the best-effort notification emails (accepted / role changed)."""
+    from api.services.yvos import emails
+
+    sent = []
+
+    async def fake_notify(to, email):
+        sent.append((to, email.subject))
+        return True
+
+    monkeypatch.setattr(emails, "notify", fake_notify)
+    return sent
+
+
+async def test_inviter_hears_when_the_invitation_is_accepted(
+    client, db_session, notices
+):
+    db = db_session
+    owner = await make_user(db, "owner@example.com")
+    await workspace(db, owner, "Acme")
+    token = (await invite(client, owner, "joiner@example.com")).json()["token"]
+    joiner = await make_user(db, "joiner@example.com")
+    res = await client.post(
+        "/team/invitations/accept", headers=headers(joiner), json={"token": token}
+    )
+    assert res.status_code == 200, res.text
+    assert notices == [("owner@example.com", "joiner@example.com joined Acme")]
+
+
+async def test_member_hears_when_their_role_changes(client, db_session, notices):
+    db = db_session
+    owner = await make_user(db, "owner@example.com")
+    org = await workspace(db, owner, "Acme")
+    viewer = await member(db, org, "v@example.com", "viewer")
+    res = await client.patch(
+        f"/team/members/{viewer.id}", headers=headers(owner), json={"role": "editor"}
+    )
+    assert res.status_code == 200, res.text
+    assert notices == [("v@example.com", "Your role in Acme is now Editor")]
+    # Same role again: no email.
+    await client.patch(
+        f"/team/members/{viewer.id}", headers=headers(owner), json={"role": "editor"}
+    )
+    assert len(notices) == 1

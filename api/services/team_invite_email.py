@@ -11,7 +11,6 @@ Settings (environment):
 The link in the email starts with ``UI_APP_URL``.
 """
 
-import asyncio
 import os
 import smtplib
 import ssl
@@ -26,23 +25,6 @@ def email_enabled() -> bool:
 
 def accept_url(token: str) -> str:
     return f"{UI_APP_URL.rstrip('/')}/invite/{token}"
-
-
-def _message(
-    *, to: str, workspace: str, role: str, inviter: str | None, url: str
-) -> EmailMessage:
-    who = inviter or "A workspace admin"
-    message = EmailMessage()
-    message["Subject"] = f"You're invited to join {workspace}"
-    message["From"] = os.environ["SMTP_FROM"]
-    message["To"] = to
-    message.set_content(
-        f"{who} invited you to join the workspace {workspace} as {role}.\n\n"
-        f"Accept the invitation: {url}\n\n"
-        "The link works once and expires in 7 days. If you did not expect "
-        "this email, you can ignore it.\n"
-    )
-    return message
 
 
 def _send(message: EmailMessage) -> None:
@@ -67,8 +49,11 @@ def _send(message: EmailMessage) -> None:
 async def send_invitation_email(
     *, to: str, workspace: str, role: str, inviter: str | None, token: str
 ) -> None:
-    """Send the invitation. Raises on any SMTP failure."""
-    message = _message(
-        to=to, workspace=workspace, role=role, inviter=inviter, url=accept_url(token)
+    """Send the invitation (HTML with a button, plus plain text). Raises on
+    any SMTP failure."""
+    from api.services.yvos import emails
+
+    email = emails.invitation(
+        workspace=workspace, role=role, inviter=inviter, url=accept_url(token)
     )
-    await asyncio.to_thread(_send, message)
+    await emails.send(to, email)

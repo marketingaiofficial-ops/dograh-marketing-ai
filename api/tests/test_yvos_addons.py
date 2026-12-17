@@ -637,3 +637,84 @@ async def test_a_domain_can_belong_to_only_one_workspace(db_session):
             "/api/v1/yvos/branding", json={"custom_domain": "voice.one.in"}
         )
     assert r.status_code == 400
+
+
+async def test_admin_users_filter_by_customer_and_role(db_session):
+    admin, _ = await _make_user(db_session, "ufadmin", superuser=True)
+    owner = await db_session.create_user_with_email("uf-owner@example.com", "x")
+    org = await db_session.create_organization_with_owner(
+        name="Filter Co", owner_user_id=owner.id
+    )
+    viewer = await db_session.create_user_with_email("uf-viewer@example.com", "x")
+    await db_session.add_organization_member(viewer.id, org.id, "viewer")
+    await db_session.create_user_with_email("uf-other@example.com", "x")
+
+    async with _client(admin, superuser=True) as c:
+        res = await c.get(
+            "/api/v1/yvos/admin/users", params={"organization_id": org.id}
+        )
+        assert res.status_code == 200, res.text
+        body = res.json()
+        assert body["total"] == 2
+        roles = {
+            u["email"]: [
+                w["role"] for w in u["workspaces"] if w["organization_id"] == org.id
+            ]
+            for u in body["users"]
+        }
+        assert roles == {
+            "uf-owner@example.com": ["owner"],
+            "uf-viewer@example.com": ["viewer"],
+        }
+        res = await c.get(
+            "/api/v1/yvos/admin/users",
+            params={"organization_id": org.id, "role": "owner"},
+        )
+        assert [u["email"] for u in res.json()["users"]] == ["uf-owner@example.com"]
+
+        # Customers list shows the owner only, never a member in their place.
+        res = await c.get("/api/v1/yvos/admin/customers")
+        rows = {r["organization_id"]: r for r in res.json()}
+        assert rows[org.id]["owner_email"] == "uf-owner@example.com"
+
+
+async def test_admin_can_log_in_as_a_user(db_session, monkeypatch):
+    from api.services.yvos import login_as
+    from api.utils.auth import decode_jwt_token
+
+    monkeypatch.setattr(login_as, "AUTH_PROVIDER", "local")
+    admin, _ = await _make_user(db_session, "laadmin", superuser=True)
+    target = await db_session.create_user_with_email("la-user@example.com", "x")
+    other_admin = await db_session.create_user_with_email("la-admin2@example.com", "x")
+    other_admin.is_superuser = True
+
+    async with _client(admin, superuser=True) as c:
+        res = await c.post(f"/api/v1/yvos/admin/users/{target.id}/login-as")
+        assert res.status_code == 200, res.text
+        body = res.json()
+        assert body["user"]["email"] == "la-user@example.com"
+        assert body["expires_in"] == 7200
+        claims = decode_jwt_token(body["token"])
+        assert claims["sub"] == str(target.id)
+        assert claims["yvos_login_as_by"] == admin.id
+        assert claims["password_version"] == target.password_version
+
+        assert (
+            await c.post(f"/api/v1/yvos/admin/users/{other_admin.id}/login-as")
+        ).status_code == 403
+        assert (
+            await c.post(f"/api/v1/yvos/admin/users/{admin.id}/login-as")
+        ).status_code == 400
+        assert (
+            await c.post("/api/v1/yvos/admin/users/99999999/login-as")
+        ).status_code == 404
+
+        monkeypatch.setattr(login_as, "AUTH_PROVIDER", "stack")
+        assert (
+            await c.post(f"/api/v1/yvos/admin/users/{target.id}/login-as")
+        ).status_code == 409
+
+    async with _client(target) as c:
+        assert (
+            await c.post(f"/api/v1/yvos/admin/users/{admin.id}/login-as")
+        ).status_code == 403

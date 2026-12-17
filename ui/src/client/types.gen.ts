@@ -4044,6 +4044,39 @@ export type LicenseSummary = {
 };
 
 /**
+ * LoginAsOut
+ */
+export type LoginAsOut = {
+    /**
+     * Token
+     */
+    token: string;
+    /**
+     * Expires In
+     */
+    expires_in: number;
+    user: LoginAsUserOut;
+};
+
+/**
+ * LoginAsUserOut
+ */
+export type LoginAsUserOut = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Email
+     */
+    email?: string | null;
+    /**
+     * Organization Id
+     */
+    organization_id?: number | null;
+};
+
+/**
  * LoginRequest
  */
 export type LoginRequest = {
@@ -4871,6 +4904,40 @@ export type OrganizationPreferencesResponse = {
     disposition_mapping?: {
         [key: string]: string;
     };
+};
+
+/**
+ * PasswordResetAvailableOut
+ */
+export type PasswordResetAvailableOut = {
+    /**
+     * Available
+     */
+    available: boolean;
+};
+
+/**
+ * PasswordResetConfirmIn
+ */
+export type PasswordResetConfirmIn = {
+    /**
+     * Token
+     */
+    token: string;
+    /**
+     * Password
+     */
+    password: string;
+};
+
+/**
+ * PasswordResetRequestIn
+ */
+export type PasswordResetRequestIn = {
+    /**
+     * Email
+     */
+    email: string;
 };
 
 /**
@@ -21155,6 +21222,16 @@ export type AdminUsersApiV1YvosAdminUsersGetData = {
          * Search
          */
         search?: string | null;
+        /**
+         * Organization Id
+         *
+         * Only this customer's users
+         */
+        organization_id?: number | null;
+        /**
+         * Role
+         */
+        role?: string | null;
     };
     url: '/api/v1/yvos/admin/users';
 };
@@ -21180,6 +21257,50 @@ export type AdminUsersApiV1YvosAdminUsersGetResponses = {
 };
 
 export type AdminUsersApiV1YvosAdminUsersGetResponse = AdminUsersApiV1YvosAdminUsersGetResponses[keyof AdminUsersApiV1YvosAdminUsersGetResponses];
+
+export type AdminLoginAsApiV1YvosAdminUsersUserIdLoginAsPostData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * User Id
+         */
+        user_id: number;
+    };
+    query?: never;
+    url: '/api/v1/yvos/admin/users/{user_id}/login-as';
+};
+
+export type AdminLoginAsApiV1YvosAdminUsersUserIdLoginAsPostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AdminLoginAsApiV1YvosAdminUsersUserIdLoginAsPostError = AdminLoginAsApiV1YvosAdminUsersUserIdLoginAsPostErrors[keyof AdminLoginAsApiV1YvosAdminUsersUserIdLoginAsPostErrors];
+
+export type AdminLoginAsApiV1YvosAdminUsersUserIdLoginAsPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: LoginAsOut;
+};
+
+export type AdminLoginAsApiV1YvosAdminUsersUserIdLoginAsPostResponse = AdminLoginAsApiV1YvosAdminUsersUserIdLoginAsPostResponses[keyof AdminLoginAsApiV1YvosAdminUsersUserIdLoginAsPostResponses];
 
 export type AdminWorkspaceDetailApiV1YvosAdminCustomersOrganizationIdGetData = {
     body?: never;
@@ -21429,6 +21550,129 @@ export type PublicBrandingApiV1PublicYvosBrandingGetResponses = {
 };
 
 export type PublicBrandingApiV1PublicYvosBrandingGetResponse = PublicBrandingApiV1PublicYvosBrandingGetResponses[keyof PublicBrandingApiV1PublicYvosBrandingGetResponses];
+
+export type PasswordResetAvailableApiV1PublicYvosPasswordResetGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/public/yvos/password-reset';
+};
+
+export type PasswordResetAvailableApiV1PublicYvosPasswordResetGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+};
+
+export type PasswordResetAvailableApiV1PublicYvosPasswordResetGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: PasswordResetAvailableOut;
+};
+
+export type PasswordResetAvailableApiV1PublicYvosPasswordResetGetResponse = PasswordResetAvailableApiV1PublicYvosPasswordResetGetResponses[keyof PasswordResetAvailableApiV1PublicYvosPasswordResetGetResponses];
+
+export type PasswordResetRequestApiV1PublicYvosPasswordResetRequestPostData = {
+    body: PasswordResetRequestIn;
+    path?: never;
+    query?: never;
+    url: '/api/v1/public/yvos/password-reset/request';
+};
+
+export type PasswordResetRequestApiV1PublicYvosPasswordResetRequestPostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PasswordResetRequestApiV1PublicYvosPasswordResetRequestPostError = PasswordResetRequestApiV1PublicYvosPasswordResetRequestPostErrors[keyof PasswordResetRequestApiV1PublicYvosPasswordResetRequestPostErrors];
+
+export type PasswordResetRequestApiV1PublicYvosPasswordResetRequestPostResponses = {
+    /**
+     * Response Password Reset Request Api V1 Public Yvos Password Reset Request Post
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type PasswordResetRequestApiV1PublicYvosPasswordResetRequestPostResponse = PasswordResetRequestApiV1PublicYvosPasswordResetRequestPostResponses[keyof PasswordResetRequestApiV1PublicYvosPasswordResetRequestPostResponses];
+
+export type PasswordResetCheckApiV1PublicYvosPasswordResetCheckGetData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Token
+         */
+        token: string;
+    };
+    url: '/api/v1/public/yvos/password-reset/check';
+};
+
+export type PasswordResetCheckApiV1PublicYvosPasswordResetCheckGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PasswordResetCheckApiV1PublicYvosPasswordResetCheckGetError = PasswordResetCheckApiV1PublicYvosPasswordResetCheckGetErrors[keyof PasswordResetCheckApiV1PublicYvosPasswordResetCheckGetErrors];
+
+export type PasswordResetCheckApiV1PublicYvosPasswordResetCheckGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: PasswordResetAvailableOut;
+};
+
+export type PasswordResetCheckApiV1PublicYvosPasswordResetCheckGetResponse = PasswordResetCheckApiV1PublicYvosPasswordResetCheckGetResponses[keyof PasswordResetCheckApiV1PublicYvosPasswordResetCheckGetResponses];
+
+export type PasswordResetConfirmApiV1PublicYvosPasswordResetConfirmPostData = {
+    body: PasswordResetConfirmIn;
+    path?: never;
+    query?: never;
+    url: '/api/v1/public/yvos/password-reset/confirm';
+};
+
+export type PasswordResetConfirmApiV1PublicYvosPasswordResetConfirmPostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PasswordResetConfirmApiV1PublicYvosPasswordResetConfirmPostError = PasswordResetConfirmApiV1PublicYvosPasswordResetConfirmPostErrors[keyof PasswordResetConfirmApiV1PublicYvosPasswordResetConfirmPostErrors];
+
+export type PasswordResetConfirmApiV1PublicYvosPasswordResetConfirmPostResponses = {
+    /**
+     * Response Password Reset Confirm Api V1 Public Yvos Password Reset Confirm Post
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type PasswordResetConfirmApiV1PublicYvosPasswordResetConfirmPostResponse = PasswordResetConfirmApiV1PublicYvosPasswordResetConfirmPostResponses[keyof PasswordResetConfirmApiV1PublicYvosPasswordResetConfirmPostResponses];
 
 export type RazorpayWebhookApiV1PublicYvosRazorpayWebhookPostData = {
     body?: never;

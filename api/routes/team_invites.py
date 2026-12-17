@@ -67,6 +67,7 @@ from api.services.membership.naming import (
 )
 from api.services.organization_bootstrap import ensure_organization_bootstrapped
 from api.services.team_invite_email import email_enabled, send_invitation_email
+from api.services.yvos import emails
 from api.utils.auth import create_jwt_token, hash_password
 
 router = APIRouter(prefix="/team", tags=["team"], route_class=SecretSafeRoute)
@@ -297,6 +298,20 @@ async def change_member_role(
     member = next((m for m in members if m.user_id == user_id), None)
     if member is None:
         raise HTTPException(status_code=404, detail="Member not found")
+    if previous != role.value and member.email and user_id != context.user.id:
+        organization = await db_client.get_organization_by_id(context.organization_id)
+        await emails.notify(
+            member.email,
+            emails.role_changed(
+                workspace=display_workspace_name(
+                    organization.name if organization else None,
+                    context.organization_id,
+                ),
+                old=previous,
+                new=role.value,
+                by=context.user.email,
+            ),
+        )
     return MemberResponse(
         user_id=member.user_id,
         email=member.email,
@@ -356,6 +371,24 @@ async def _accept(token: str, user: UserModel):
         invitation_id=invitation.id,
         role=invitation.role,
     )
+    # Tell the person who sent it (best effort; never blocks joining).
+    if invitation.invited_by_user_id and invitation.invited_by_user_id != user.id:
+        inviter = await db_client.get_user_by_id(invitation.invited_by_user_id)
+        organization = await db_client.get_organization_by_id(
+            invitation.organization_id
+        )
+        if inviter and inviter.email:
+            await emails.notify(
+                inviter.email,
+                emails.invitation_accepted(
+                    member=user.email or invitation.email,
+                    workspace=display_workspace_name(
+                        organization.name if organization else None,
+                        invitation.organization_id,
+                    ),
+                    role=invitation.role,
+                ),
+            )
     return invitation
 
 

@@ -23,6 +23,7 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    UniqueConstraint,
     false,
 )
 
@@ -200,4 +201,36 @@ class YvosDeletionLogModel(Base):
     kind = Column(String(32), nullable=False)
     target = Column(String, nullable=False)
     details = Column(JSON, nullable=False, default=dict)
+    created_at = Column(DateTime(timezone=True), default=_now)
+
+
+class YvosEmailLogModel(Base):
+    """Account emails already sent once per user (welcome, admin alert), so a
+    restart or a second worker never sends them twice."""
+
+    __tablename__ = "yvos_email_log"
+    __table_args__ = (UniqueConstraint("user_id", "kind", name="uq_yvos_email_log"),)
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    # welcome | signup_alert
+    kind = Column(String(32), nullable=False)
+    sent = Column(Boolean, nullable=False, default=True)
+    created_at = Column(DateTime(timezone=True), default=_now)
+
+
+class YvosPasswordResetModel(Base):
+    """One-time password reset links (only a SHA-256 of the token is kept)."""
+
+    __tablename__ = "yvos_password_resets"
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    token_hash = Column(String(64), nullable=False, unique=True)
+    expires_at = Column(DateTime(timezone=True), nullable=False)
+    used_at = Column(DateTime(timezone=True), nullable=True)
     created_at = Column(DateTime(timezone=True), default=_now)

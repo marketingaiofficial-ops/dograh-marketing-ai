@@ -1,9 +1,10 @@
 """YourVoiceOS SaaS add-on endpoints (fork, add-only).
 
 Workspace routes live under ``/yvos``; platform-admin routes under
-``/yvos/admin`` (superusers only); the two unauthenticated routes (branding lookup by domain, Razorpay webhook)
-are under ``/public/yvos`` and protect themselves (only public display fields
-of workspaces with white-label on / Razorpay's HMAC signature).
+``/yvos/admin`` (superusers only); unauthenticated routes are under ``/public/yvos`` and protect themselves:
+branding lookup by domain (only public display fields of workspaces with
+white-label on), password reset (an emailed one-time token) and the Razorpay
+webhook (HMAC signature).
 """
 
 from __future__ import annotations
@@ -29,6 +30,10 @@ from api.schemas.yvos import (
     InvoiceOut,
     LedgerEntryOut,
     LedgerPage,
+    LoginAsOut,
+    PasswordResetAvailableOut,
+    PasswordResetConfirmIn,
+    PasswordResetRequestIn,
     PeriodCalls,
     PlanIn,
     PlanOut,
@@ -46,14 +51,16 @@ from api.schemas.yvos import (
     WhiteLabelIn,
     WorkspaceDetailOut,
 )
-from api.services.auth.depends import get_superuser
+from api.services.auth.depends import get_superuser, require_local_auth
 from api.services.authz.context import AuthContext, get_auth_context, require
 from api.services.authz.permissions import Perm
 from api.services.yvos import (
+    account_emails,
     billing,
     branding,
     config,
     data_deletion,
+    login_as,
     suspension,
 )
 from api.services.yvos.invoices import render_invoice_html
@@ -315,6 +322,53 @@ async def public_branding(
     return BrandingOut(**await branding.public_branding_for_host(lookup))
 
 
+# Password reset by email (local sign-in only). Public: the emailed one-time
+# token is the credential; requests never reveal whether an email exists.
+@public_router.get(
+    "/password-reset",
+    response_model=PasswordResetAvailableOut,
+    dependencies=[Depends(require_local_auth)],
+)
+async def password_reset_available() -> PasswordResetAvailableOut:
+    return PasswordResetAvailableOut(available=account_emails.reset_available())
+
+
+@public_router.post(
+    "/password-reset/request", dependencies=[Depends(require_local_auth)]
+)
+async def password_reset_request(body: PasswordResetRequestIn) -> dict:
+    try:
+        await account_emails.request_reset(body.email)
+    except account_emails.ResetError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return {
+        "detail": "If that email has an account, a reset link is on its way. "
+        "It works for 30 minutes."
+    }
+
+
+@public_router.get(
+    "/password-reset/check",
+    response_model=PasswordResetAvailableOut,
+    dependencies=[Depends(require_local_auth)],
+)
+async def password_reset_check(
+    token: str = Query(..., max_length=200),
+) -> PasswordResetAvailableOut:
+    return PasswordResetAvailableOut(available=await account_emails.check_reset(token))
+
+
+@public_router.post(
+    "/password-reset/confirm", dependencies=[Depends(require_local_auth)]
+)
+async def password_reset_confirm(body: PasswordResetConfirmIn) -> dict:
+    try:
+        await account_emails.confirm_reset(body.token, body.password)
+    except account_emails.ResetError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return {"detail": "Password changed. Sign in with your new password."}
+
+
 @public_router.post("/razorpay/webhook")
 async def razorpay_webhook(
     request: Request,
@@ -512,10 +566,25 @@ async def admin_users(
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
     search: str | None = Query(None, max_length=200),
+    organization_id: int | None = Query(None, description="Only this customer's users"),
+    role: str | None = Query(None, max_length=32),
     _user: UserModel = Depends(get_superuser),
 ) -> PlatformUserPage:
-    users, total = await yvos_db.list_platform_users(limit, offset, search)
+    users, total = await yvos_db.list_platform_users(
+        limit, offset, search, organization_id=organization_id, role=role
+    )
     return PlatformUserPage(users=[PlatformUserOut(**u) for u in users], total=total)
+
+
+@admin_router.post("/users/{user_id}/login-as", response_model=LoginAsOut)
+async def admin_login_as(
+    user_id: int, admin: UserModel = Depends(get_superuser)
+) -> LoginAsOut:
+    """Open a 2-hour session as this user (local sign-in only; logged)."""
+    try:
+        return LoginAsOut(**await login_as.login_as(admin, user_id))
+    except login_as.LoginAsError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.detail)
 
 
 @admin_router.get("/customers/{organization_id}", response_model=WorkspaceDetailOut)

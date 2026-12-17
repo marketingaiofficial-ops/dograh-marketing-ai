@@ -49,8 +49,12 @@ async def test_sends_invitation_with_link(monkeypatch):
     assert smtp.calls[1] == ("login", "u", "p")
     message = smtp.calls[2][1]
     assert message["To"] == "a@example.com"
-    assert message["Subject"] == "You're invited to join Acme"
-    assert "https://app.example.com/invite/t1" in message.get_content()
+    assert message["Subject"] == "o@x.com invited you to Acme on YourVoiceOS"
+    text = message.get_body(("plain",)).get_content()
+    html = message.get_body(("html",)).get_content()
+    assert "https://app.example.com/invite/t1" in text
+    assert 'href="https://app.example.com/invite/t1"' in html
+    assert "Accept invitation" in html and "Editor" in text
 
 
 def test_disabled_without_settings(monkeypatch):
