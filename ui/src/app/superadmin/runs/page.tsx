@@ -2,7 +2,7 @@
 
 import { AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown, CheckCircle, ChevronLeft, ChevronRight, ExternalLink, FileText, Info, Loader2, RefreshCw } from 'lucide-react';
 import Image from 'next/image';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { getWorkflowRunsApiV1SuperuserWorkflowRunsGet } from '@/client/sdk.gen';
@@ -59,6 +59,8 @@ interface WorkflowRunsResponse {
 
 export default function RunsPage() {
     const router = useRouter();
+    // YourVoiceOS: also shown at /admin/calls, so keep filters on this path.
+    const pathname = usePathname() || '/superadmin/runs';
     const searchParams = useSearchParams();
     const [runs, setRuns] = useState<WorkflowRun[]>([]);
     const [currentPage, setCurrentPage] = useState(() => {
@@ -181,8 +183,8 @@ export default function RunsPage() {
             params.set('sort_order', sortOrderParam || 'desc');
         }
 
-        router.push(`/superadmin/runs?${params.toString()}`);
-    }, [router]);
+        router.push(`${pathname}?${params.toString()}`);
+    }, [router, pathname]);
 
     useEffect(() => {
         // Fetch runs when auth is available and when page/sort changes

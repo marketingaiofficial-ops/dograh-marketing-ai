@@ -93,6 +93,7 @@ from api.tasks.workflow_completion import (
     process_workflow_completion,
     sweep_workflow_completions,
 )
+from api.tasks.yvos_billing import yvos_account_emails, yvos_billing_sweep
 
 # Touched from the worker's event loop; the liveness probe fails when it goes
 # stale. A process that only exists is not alive: on 2026-12-05 every worker's
@@ -198,6 +199,11 @@ class WorkerSettings:
             second=30,
             run_at_startup=True,
         ),
+        # YourVoiceOS (fork, add-only): charge finished calls to prepaid
+        # wallets. A no-op for workspaces without a wallet.
+        cron(yvos_billing_sweep, minute=set(range(60)), second=50),
+        # YourVoiceOS (fork, add-only): welcome emails + sign-up alerts.
+        cron(yvos_account_emails, minute=set(range(60)), second=20),
     ]
     redis_settings = REDIS_SETTINGS
     max_jobs = 10

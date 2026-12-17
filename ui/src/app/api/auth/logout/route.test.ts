@@ -9,6 +9,7 @@ vi.mock('next/headers', () => ({
 }));
 
 import { OSS_TOKEN_COOKIE, OSS_USER_COOKIE } from '@/lib/auth/cookies';
+import { ADMIN_TOKEN_COOKIE, ADMIN_USER_COOKIE, LOGIN_AS_COOKIE } from '@/lib/auth/loginAsCookies';
 
 import { POST } from './route';
 
@@ -33,6 +34,10 @@ describe('POST /api/auth/logout', () => {
     expect(cookieStore.set.mock.calls.map((call) => call[0])).toEqual([
       OSS_TOKEN_COOKIE,
       OSS_USER_COOKIE,
+      // YourVoiceOS: an admin "Log in as" session ends too.
+      ADMIN_TOKEN_COOKIE,
+      ADMIN_USER_COOKIE,
+      LOGIN_AS_COOKIE,
     ]);
     for (const [, value, options] of cookieStore.set.mock.calls) {
       expect(value).toBe('');

@@ -15,6 +15,7 @@ import { SentryErrorBoundary } from "@/components/SentryErrorBoundary";
 import SpinLoader from "@/components/SpinLoader";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { Toaster } from "@/components/ui/sonner";
+import { LoginAsBanner } from "@/components/yvos/LoginAsBanner";
 import { AccessProvider } from "@/context/AccessContext";
 import { AppConfigProvider } from "@/context/AppConfigContext";
 import { DograhAccountProvider } from "@/context/DograhAccountContext";
@@ -88,6 +89,7 @@ export default function RootLayout({
                 is sticky at top-0 and publishes --event-banner-h, which the
                 header/sidebar offsets in AppLayout + globals.css consume. */}
             {showEventBanner ? <EventBanner /> : null}
+            <LoginAsBanner />
             <AuthProvider>
               <AppConfigProvider>
                 <Suspense fallback={<SpinLoader />}>

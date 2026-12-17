@@ -9,6 +9,7 @@ import { NewUserOnboarding } from "@/components/onboarding/NewUserOnboarding";
 import { Button } from "@/components/ui/button";
 import { SidebarInset, SidebarProvider, useSidebar } from "@/components/ui/sidebar";
 import { WorkspaceSetupGate } from "@/components/workspace/WorkspaceSetupGate";
+import { BrandMark } from "@/components/yvos/BrandingContext";
 import { useAccess } from "@/context/AccessContext";
 import { useAppConfig } from "@/context/AppConfigContext";
 import { LeadFormsProvider } from "@/context/LeadFormsContext";
@@ -25,7 +26,7 @@ function AppHeader() {
         <Button variant="ghost" size="icon" onClick={toggleSidebar} aria-label="Open menu" className="md:hidden">
           <Menu className="h-5 w-5" />
         </Button>
-        <Link href="/" className="font-mono text-sm font-medium tracking-[0.22em] text-foreground">YourVoiceOS</Link>
+        <Link href="/" className="font-mono text-sm font-medium tracking-[0.22em] text-foreground"><BrandMark /></Link>
       </div>
       <span className="hidden font-mono text-[11px] text-muted-foreground sm:inline">
         voice AI workspace
@@ -83,7 +84,7 @@ const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
 
   // Check if current route should have sidebar
   // Hide sidebar for root (/), /handler routes (Stack Auth routes), and /auth routes
-  const shouldShowSidebar = pathname !== "/" && !pathname.startsWith("/handler") && !pathname.startsWith("/auth") && !pathname.startsWith("/invite/") && !pathname.startsWith("/get-service-key") && pathname !== "/connect" && !pathname.startsWith("/workspace/setup");
+  const shouldShowSidebar = pathname !== "/" && !pathname.startsWith("/handler") && !pathname.startsWith("/auth") && !pathname.startsWith("/invite/") && !pathname.startsWith("/get-service-key") && pathname !== "/connect" && !pathname.startsWith("/workspace/setup") && !pathname.startsWith("/admin");
 
   // Someone removed from their last workspace can sign in but has nothing to
   // open: every page would only show errors.

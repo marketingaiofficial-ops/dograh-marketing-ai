@@ -1,0 +1,523 @@
+"use client";
+
+// YourVoiceOS edition surfaces (add-only fork overlay).
+//
+// Dograh's Community surfaces (./community.tsx) point every team feature at a
+// paid Dograh Enterprise licence. YourVoiceOS has its own team invitations and
+// role changes (api/routes/team_invites.py, under /api/v1/team), so this file
+// replaces those surfaces and hides the "Upgrade to Dograh Enterprise" notes.
+// ./community.tsx is left untouched; ./index.ts picks which file is used.
+
+import { Copy, Trash2 } from "lucide-react";
+import { type FC, type ReactNode, useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
+
+import {
+    acceptInvitationApiV1TeamInvitationsAcceptPost,
+    changeMemberRoleApiV1TeamMembersUserIdPatch,
+    createInvitationApiV1TeamInvitationsPost,
+    createWorkspaceApiV1TeamWorkspacesPost,
+    invitationDeliveryApiV1TeamInvitationsDeliveryGet,
+    listInvitationsApiV1TeamInvitationsGet,
+    loginApiV1AuthLoginPost,
+    lookupInvitationApiV1TeamInvitationsLookupGet,
+    revokeInvitationApiV1TeamInvitationsInvitationIdDelete,
+    signupWithInvitationApiV1TeamInvitationsSignupPost,
+} from "@/client/sdk.gen";
+import type { AccessContextResponse, InvitationLookupResponse, InvitationResponse, RoleInfo } from "@/client/types.gen";
+import { PageSection } from "@/components/layout/PageLayout";
+import SpinLoader from "@/components/SpinLoader";
+import { Button } from "@/components/ui/button";
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select";
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from "@/components/ui/table";
+import { useAccess } from "@/context/AccessContext";
+import { roleLabel } from "@/lib/access/permissions";
+import { detailFromError } from "@/lib/apiError";
+import { useAuth } from "@/lib/auth";
+import { restartApp } from "@/lib/browserReload";
+
+/** Create another workspace (an agency keeps one per client), then open it. */
+export function CreateWorkspaceDialog({ open, onOpenChange }: {
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+}) {
+    const [name, setName] = useState("");
+    const [saving, setSaving] = useState(false);
+
+    useEffect(() => { if (open) setName(""); }, [open]);
+
+    const submit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!name.trim()) return;
+        setSaving(true);
+        const res = await createWorkspaceApiV1TeamWorkspacesPost({ body: { name: name.trim() } }).catch(() => null);
+        if (!res || res.error || !res.data) {
+            setSaving(false);
+            toast.error(detailFromError(res?.error, "Could not create the workspace"));
+            return;
+        }
+        toast.success(`${res.data.name} created`);
+        restartApp();
+    };
+
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent className="sm:max-w-md">
+                <form onSubmit={submit} className="space-y-4">
+                    <DialogHeader>
+                        <DialogTitle>Add a workspace</DialogTitle>
+                        <DialogDescription>
+                            It starts empty, with you as its owner. You can switch between workspaces from the sidebar.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-2">
+                        <Label htmlFor="new-workspace-name">Workspace name</Label>
+                        <Input
+                            id="new-workspace-name"
+                            value={name}
+                            onChange={(e) => setName(e.target.value)}
+                            maxLength={80}
+                            placeholder="Client name"
+                            autoFocus
+                            required
+                        />
+                    </div>
+                    <DialogFooter>
+                        <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
+                        <Button type="submit" disabled={saving || !name.trim()}>
+                            {saving ? "Creating..." : "Create workspace"}
+                        </Button>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+/**
+ * Whether YourVoiceOS's own invitations and role changes are on. They need
+ * Dograh to own membership (local sign-in), which is how YourVoiceOS runs.
+ */
+export function teamFeaturesEnabled(access: AccessContextResponse | null | undefined): boolean {
+    return !!access?.manages_membership && access.auth_provider === "local";
+}
+
+/** YourVoiceOS shows no "Upgrade to Dograh Enterprise" notes. */
+export const EnterpriseNotice: FC<{ children: ReactNode }> = () => null;
+
+/** YourVoiceOS has no Dograh licence to show. */
+export function LicenseSection() {
+    return null;
+}
+
+export function inviteLink(token: string): string {
+    const origin = typeof window === "undefined" ? "" : window.location.origin;
+    return `${origin}/invite/${encodeURIComponent(token)}`;
+}
+
+async function copyText(text: string): Promise<boolean> {
+    try {
+        await navigator.clipboard.writeText(text);
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+export function MemberRoleSelect(props: {
+    value: string; roles: RoleInfo[]; onChange: (value: string) => void; disabled?: boolean; ariaLabel?: string;
+}) {
+    const options = props.roles.filter((r) => r.assignable || r.role === props.value);
+    return (
+        <Select value={props.value} onValueChange={props.onChange} disabled={props.disabled}>
+            <SelectTrigger className="h-8 w-36" aria-label={props.ariaLabel}>
+                <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+                {options.map((r) => (
+                    <SelectItem key={r.role} value={r.role} disabled={!r.assignable}>
+                        {roleLabel(r.role)}
+                    </SelectItem>
+                ))}
+            </SelectContent>
+        </Select>
+    );
+}
+
+export const changeMemberRole = (userId: number, role: string) =>
+    changeMemberRoleApiV1TeamMembersUserIdPatch({ path: { user_id: userId }, body: { role } });
+
+export const InvitationsSection: FC<{ roles: RoleInfo[] | null }> = ({ roles }) => {
+    const { access } = useAccess();
+    if (!teamFeaturesEnabled(access)) {
+        return (
+            <PageSection title="Invitations">
+                <p className="text-sm text-muted-foreground">Invitations are not available with this sign-in method.</p>
+            </PageSection>
+        );
+    }
+    return <YourVoiceInvitations roles={roles} />;
+};
+
+const YourVoiceInvitations: FC<{ roles: RoleInfo[] | null }> = ({ roles }) => {
+    const assignable = (roles ?? []).filter((r) => r.assignable);
+    // Dograh's default: the least access, raised later if needed.
+    const defaultRole = assignable.find((r) => r.role === "viewer")?.role ?? assignable.at(-1)?.role ?? "";
+    const [email, setEmail] = useState("");
+    const [role, setRole] = useState("");
+    const [sending, setSending] = useState(false);
+    const [pending, setPending] = useState<InvitationResponse[] | null>(null);
+    const [loadError, setLoadError] = useState<string | null>(null);
+    const [lastLink, setLastLink] = useState<{ email: string; link: string } | null>(null);
+    const [busyId, setBusyId] = useState<number | null>(null);
+    const [delivery, setDelivery] = useState<"email" | "link">("link");
+
+    const load = useCallback(async () => {
+        const res = await listInvitationsApiV1TeamInvitationsGet().catch(() => null);
+        if (!res || res.error || !res.data) {
+            setLoadError(detailFromError(res?.error, "Could not load invitations"));
+            return;
+        }
+        setLoadError(null);
+        setPending(res.data.invitations);
+    }, []);
+
+    useEffect(() => { void load(); }, [load]);
+    useEffect(() => {
+        invitationDeliveryApiV1TeamInvitationsDeliveryGet()
+            .then((res) => { if (res.data?.delivery === "email") setDelivery("email"); })
+            .catch(() => undefined);
+    }, []);
+
+    const chosenRole = role || defaultRole;
+
+    const submit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!email.trim() || !chosenRole) return;
+        setSending(true);
+        const res = await createInvitationApiV1TeamInvitationsPost({
+            body: { email: email.trim(), role: chosenRole },
+        }).catch(() => null);
+        setSending(false);
+        if (!res || res.error || !res.data) {
+            toast.error(detailFromError(res?.error, "Could not send the invitation"));
+            return;
+        }
+        if (res.data.delivery === "email" || !res.data.token) {
+            setLastLink(null);
+            setEmail("");
+            toast.success(`Invitation sent to ${res.data.email}`);
+            await load();
+            return;
+        }
+        const link = inviteLink(res.data.token);
+        setLastLink({ email: res.data.email, link });
+        setEmail("");
+        const copied = await copyText(link);
+        toast.success(copied
+            ? `Invitation link for ${res.data.email} copied. Send it to them.`
+            : `Invitation created for ${res.data.email}. Copy the link below and send it to them.`);
+        await load();
+    };
+
+    const revoke = async (invitation: InvitationResponse) => {
+        setBusyId(invitation.id);
+        const res = await revokeInvitationApiV1TeamInvitationsInvitationIdDelete({
+            path: { invitation_id: invitation.id },
+        }).catch(() => null);
+        setBusyId(null);
+        if (!res || res.error) {
+            toast.error(detailFromError(res?.error, "Could not cancel the invitation"));
+            return;
+        }
+        if (lastLink?.email === invitation.email) setLastLink(null);
+        toast.success(`Invitation for ${invitation.email} cancelled`);
+        await load();
+    };
+
+    return (
+        <PageSection
+            title="Invitations"
+            description={delivery === "email"
+                ? "We will email the invitation. The link expires in 7 days."
+                : "Copy the invitation link and send it by email or WhatsApp. The link expires in 7 days."}
+        >
+            <form onSubmit={submit} className="flex flex-wrap items-end gap-3">
+                <div className="min-w-56 flex-1 space-y-2">
+                    <Label htmlFor="invite-email">Email</Label>
+                    <Input
+                        id="invite-email"
+                        type="email"
+                        placeholder="colleague@example.com"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        required
+                    />
+                </div>
+                <div className="space-y-2">
+                    <Label htmlFor="invite-role">Role</Label>
+                    <Select value={chosenRole} onValueChange={setRole} disabled={assignable.length === 0}>
+                        <SelectTrigger id="invite-role" className="w-36" aria-label="Role for the invited member">
+                            <SelectValue placeholder="Role" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {assignable.map((r) => (
+                                <SelectItem key={r.role} value={r.role}>{roleLabel(r.role)}</SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                </div>
+                <Button type="submit" disabled={sending || !email.trim() || !chosenRole}>
+                    {sending ? "Sending..." : "Send invitation"}
+                </Button>
+            </form>
+
+            {lastLink && (
+                <div className="space-y-2 rounded-lg border border-border bg-muted/40 p-3">
+                    <p className="text-sm">Invitation link for <span className="font-medium">{lastLink.email}</span>. It is shown only once.</p>
+                    <div className="flex gap-2">
+                        <Input readOnly value={lastLink.link} aria-label="Invitation link" onFocus={(e) => e.currentTarget.select()} />
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={async () => {
+                                if (await copyText(lastLink.link)) toast.success("Link copied");
+                                else toast.error("Copy the link by hand");
+                            }}
+                        >
+                            <Copy aria-hidden />Copy
+                        </Button>
+                    </div>
+                </div>
+            )}
+
+            {loadError && <p role="alert" className="text-sm text-destructive">{loadError}</p>}
+            {!pending && !loadError && <SpinLoader inline label="Loading invitations…" />}
+            {pending && pending.length > 0 && (
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead>Pending invitation</TableHead>
+                            <TableHead>Role</TableHead>
+                            <TableHead>Expires</TableHead>
+                            <TableHead className="w-12" />
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {pending.map((invitation) => (
+                            <TableRow key={invitation.id}>
+                                <TableCell className="font-medium">{invitation.email}</TableCell>
+                                <TableCell>{roleLabel(invitation.role)}</TableCell>
+                                <TableCell className="text-muted-foreground">
+                                    {new Date(invitation.expires_at).toLocaleDateString()}
+                                </TableCell>
+                                <TableCell>
+                                    <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        disabled={busyId === invitation.id}
+                                        onClick={() => revoke(invitation)}
+                                        aria-label={`Cancel invitation for ${invitation.email}`}
+                                    >
+                                        <Trash2 className="size-4" />
+                                    </Button>
+                                </TableCell>
+                            </TableRow>
+                        ))}
+                    </TableBody>
+                </Table>
+            )}
+            {pending && pending.length === 0 && (
+                <p className="text-sm text-muted-foreground">No pending invitations.</p>
+            )}
+        </PageSection>
+    );
+};
+
+async function startSession(token: string, user: unknown) {
+    // Same as the sign-in page: the server route stores the session cookie.
+    await fetch("/api/auth/session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token, user }),
+    });
+}
+
+function Heading({ invitation }: { invitation: InvitationLookupResponse }) {
+    return (
+        <div className="space-y-2 text-center">
+            <h1 className="text-2xl font-semibold tracking-tight">Join {invitation.workspace_name}</h1>
+            <p className="text-sm leading-6 text-muted-foreground">
+                {invitation.invited_by_email ?? "A workspace admin"} invited{" "}
+                <span className="font-medium text-foreground">{invitation.email}</span> to join as{" "}
+                {roleLabel(invitation.role)}.
+            </p>
+        </div>
+    );
+}
+
+export const AcceptInvitation: FC<{ token: string }> = ({ token }) => {
+    const { user, loading: authLoading, logout } = useAuth();
+    const [invitation, setInvitation] = useState<InvitationLookupResponse | null>(null);
+    const [error, setError] = useState<string | null>(null);
+    const [name, setName] = useState("");
+    const [password, setPassword] = useState("");
+    const [busy, setBusy] = useState(false);
+
+    useEffect(() => {
+        lookupInvitationApiV1TeamInvitationsLookupGet({ query: { token } })
+            .then((res) => {
+                if (res.error || !res.data) setError(detailFromError(res.error, "This invitation link is not valid."));
+                else setInvitation(res.data);
+            })
+            .catch(() => setError("Could not open this invitation. Please try again."));
+    }, [token]);
+
+    const finish = (workspaceName: string) => {
+        toast.success(`You joined ${workspaceName}`);
+        window.location.href = "/after-sign-in";
+    };
+
+    const accept = async (accessToken?: string) => {
+        setBusy(true);
+        const res = await acceptInvitationApiV1TeamInvitationsAcceptPost({
+            body: { token },
+            ...(accessToken ? { headers: { Authorization: `Bearer ${accessToken}` } } : {}),
+        }).catch(() => null);
+        if (!res || res.error || !res.data) {
+            setBusy(false);
+            toast.error(detailFromError(res?.error, "Could not accept the invitation"));
+            return;
+        }
+        finish(res.data.name);
+    };
+
+    const signInAndAccept = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!invitation) return;
+        setBusy(true);
+        const res = await loginApiV1AuthLoginPost({ body: { email: invitation.email, password } }).catch(() => null);
+        if (!res || res.error || !res.data) {
+            setBusy(false);
+            toast.error(detailFromError(res?.error, "Wrong email or password"));
+            return;
+        }
+        await startSession(res.data.token, res.data.user);
+        await accept(res.data.token);
+    };
+
+    const createAccount = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!invitation) return;
+        setBusy(true);
+        const res = await signupWithInvitationApiV1TeamInvitationsSignupPost({
+            body: { token, password, name: name.trim() || null },
+        }).catch(() => null);
+        if (!res || res.error || !res.data) {
+            setBusy(false);
+            toast.error(detailFromError(res?.error, "Could not create your account"));
+            return;
+        }
+        await startSession(res.data.token, res.data.user);
+        finish(invitation.workspace_name);
+    };
+
+    if (error) {
+        return (
+            <div className="space-y-2 text-center">
+                <h1 className="text-2xl font-semibold tracking-tight">Workspace invitation</h1>
+                <p role="alert" className="text-sm leading-6 text-muted-foreground">{error}</p>
+            </div>
+        );
+    }
+    if (!invitation || authLoading) return <SpinLoader inline label="Opening invitation…" />;
+
+    const signedInEmail = (user as { email?: string } | null)?.email?.toLowerCase();
+
+    if (user && signedInEmail === invitation.email.toLowerCase()) {
+        return (
+            <div className="space-y-6">
+                <Heading invitation={invitation} />
+                <Button className="w-full" disabled={busy} onClick={() => accept()}>
+                    {busy ? "Joining..." : `Join ${invitation.workspace_name}`}
+                </Button>
+            </div>
+        );
+    }
+
+    if (user) {
+        return (
+            <div className="space-y-6">
+                <Heading invitation={invitation} />
+                <p className="text-center text-sm text-muted-foreground">
+                    You are signed in as {signedInEmail ?? "another account"}. Sign out, then open this link again
+                    to join as {invitation.email}.
+                </p>
+                <Button className="w-full" variant="outline" onClick={async () => {
+                    await logout();
+                    window.location.reload();
+                }}>
+                    Sign out
+                </Button>
+            </div>
+        );
+    }
+
+    if (invitation.account_exists) {
+        return (
+            <form onSubmit={signInAndAccept} className="space-y-6">
+                <Heading invitation={invitation} />
+                <div className="space-y-2">
+                    <Label htmlFor="invite-password">Password for {invitation.email}</Label>
+                    <Input id="invite-password" type="password" autoComplete="current-password"
+                        value={password} onChange={(e) => setPassword(e.target.value)} required />
+                </div>
+                <Button type="submit" className="w-full" disabled={busy || !password}>
+                    {busy ? "Joining..." : "Sign in and join"}
+                </Button>
+            </form>
+        );
+    }
+
+    return (
+        <form onSubmit={createAccount} className="space-y-6">
+            <Heading invitation={invitation} />
+            <div className="space-y-2">
+                <Label htmlFor="invite-name">Your name</Label>
+                <Input id="invite-name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />
+            </div>
+            <div className="space-y-2">
+                <Label htmlFor="invite-new-password">Choose a password</Label>
+                <Input id="invite-new-password" type="password" autoComplete="new-password" minLength={8}
+                    value={password} onChange={(e) => setPassword(e.target.value)} required />
+                <p className="text-xs text-muted-foreground">At least 8 characters.</p>
+            </div>
+            <Button type="submit" className="w-full" disabled={busy || password.length < 8}>
+                {busy ? "Creating account..." : "Create account and join"}
+            </Button>
+        </form>
+    );
+};

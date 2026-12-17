@@ -10,7 +10,7 @@ import { OSS_TOKEN_COOKIE } from '@/lib/auth/cookies';
 // embed it — otherwise the middleware 307-redirects the asset to /auth/login.
 // `/invite` is the page an invitation link opens; the invited person may not
 // have an account yet, and the invitation token is what protects it.
-const PUBLIC_PATHS = ['/auth/login', '/auth/signup', '/embed', '/get-service-key', '/connect', '/invite'];
+const PUBLIC_PATHS = ['/auth/login', '/auth/signup', '/auth/forgot-password', '/auth/reset-password', '/embed', '/get-service-key', '/connect', '/invite'];
 
 let cachedAuthProvider: string | null = null;
 

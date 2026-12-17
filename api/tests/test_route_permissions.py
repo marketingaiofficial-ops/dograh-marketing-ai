@@ -48,6 +48,11 @@ SELF_ROUTES = {
     # Moving between, creating and joining workspaces cannot depend on a
     # permission inside the workspace the user happens to have selected.
     ("POST", f"{API}/organizations/switch"),
+    # YourVoiceOS team invitations: accepting is about the signed-in user,
+    # who is not yet a member of the inviting workspace.
+    ("POST", f"{API}/team/invitations/accept"),
+    # Creating another workspace cannot depend on the selected one.
+    ("POST", f"{API}/team/workspaces"),
 }
 
 PUBLIC_ROUTES = {
@@ -59,6 +64,9 @@ PUBLIC_ROUTES = {
     ("POST", f"{API}/auth/signup"),
     ("GET", f"{API}/user/configurations/defaults"),
     ("GET", f"{API}/workflow/templates"),
+    # YourVoiceOS team invitations: guarded by the invitation token.
+    ("GET", f"{API}/team/invitations/lookup"),
+    ("POST", f"{API}/team/invitations/signup"),
 }
 
 
