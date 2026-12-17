@@ -17622,6 +17622,190 @@ export type InitiateCallFromGhlTestApiV1PublicAgentGhlTestUuidPostResponses = {
 
 export type InitiateCallFromGhlTestApiV1PublicAgentGhlTestUuidPostResponse = InitiateCallFromGhlTestApiV1PublicAgentGhlTestUuidPostResponses[keyof InitiateCallFromGhlTestApiV1PublicAgentGhlTestUuidPostResponses];
 
+export type GetAnalyticsReportApiV1AnalyticsReportGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query: {
+        /**
+         * Start
+         *
+         * First day, YYYY-MM-DD (inclusive)
+         */
+        start: string;
+        /**
+         * End
+         *
+         * Last day, YYYY-MM-DD (inclusive)
+         */
+        end: string;
+        /**
+         * Timezone
+         *
+         * IANA timezone, e.g. Asia/Kolkata
+         */
+        timezone?: string;
+        /**
+         * Workflow Id
+         */
+        workflow_id?: number | null;
+        /**
+         * Scope
+         */
+        scope?: string;
+        /**
+         * Call Type
+         *
+         * inbound or outbound
+         */
+        call_type?: string | null;
+        /**
+         * Bucket
+         *
+         * hour, day, week or month
+         */
+        bucket?: string | null;
+        /**
+         * Compare
+         *
+         * Also compute the previous period
+         */
+        compare?: boolean;
+        /**
+         * Success Mode
+         */
+        success_mode?: string;
+        /**
+         * Success Values
+         *
+         * Comma separated
+         */
+        success_values?: string | null;
+        /**
+         * Success Field
+         */
+        success_field?: string | null;
+        /**
+         * Success Min Seconds
+         */
+        success_min_seconds?: number;
+    };
+    url: '/api/v1/analytics/report';
+};
+
+export type GetAnalyticsReportApiV1AnalyticsReportGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetAnalyticsReportApiV1AnalyticsReportGetError = GetAnalyticsReportApiV1AnalyticsReportGetErrors[keyof GetAnalyticsReportApiV1AnalyticsReportGetErrors];
+
+export type GetAnalyticsReportApiV1AnalyticsReportGetResponses = {
+    /**
+     * Response Get Analytics Report Api V1 Analytics Report Get
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type GetAnalyticsReportApiV1AnalyticsReportGetResponse = GetAnalyticsReportApiV1AnalyticsReportGetResponses[keyof GetAnalyticsReportApiV1AnalyticsReportGetResponses];
+
+export type ExportAnalyticsCsvApiV1AnalyticsExportCsvGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query: {
+        /**
+         * Start
+         */
+        start: string;
+        /**
+         * End
+         */
+        end: string;
+        /**
+         * Timezone
+         */
+        timezone?: string;
+        /**
+         * Workflow Id
+         */
+        workflow_id?: number | null;
+        /**
+         * Scope
+         */
+        scope?: string;
+        /**
+         * Call Type
+         */
+        call_type?: string | null;
+        /**
+         * Success Mode
+         */
+        success_mode?: string;
+        /**
+         * Success Values
+         */
+        success_values?: string | null;
+        /**
+         * Success Field
+         */
+        success_field?: string | null;
+        /**
+         * Success Min Seconds
+         */
+        success_min_seconds?: number;
+    };
+    url: '/api/v1/analytics/export.csv';
+};
+
+export type ExportAnalyticsCsvApiV1AnalyticsExportCsvGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ExportAnalyticsCsvApiV1AnalyticsExportCsvGetError = ExportAnalyticsCsvApiV1AnalyticsExportCsvGetErrors[keyof ExportAnalyticsCsvApiV1AnalyticsExportCsvGetErrors];
+
+export type ExportAnalyticsCsvApiV1AnalyticsExportCsvGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
 export type DownloadWorkflowArtifactApiV1PublicDownloadWorkflowTokenArtifactTypeGetData = {
     body?: never;
     path: {

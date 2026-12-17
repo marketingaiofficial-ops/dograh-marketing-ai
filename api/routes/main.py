@@ -38,6 +38,7 @@ from api.routes.workflow_recording import router as workflow_recording_router
 from api.routes.workflow_text_chat import router as workflow_text_chat_router
 from api.routes.workspace import router as workspace_router
 from api.routes.workspace_setup import router as workspace_setup_router
+from api.routes.yvos_analytics import router as yvos_analytics_router
 from api.services.enterprise import enterprise
 from api.services.integrations import all_routers
 
@@ -68,6 +69,8 @@ router.include_router(public_embed_router)
 router.include_router(public_embed_chat_router)
 router.include_router(public_agent_router)
 router.include_router(public_agent_ghl_router)
+# YourVoiceOS call analytics (fork, add-only, read-only).
+router.include_router(yvos_analytics_router)
 router.include_router(public_download_router)
 router.include_router(workflow_embed_router)
 router.include_router(knowledge_base_router)
