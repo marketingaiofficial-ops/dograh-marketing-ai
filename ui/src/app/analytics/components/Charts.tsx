@@ -230,7 +230,7 @@ export function SuccessRateOverTime({ data, bucket }: { data: SeriesPoint[]; buc
   };
   return (
     <ResponsiveContainer width="100%" height={220}>
-      <LineChart data={data} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
+      <LineChart data={data} margin={{ top: 8, right: 8, left: -4, bottom: 0 }}>
         <CartesianGrid vertical={false} stroke="var(--viz-grid)" />
         <XAxis
           dataKey="bucket_start"
@@ -240,7 +240,15 @@ export function SuccessRateOverTime({ data, bucket }: { data: SeriesPoint[]; buc
           tickLine={false}
           minTickGap={16}
         />
-        <YAxis domain={[0, 100]} tick={AXIS_TICK} axisLine={false} tickLine={false} width={40} unit="%" />
+        <YAxis
+          domain={[0, 100]}
+          ticks={[0, 25, 50, 75, 100]}
+          tick={AXIS_TICK}
+          axisLine={false}
+          tickLine={false}
+          width={48}
+          tickFormatter={(v) => `${v}%`}
+        />
         <Tooltip content={tip} cursor={{ stroke: 'var(--viz-axis)' }} />
         <Line
           type="monotone"
