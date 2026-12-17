@@ -88,7 +88,16 @@ export default function SuperadminPage() {
     };
 
     return (
-        <PageLayout title="Superadmin Dashboard" description="Manage users and view system-wide data">
+        <PageLayout
+            title="Superadmin Dashboard"
+            description="Manage users and view system-wide data"
+            actions={
+                // YourVoiceOS (fork add-on): customer list, plans and wallets.
+                <Button asChild variant="outline">
+                    <Link href="/admin">Admin panel</Link>
+                </Button>
+            }
+        >
             <div className="space-y-2">
                 <Label htmlFor="deployment">Deployment</Label>
                 <Select value={deployment} onValueChange={setDeployment} disabled={loadingTarget !== null}>

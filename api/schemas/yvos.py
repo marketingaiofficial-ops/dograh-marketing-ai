@@ -1,0 +1,300 @@
+"""Request and response bodies for the YourVoiceOS add-ons (fork, add-only)."""
+
+from __future__ import annotations
+
+from datetime import datetime
+
+from pydantic import BaseModel, Field
+
+
+# --- Billing -------------------------------------------------------------
+class PlanOut(BaseModel):
+    id: int
+    name: str
+    description: str | None = None
+    price_per_minute_paise: int
+    billing_increment_seconds: int
+    is_default: bool
+    is_active: bool
+
+
+class PlanIn(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    description: str | None = Field(default=None, max_length=500)
+    price_per_minute_paise: int = Field(ge=0, le=10_000_000)
+    billing_increment_seconds: int = Field(default=1, ge=1, le=60)
+    is_default: bool = False
+    is_active: bool = True
+
+
+class BillingProfileIn(BaseModel):
+    billing_name: str | None = Field(default=None, max_length=200)
+    billing_email: str | None = Field(default=None, max_length=200)
+    gstin: str | None = Field(default=None, max_length=15)
+    billing_address: str | None = Field(default=None, max_length=500)
+    state_code: str | None = Field(default=None, max_length=2)
+    low_balance_paise: int | None = Field(default=None, ge=0)
+
+
+class UsageSummary(BaseModel):
+    calls: int
+    seconds: int
+    spent_paise: int
+
+
+class BillingAccountOut(BaseModel):
+    enabled: bool
+    balance_paise: int | None = None
+    low_balance_paise: int | None = None
+    paused: bool = False
+    plan: PlanOut | None = None
+    billing_name: str | None = None
+    billing_email: str | None = None
+    gstin: str | None = None
+    billing_address: str | None = None
+    state_code: str | None = None
+    usage_this_month: UsageSummary | None = None
+    online_payments: bool = False
+    min_topup_paise: int = 0
+    gst_rate_bps: int = 0
+
+
+class LedgerEntryOut(BaseModel):
+    id: int
+    kind: str
+    amount_paise: int
+    balance_after_paise: int
+    workflow_run_id: int | None = None
+    billed_seconds: int | None = None
+    description: str | None = None
+    created_at: datetime | None = None
+
+
+class LedgerPage(BaseModel):
+    entries: list[LedgerEntryOut]
+    total: int
+
+
+class TopupIn(BaseModel):
+    amount_paise: int = Field(gt=0, le=100_000_000)
+
+
+class TopupOrderOut(BaseModel):
+    key_id: str
+    razorpay_order_id: str
+    amount_paise: int
+    gst_paise: int
+    total_paise: int
+    currency: str
+    name: str
+    prefill_email: str | None = None
+    prefill_name: str | None = None
+
+
+class TopupConfirmIn(BaseModel):
+    razorpay_order_id: str
+    razorpay_payment_id: str
+    razorpay_signature: str
+
+
+class InvoiceOut(BaseModel):
+    id: int
+    number: str
+    issued_at: datetime | None = None
+    taxable_paise: int
+    cgst_paise: int
+    sgst_paise: int
+    igst_paise: int
+    total_paise: int
+
+
+class TopupConfirmOut(BaseModel):
+    balance_paise: int
+    invoice: InvoiceOut | None = None
+
+
+# --- Admin ---------------------------------------------------------------
+class CustomerOut(BaseModel):
+    organization_id: int
+    name: str | None = None
+    created_at: datetime | None = None
+    deleted: bool = False
+    owner_email: str | None = None
+    members: int = 0
+    billing_enabled: bool = False
+    plan_id: int | None = None
+    plan_name: str | None = None
+    balance_paise: int | None = None
+    paused: bool = False
+    suspended: bool = False
+    white_label: bool = False
+    calls_this_period: int = 0
+    billed_seconds_this_period: int = 0
+    spent_paise_this_period: int = 0
+    last_call_at: datetime | None = None
+
+
+class EnableBillingIn(BaseModel):
+    plan_id: int | None = None
+    opening_credit_paise: int | None = Field(default=None, ge=0)
+
+
+class ChangePlanIn(BaseModel):
+    plan_id: int
+
+
+class AdjustIn(BaseModel):
+    amount_paise: int
+    note: str = Field(min_length=1, max_length=200)
+
+
+# --- Webhook signing -----------------------------------------------------
+class BrandingIn(BaseModel):
+    brand_name: str | None = None
+    logo_url: str | None = None
+    primary_color: str | None = None
+    support_email: str | None = None
+    hide_powered_by: bool = False
+    custom_domain: str | None = None
+
+
+class BrandingOut(BaseModel):
+    brand_name: str | None = None
+    logo_url: str | None = None
+    primary_color: str | None = None
+    support_email: str | None = None
+    hide_powered_by: bool = False
+    custom_domain: str | None = None
+    # Workspace view only; set by a platform admin. Public lookups leave it out.
+    white_label_enabled: bool = False
+
+
+class WhiteLabelIn(BaseModel):
+    enabled: bool
+
+
+class PeriodCalls(BaseModel):
+    calls: int
+    seconds: int
+
+
+class DailyCalls(BaseModel):
+    day: str  # YYYY-MM-DD (UTC)
+    calls: int
+    seconds: int
+
+
+class PlatformOverviewOut(BaseModel):
+    workspaces: int
+    users: int
+    new_users_this_month: int
+    new_workspaces_this_month: int
+    live_calls: int | None = None
+    calls_today: PeriodCalls
+    calls_week: PeriodCalls
+    calls_month: PeriodCalls
+    daily: list[DailyCalls]
+    billing_enabled: int
+    wallet_total_paise: int
+    paused: int
+    low_balance: int
+    suspended: int
+    topups_this_month_paise: int
+    charged_this_month_paise: int
+    invoiced_this_month_paise: int
+
+
+class PlatformUserWorkspace(BaseModel):
+    organization_id: int
+    name: str | None = None
+    role: str | None = None
+
+
+class PlatformUserOut(BaseModel):
+    id: int
+    email: str | None = None
+    created_at: datetime | None = None
+    is_superuser: bool = False
+    workspaces: list[PlatformUserWorkspace]
+
+
+class LoginAsUserOut(BaseModel):
+    id: int
+    email: str | None = None
+    organization_id: int | None = None
+
+
+class LoginAsOut(BaseModel):
+    token: str
+    expires_in: int
+    user: LoginAsUserOut
+
+
+class PlatformUserPage(BaseModel):
+    users: list[PlatformUserOut]
+    total: int
+
+
+class WorkspaceMemberOut(BaseModel):
+    user_id: int
+    email: str | None = None
+    role: str | None = None
+
+
+class WorkspaceCallOut(BaseModel):
+    id: int
+    workflow_id: int
+    agent: str | None = None
+    mode: str | None = None
+    created_at: datetime | None = None
+    seconds: int = 0
+
+
+class WorkspaceDetailOut(BaseModel):
+    organization_id: int
+    name: str | None = None
+    created_at: datetime | None = None
+    deleted: bool = False
+    members: list[WorkspaceMemberOut]
+    agents: int
+    api_keys: int
+    calls_total: int
+    calls_this_month: int
+    live_calls: int | None = None
+    recent_calls: list[WorkspaceCallOut]
+    suspended: bool = False
+    suspended_at: datetime | None = None
+    suspended_reason: str | None = None
+    billing: BillingAccountOut
+    branding: BrandingOut
+
+
+class SuspendIn(BaseModel):
+    reason: str = Field(min_length=1, max_length=300)
+
+
+class SystemCheck(BaseModel):
+    name: str
+    ok: bool
+    detail: str | None = None
+
+
+class SystemStatusOut(BaseModel):
+    version: str
+    deployment_mode: str
+    checks: list[SystemCheck]
+    online_payments: bool
+    billing_seller_configured: bool
+
+
+class PasswordResetAvailableOut(BaseModel):
+    available: bool
+
+
+class PasswordResetRequestIn(BaseModel):
+    email: str = Field(min_length=3, max_length=320)
+
+
+class PasswordResetConfirmIn(BaseModel):
+    token: str = Field(min_length=10, max_length=200)
+    password: str = Field(min_length=1, max_length=200)

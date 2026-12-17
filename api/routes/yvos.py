@@ -1,0 +1,671 @@
+"""YourVoiceOS SaaS add-on endpoints (fork, add-only).
+
+Workspace routes live under ``/yvos``; platform-admin routes under
+``/yvos/admin`` (superusers only); unauthenticated routes are under ``/public/yvos`` and protect themselves:
+branding lookup by domain (only public display fields of workspaces with
+white-label on), password reset (an emailed one-time token) and the Razorpay
+webhook (HMAC signature).
+"""
+
+from __future__ import annotations
+
+import json
+from datetime import UTC, datetime, timedelta
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
+from fastapi.responses import HTMLResponse
+
+from api.db.models import UserModel
+from api.db.yvos_client import yvos_db
+from api.schemas.yvos import (
+    AdjustIn,
+    BillingAccountOut,
+    BillingProfileIn,
+    BrandingIn,
+    BrandingOut,
+    ChangePlanIn,
+    CustomerOut,
+    EnableBillingIn,
+    InvoiceOut,
+    LedgerEntryOut,
+    LedgerPage,
+    LoginAsOut,
+    PasswordResetAvailableOut,
+    PasswordResetConfirmIn,
+    PasswordResetRequestIn,
+    PeriodCalls,
+    PlanIn,
+    PlanOut,
+    PlatformOverviewOut,
+    PlatformUserOut,
+    PlatformUserPage,
+    SuspendIn,
+    SystemCheck,
+    SystemStatusOut,
+    TopupConfirmIn,
+    TopupConfirmOut,
+    TopupIn,
+    TopupOrderOut,
+    UsageSummary,
+    WhiteLabelIn,
+    WorkspaceDetailOut,
+)
+from api.services.auth.depends import get_superuser, require_local_auth
+from api.services.authz.context import AuthContext, get_auth_context, require
+from api.services.authz.permissions import Perm
+from api.services.yvos import (
+    account_emails,
+    billing,
+    branding,
+    config,
+    data_deletion,
+    login_as,
+    suspension,
+)
+from api.services.yvos.invoices import render_invoice_html
+
+router = APIRouter(prefix="/yvos", tags=["yourvoiceos"])
+admin_router = APIRouter(prefix="/yvos/admin", tags=["yourvoiceos-admin"])
+public_router = APIRouter(prefix="/public/yvos", tags=["yourvoiceos-public"])
+
+
+def _plan_out(plan) -> PlanOut | None:
+    if plan is None:
+        return None
+    return PlanOut(
+        id=plan.id,
+        name=plan.name,
+        description=plan.description,
+        price_per_minute_paise=plan.price_per_minute_paise,
+        billing_increment_seconds=plan.billing_increment_seconds,
+        is_default=bool(plan.is_default),
+        is_active=bool(plan.is_active),
+    )
+
+
+def _month_start() -> datetime:
+    now = datetime.now(UTC)
+    return now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+
+
+def _no_api_key(request: Request, what: str) -> None:
+    if request.headers.get("X-API-Key"):
+        raise HTTPException(status_code=403, detail=f"Sign in to {what}.")
+
+
+def _billing_error(exc: billing.BillingError) -> HTTPException:
+    return HTTPException(status_code=400, detail=str(exc))
+
+
+async def _account_out(organization_id: int) -> BillingAccountOut:
+    account = await yvos_db.get_billing_account(organization_id)
+    if account is None:
+        return BillingAccountOut(enabled=False)
+    plan = await yvos_db.get_plan(account.plan_id)
+    usage = await yvos_db.usage_summary(organization_id, _month_start())
+    return BillingAccountOut(
+        enabled=True,
+        balance_paise=int(account.balance_paise),
+        low_balance_paise=int(account.low_balance_paise),
+        paused=bool(account.paused),
+        plan=_plan_out(plan),
+        billing_name=account.billing_name,
+        billing_email=account.billing_email,
+        gstin=account.gstin,
+        billing_address=account.billing_address,
+        state_code=account.state_code,
+        usage_this_month=UsageSummary(**usage),
+        online_payments=config.razorpay_configured(),
+        min_topup_paise=config.min_topup_paise(),
+        gst_rate_bps=config.gst_rate_bps(),
+    )
+
+
+def _ledger_out(entry) -> LedgerEntryOut:
+    return LedgerEntryOut(
+        id=entry.id,
+        kind=entry.kind,
+        amount_paise=int(entry.amount_paise),
+        balance_after_paise=int(entry.balance_after_paise),
+        workflow_run_id=entry.workflow_run_id,
+        billed_seconds=entry.billed_seconds,
+        description=entry.description,
+        created_at=entry.created_at,
+    )
+
+
+def _invoice_out(inv) -> InvoiceOut:
+    return InvoiceOut(
+        id=inv.id,
+        number=inv.number,
+        issued_at=inv.issued_at,
+        taxable_paise=int(inv.taxable_paise),
+        cgst_paise=int(inv.cgst_paise),
+        sgst_paise=int(inv.sgst_paise),
+        igst_paise=int(inv.igst_paise),
+        total_paise=int(inv.total_paise),
+    )
+
+
+# ====================================================================== #
+# Billing (workspace)
+# ====================================================================== #
+@router.get("/billing/account", response_model=BillingAccountOut)
+async def get_billing_account(
+    context: AuthContext = Depends(get_auth_context),
+    _user: UserModel = Depends(require(Perm.BILLING_READ)),
+) -> BillingAccountOut:
+    return await _account_out(context.organization_id)
+
+
+@router.put("/billing/profile", response_model=BillingAccountOut)
+async def update_billing_profile(
+    body: BillingProfileIn,
+    context: AuthContext = Depends(get_auth_context),
+    _user: UserModel = Depends(require(Perm.ORG_MANAGE)),
+) -> BillingAccountOut:
+    if await yvos_db.get_billing_account(context.organization_id) is None:
+        raise HTTPException(
+            status_code=404, detail="Billing is not on for this workspace."
+        )
+    fields = body.model_dump(exclude_unset=True)
+    if fields.get("gstin"):
+        fields["gstin"] = fields["gstin"].strip().upper()
+        if len(fields["gstin"]) != 15:
+            raise HTTPException(status_code=400, detail="GSTIN must be 15 characters.")
+        fields.setdefault("state_code", fields["gstin"][:2])
+    if fields.get("state_code") and not fields["state_code"].isdigit():
+        raise HTTPException(
+            status_code=400, detail="State code must be 2 digits, e.g. 27."
+        )
+    await yvos_db.update_billing_account(context.organization_id, **fields)
+    return await _account_out(context.organization_id)
+
+
+@router.get("/billing/ledger", response_model=LedgerPage)
+async def get_ledger(
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+    context: AuthContext = Depends(get_auth_context),
+    _user: UserModel = Depends(require(Perm.BILLING_READ)),
+) -> LedgerPage:
+    rows, total = await yvos_db.list_ledger(context.organization_id, limit, offset)
+    return LedgerPage(entries=[_ledger_out(r) for r in rows], total=total)
+
+
+@router.get("/billing/plans", response_model=list[PlanOut])
+async def list_public_plans(
+    _user: UserModel = Depends(require()),
+) -> list[PlanOut]:
+    return [_plan_out(p) for p in await yvos_db.list_plans(active_only=True)]
+
+
+@router.post("/billing/topup", response_model=TopupOrderOut)
+async def start_topup(
+    body: TopupIn,
+    context: AuthContext = Depends(get_auth_context),
+    user: UserModel = Depends(require(Perm.ORG_MANAGE)),
+) -> TopupOrderOut:
+    try:
+        order = await billing.create_topup_order(
+            context.organization_id, body.amount_paise, user.id
+        )
+    except billing.BillingError as exc:
+        raise _billing_error(exc)
+    return TopupOrderOut(**order)
+
+
+@router.post("/billing/topup/confirm", response_model=TopupConfirmOut)
+async def confirm_topup(
+    body: TopupConfirmIn,
+    context: AuthContext = Depends(get_auth_context),
+    _user: UserModel = Depends(require(Perm.ORG_MANAGE)),
+) -> TopupConfirmOut:
+    try:
+        _order, invoice = await billing.confirm_checkout(
+            context.organization_id,
+            body.razorpay_order_id,
+            body.razorpay_payment_id,
+            body.razorpay_signature,
+        )
+    except billing.BillingError as exc:
+        raise _billing_error(exc)
+    account = await yvos_db.get_billing_account(context.organization_id)
+    return TopupConfirmOut(
+        balance_paise=int(account.balance_paise),
+        invoice=_invoice_out(invoice) if invoice else None,
+    )
+
+
+@router.get("/billing/invoices", response_model=list[InvoiceOut])
+async def list_invoices(
+    context: AuthContext = Depends(get_auth_context),
+    _user: UserModel = Depends(require(Perm.BILLING_READ)),
+) -> list[InvoiceOut]:
+    return [
+        _invoice_out(i) for i in await yvos_db.list_invoices(context.organization_id)
+    ]
+
+
+@router.get("/billing/invoices/{invoice_id}", response_class=HTMLResponse)
+async def get_invoice_html(
+    invoice_id: int,
+    context: AuthContext = Depends(get_auth_context),
+    _user: UserModel = Depends(require(Perm.BILLING_READ)),
+) -> HTMLResponse:
+    inv = await yvos_db.get_invoice(invoice_id, context.organization_id)
+    if inv is None:
+        raise HTTPException(status_code=404, detail="Invoice not found.")
+    return HTMLResponse(render_invoice_html(inv))
+
+
+# ====================================================================== #
+# Data deletion
+# ====================================================================== #
+@router.delete("/calls/{workflow_run_id}")
+async def delete_call(
+    workflow_run_id: int,
+    request: Request,
+    context: AuthContext = Depends(get_auth_context),
+    user: UserModel = Depends(require(Perm.ORG_MANAGE)),
+) -> dict:
+    _no_api_key(request, "delete calls")
+    try:
+        return await data_deletion.delete_call(
+            context.organization_id, workflow_run_id, user.id
+        )
+    except LookupError:
+        raise HTTPException(status_code=404, detail="Call not found.")
+    except data_deletion.DeletionError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+
+
+# ====================================================================== #
+# White-label branding (only after a platform admin turned it on)
+# ====================================================================== #
+@router.get("/branding", response_model=BrandingOut)
+async def get_branding(
+    context: AuthContext = Depends(get_auth_context),
+    _user: UserModel = Depends(require()),
+) -> BrandingOut:
+    return BrandingOut(**await branding.get_branding(context.organization_id))
+
+
+@router.put("/branding", response_model=BrandingOut)
+async def put_branding(
+    body: BrandingIn,
+    request: Request,
+    context: AuthContext = Depends(get_auth_context),
+    _user: UserModel = Depends(require(Perm.ORG_MANAGE)),
+) -> BrandingOut:
+    _no_api_key(request, "change branding")
+    try:
+        return BrandingOut(
+            **await branding.save_branding(context.organization_id, body.model_dump())
+        )
+    except branding.WhiteLabelNotEnabled as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
+    except branding.BrandingError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+# ====================================================================== #
+# Public (no sign-in)
+# ====================================================================== #
+@public_router.get("/branding", response_model=BrandingOut)
+async def public_branding(
+    host: str | None = Query(None, max_length=253),
+    request: Request = None,
+) -> BrandingOut:
+    lookup = host or (request.headers.get("host") if request else None)
+    return BrandingOut(**await branding.public_branding_for_host(lookup))
+
+
+# Password reset by email (local sign-in only). Public: the emailed one-time
+# token is the credential; requests never reveal whether an email exists.
+@public_router.get(
+    "/password-reset",
+    response_model=PasswordResetAvailableOut,
+    dependencies=[Depends(require_local_auth)],
+)
+async def password_reset_available() -> PasswordResetAvailableOut:
+    return PasswordResetAvailableOut(available=account_emails.reset_available())
+
+
+@public_router.post(
+    "/password-reset/request", dependencies=[Depends(require_local_auth)]
+)
+async def password_reset_request(body: PasswordResetRequestIn) -> dict:
+    try:
+        await account_emails.request_reset(body.email)
+    except account_emails.ResetError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return {
+        "detail": "If that email has an account, a reset link is on its way. "
+        "It works for 30 minutes."
+    }
+
+
+@public_router.get(
+    "/password-reset/check",
+    response_model=PasswordResetAvailableOut,
+    dependencies=[Depends(require_local_auth)],
+)
+async def password_reset_check(
+    token: str = Query(..., max_length=200),
+) -> PasswordResetAvailableOut:
+    return PasswordResetAvailableOut(available=await account_emails.check_reset(token))
+
+
+@public_router.post(
+    "/password-reset/confirm", dependencies=[Depends(require_local_auth)]
+)
+async def password_reset_confirm(body: PasswordResetConfirmIn) -> dict:
+    try:
+        await account_emails.confirm_reset(body.token, body.password)
+    except account_emails.ResetError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return {"detail": "Password changed. Sign in with your new password."}
+
+
+@public_router.post("/razorpay/webhook")
+async def razorpay_webhook(
+    request: Request,
+    x_razorpay_signature: Annotated[str | None, Header()] = None,
+) -> dict:
+    raw = await request.body()
+    try:
+        event = json.loads(raw or b"{}")
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid JSON.")
+    try:
+        status = await billing.handle_webhook(raw, x_razorpay_signature or "", event)
+    except billing.BillingError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return {"status": status}
+
+
+# ====================================================================== #
+# Platform admin (superusers)
+# ====================================================================== #
+@admin_router.get("/customers", response_model=list[CustomerOut])
+async def admin_list_customers(
+    _user: UserModel = Depends(get_superuser),
+) -> list[CustomerOut]:
+    return [
+        CustomerOut(**c)
+        for c in await yvos_db.list_customers(
+            _month_start(), exclude_modes=billing.UNBILLED_MODES
+        )
+    ]
+
+
+@admin_router.get("/plans", response_model=list[PlanOut])
+async def admin_list_plans(_user: UserModel = Depends(get_superuser)) -> list[PlanOut]:
+    return [_plan_out(p) for p in await yvos_db.list_plans()]
+
+
+@admin_router.post("/plans", response_model=PlanOut)
+async def admin_create_plan(
+    body: PlanIn, _user: UserModel = Depends(get_superuser)
+) -> PlanOut:
+    return _plan_out(await yvos_db.save_plan(None, **body.model_dump()))
+
+
+@admin_router.put("/plans/{plan_id}", response_model=PlanOut)
+async def admin_update_plan(
+    plan_id: int, body: PlanIn, _user: UserModel = Depends(get_superuser)
+) -> PlanOut:
+    try:
+        return _plan_out(await yvos_db.save_plan(plan_id, **body.model_dump()))
+    except LookupError:
+        raise HTTPException(status_code=404, detail="Plan not found.")
+
+
+@admin_router.post(
+    "/customers/{organization_id}/billing", response_model=BillingAccountOut
+)
+async def admin_enable_billing(
+    organization_id: int,
+    body: EnableBillingIn,
+    user: UserModel = Depends(get_superuser),
+) -> BillingAccountOut:
+    try:
+        await billing.enable_billing(
+            organization_id, body.plan_id, body.opening_credit_paise, user.id
+        )
+    except billing.BillingError as exc:
+        raise _billing_error(exc)
+    return await _account_out(organization_id)
+
+
+@admin_router.put("/customers/{organization_id}/plan", response_model=BillingAccountOut)
+async def admin_change_plan(
+    organization_id: int, body: ChangePlanIn, _user: UserModel = Depends(get_superuser)
+) -> BillingAccountOut:
+    if await yvos_db.get_plan(body.plan_id) is None:
+        raise HTTPException(status_code=404, detail="Plan not found.")
+    if (
+        await yvos_db.update_billing_account(organization_id, plan_id=body.plan_id)
+        is None
+    ):
+        raise HTTPException(
+            status_code=404, detail="Billing is not on for this workspace."
+        )
+    return await _account_out(organization_id)
+
+
+@admin_router.post(
+    "/customers/{organization_id}/adjust", response_model=BillingAccountOut
+)
+async def admin_adjust_balance(
+    organization_id: int, body: AdjustIn, user: UserModel = Depends(get_superuser)
+) -> BillingAccountOut:
+    try:
+        await billing.adjust_balance(
+            organization_id, body.amount_paise, body.note, user.id
+        )
+    except billing.BillingError as exc:
+        raise _billing_error(exc)
+    return await _account_out(organization_id)
+
+
+@admin_router.get("/customers/{organization_id}/ledger", response_model=LedgerPage)
+async def admin_customer_ledger(
+    organization_id: int,
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+    _user: UserModel = Depends(get_superuser),
+) -> LedgerPage:
+    rows, total = await yvos_db.list_ledger(organization_id, limit, offset)
+    return LedgerPage(entries=[_ledger_out(r) for r in rows], total=total)
+
+
+@admin_router.get(
+    "/customers/{organization_id}/invoices", response_model=list[InvoiceOut]
+)
+async def admin_customer_invoices(
+    organization_id: int, _user: UserModel = Depends(get_superuser)
+) -> list[InvoiceOut]:
+    return [_invoice_out(i) for i in await yvos_db.list_invoices(organization_id)]
+
+
+@admin_router.get("/invoices/{invoice_id}", response_class=HTMLResponse)
+async def admin_invoice_html(
+    invoice_id: int, _user: UserModel = Depends(get_superuser)
+) -> HTMLResponse:
+    inv = await yvos_db.get_invoice(invoice_id, None)
+    if inv is None:
+        raise HTTPException(status_code=404, detail="Invoice not found.")
+    return HTMLResponse(render_invoice_html(inv))
+
+
+@admin_router.post("/billing/sweep")
+async def admin_run_sweep(_user: UserModel = Depends(get_superuser)) -> dict:
+    """Charge finished calls now instead of waiting for the next minute."""
+    return await billing.sweep()
+
+
+# ====================================================================== #
+# Platform admin panel (superusers)
+# ====================================================================== #
+async def _live_calls(organization_id: int | None = None) -> int | None:
+    """Live calls from Redis; None when Redis can't answer."""
+    from api.services.call_concurrency import call_concurrency
+
+    try:
+        if organization_id is None:
+            return await call_concurrency.get_fleet_active_calls()
+        return await call_concurrency.get_org_active_calls(organization_id)
+    except Exception:
+        return None
+
+
+@admin_router.get("/overview", response_model=PlatformOverviewOut)
+async def admin_overview(
+    _user: UserModel = Depends(get_superuser),
+) -> PlatformOverviewOut:
+    now = datetime.now(UTC)
+    today = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    data = await yvos_db.platform_overview(
+        today=today,
+        week=today - timedelta(days=6),
+        month=_month_start(),
+        days_back=today - timedelta(days=29),
+        exclude_modes=billing.UNBILLED_MODES,
+    )
+    calls = data.pop("calls")
+    # One entry per day for the last 30 days, zero where there were no calls.
+    by_day = {}
+    for d in data["daily"]:
+        key = d["day"].date() if isinstance(d["day"], datetime) else d["day"]
+        by_day[str(key)[:10]] = d
+    data["daily"] = [
+        {
+            "day": key,
+            "calls": by_day.get(key, {}).get("calls", 0),
+            "seconds": by_day.get(key, {}).get("seconds", 0),
+        }
+        for key in (
+            (today - timedelta(days=offset)).date().isoformat()
+            for offset in range(29, -1, -1)
+        )
+    ]
+    return PlatformOverviewOut(
+        **data,
+        live_calls=await _live_calls(),
+        calls_today=PeriodCalls(**calls["today"]),
+        calls_week=PeriodCalls(**calls["week"]),
+        calls_month=PeriodCalls(**calls["month"]),
+    )
+
+
+@admin_router.get("/users", response_model=PlatformUserPage)
+async def admin_users(
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+    search: str | None = Query(None, max_length=200),
+    organization_id: int | None = Query(None, description="Only this customer's users"),
+    role: str | None = Query(None, max_length=32),
+    _user: UserModel = Depends(get_superuser),
+) -> PlatformUserPage:
+    users, total = await yvos_db.list_platform_users(
+        limit, offset, search, organization_id=organization_id, role=role
+    )
+    return PlatformUserPage(users=[PlatformUserOut(**u) for u in users], total=total)
+
+
+@admin_router.post("/users/{user_id}/login-as", response_model=LoginAsOut)
+async def admin_login_as(
+    user_id: int, admin: UserModel = Depends(get_superuser)
+) -> LoginAsOut:
+    """Open a 2-hour session as this user (local sign-in only; logged)."""
+    try:
+        return LoginAsOut(**await login_as.login_as(admin, user_id))
+    except login_as.LoginAsError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.detail)
+
+
+@admin_router.get("/customers/{organization_id}", response_model=WorkspaceDetailOut)
+async def admin_workspace_detail(
+    organization_id: int, _user: UserModel = Depends(get_superuser)
+) -> WorkspaceDetailOut:
+    detail = await yvos_db.workspace_detail(
+        organization_id, _month_start(), exclude_modes=billing.UNBILLED_MODES
+    )
+    if detail is None:
+        raise HTTPException(status_code=404, detail="Workspace not found.")
+    settings = await yvos_db.get_org_settings(organization_id)
+    return WorkspaceDetailOut(
+        **detail,
+        live_calls=await _live_calls(organization_id),
+        suspended=bool(settings and settings.suspended_at),
+        suspended_at=settings.suspended_at if settings else None,
+        suspended_reason=settings.suspended_reason if settings else None,
+        billing=await _account_out(organization_id),
+        branding=BrandingOut(**await branding.get_branding(organization_id)),
+    )
+
+
+@admin_router.post(
+    "/customers/{organization_id}/suspend", response_model=WorkspaceDetailOut
+)
+async def admin_suspend_workspace(
+    organization_id: int, body: SuspendIn, user: UserModel = Depends(get_superuser)
+) -> WorkspaceDetailOut:
+    try:
+        await suspension.suspend(organization_id, body.reason.strip(), user.id)
+    except suspension.SuspensionError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    return await admin_workspace_detail(organization_id, user)
+
+
+@admin_router.post(
+    "/customers/{organization_id}/unsuspend", response_model=WorkspaceDetailOut
+)
+async def admin_unsuspend_workspace(
+    organization_id: int, user: UserModel = Depends(get_superuser)
+) -> WorkspaceDetailOut:
+    await suspension.unsuspend(organization_id)
+    return await admin_workspace_detail(organization_id, user)
+
+
+@admin_router.put(
+    "/customers/{organization_id}/white-label", response_model=WorkspaceDetailOut
+)
+async def admin_set_white_label(
+    organization_id: int, body: WhiteLabelIn, user: UserModel = Depends(get_superuser)
+) -> WorkspaceDetailOut:
+    """Turn white-label on or off for one workspace (a paid extra)."""
+    if await yvos_db.workspace_detail(organization_id, _month_start()) is None:
+        raise HTTPException(status_code=404, detail="Workspace not found.")
+    await branding.set_enabled(organization_id, body.enabled)
+    return await admin_workspace_detail(organization_id, user)
+
+
+@admin_router.get("/system", response_model=SystemStatusOut)
+async def admin_system(_user: UserModel = Depends(get_superuser)) -> SystemStatusOut:
+    from api.constants import APP_VERSION, DEPLOYMENT_MODE
+
+    checks: list[SystemCheck] = []
+    try:
+        await yvos_db.ping()
+        checks.append(SystemCheck(name="Database", ok=True))
+    except Exception as exc:  # pragma: no cover - depends on infra
+        checks.append(SystemCheck(name="Database", ok=False, detail=type(exc).__name__))
+    live = await _live_calls()
+    checks.append(
+        SystemCheck(
+            name="Redis (live calls)",
+            ok=live is not None,
+            detail=f"{live} live calls" if live is not None else "not reachable",
+        )
+    )
+    return SystemStatusOut(
+        version=APP_VERSION,
+        deployment_mode=DEPLOYMENT_MODE,
+        checks=checks,
+        online_payments=config.razorpay_configured(),
+        billing_seller_configured=bool(config.seller().get("gstin")),
+    )

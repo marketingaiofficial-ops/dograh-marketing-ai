@@ -109,6 +109,16 @@ export type AriConfigurationRequest = {
 };
 
 /**
+ * AcceptInvitationRequest
+ */
+export type AcceptInvitationRequest = {
+    /**
+     * Token
+     */
+    token: string;
+};
+
+/**
  * AccessContextResponse
  *
  * Everything the UI needs to decide what to show the signed-in user.
@@ -281,6 +291,20 @@ export type ActiveCallsResponse = {
 };
 
 /**
+ * AdjustIn
+ */
+export type AdjustIn = {
+    /**
+     * Amount Paise
+     */
+    amount_paise: number;
+    /**
+     * Note
+     */
+    note: string;
+};
+
+/**
  * AmbientNoiseConfigurationDefaults
  */
 export type AmbientNoiseConfigurationDefaults = {
@@ -443,6 +467,62 @@ export type BatchRecordingUploadResponseSchema = {
 };
 
 /**
+ * BillingAccountOut
+ */
+export type BillingAccountOut = {
+    /**
+     * Enabled
+     */
+    enabled: boolean;
+    /**
+     * Balance Paise
+     */
+    balance_paise?: number | null;
+    /**
+     * Low Balance Paise
+     */
+    low_balance_paise?: number | null;
+    /**
+     * Paused
+     */
+    paused?: boolean;
+    plan?: PlanOut | null;
+    /**
+     * Billing Name
+     */
+    billing_name?: string | null;
+    /**
+     * Billing Email
+     */
+    billing_email?: string | null;
+    /**
+     * Gstin
+     */
+    gstin?: string | null;
+    /**
+     * Billing Address
+     */
+    billing_address?: string | null;
+    /**
+     * State Code
+     */
+    state_code?: string | null;
+    usage_this_month?: UsageSummary | null;
+    /**
+     * Online Payments
+     */
+    online_payments?: boolean;
+    /**
+     * Min Topup Paise
+     */
+    min_topup_paise?: number;
+    /**
+     * Gst Rate Bps
+     */
+    gst_rate_bps?: number;
+};
+
+/**
  * BillingPaymentResponse
  */
 export type BillingPaymentResponse = {
@@ -487,6 +567,36 @@ export type BillingPaymentsResponse = {
 };
 
 /**
+ * BillingProfileIn
+ */
+export type BillingProfileIn = {
+    /**
+     * Billing Name
+     */
+    billing_name?: string | null;
+    /**
+     * Billing Email
+     */
+    billing_email?: string | null;
+    /**
+     * Gstin
+     */
+    gstin?: string | null;
+    /**
+     * Billing Address
+     */
+    billing_address?: string | null;
+    /**
+     * State Code
+     */
+    state_code?: string | null;
+    /**
+     * Low Balance Paise
+     */
+    low_balance_paise?: number | null;
+};
+
+/**
  * Body_transcribe_audio_api_v1_workflow_recordings_transcribe_post
  */
 export type BodyTranscribeAudioApiV1WorkflowRecordingsTranscribePost = {
@@ -498,6 +608,70 @@ export type BodyTranscribeAudioApiV1WorkflowRecordingsTranscribePost = {
      * Language
      */
     language?: string;
+};
+
+/**
+ * BrandingIn
+ */
+export type BrandingIn = {
+    /**
+     * Brand Name
+     */
+    brand_name?: string | null;
+    /**
+     * Logo Url
+     */
+    logo_url?: string | null;
+    /**
+     * Primary Color
+     */
+    primary_color?: string | null;
+    /**
+     * Support Email
+     */
+    support_email?: string | null;
+    /**
+     * Hide Powered By
+     */
+    hide_powered_by?: boolean;
+    /**
+     * Custom Domain
+     */
+    custom_domain?: string | null;
+};
+
+/**
+ * BrandingOut
+ */
+export type BrandingOut = {
+    /**
+     * Brand Name
+     */
+    brand_name?: string | null;
+    /**
+     * Logo Url
+     */
+    logo_url?: string | null;
+    /**
+     * Primary Color
+     */
+    primary_color?: string | null;
+    /**
+     * Support Email
+     */
+    support_email?: string | null;
+    /**
+     * Hide Powered By
+     */
+    hide_powered_by?: boolean;
+    /**
+     * Custom Domain
+     */
+    custom_domain?: string | null;
+    /**
+     * White Label Enabled
+     */
+    white_label_enabled?: boolean;
 };
 
 /**
@@ -1458,6 +1632,16 @@ export type ChangePasswordRequest = {
 };
 
 /**
+ * ChangePlanIn
+ */
+export type ChangePlanIn = {
+    /**
+     * Plan Id
+     */
+    plan_id: number;
+};
+
+/**
  * ChunkResponseSchema
  *
  * Response schema for a document chunk.
@@ -1811,6 +1995,20 @@ export type CreateFolderRequest = {
 };
 
 /**
+ * CreateInvitationRequest
+ */
+export type CreateInvitationRequest = {
+    /**
+     * Email
+     */
+    email: string;
+    /**
+     * Role
+     */
+    role: string;
+};
+
+/**
  * CreateServiceKeyRequest
  */
 export type CreateServiceKeyRequest = {
@@ -2019,6 +2217,16 @@ export type CreateWorkflowTemplateRequest = {
 };
 
 /**
+ * CreateWorkspaceRequest
+ */
+export type CreateWorkspaceRequest = {
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
  * CreatedByResponse
  *
  * Response schema for the user who created a tool.
@@ -2032,6 +2240,48 @@ export type CreatedByResponse = {
      * Provider Id
      */
     provider_id: string;
+};
+
+/**
+ * CreatedInvitationResponse
+ */
+export type CreatedInvitationResponse = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Email
+     */
+    email: string;
+    /**
+     * Role
+     */
+    role: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Expires At
+     */
+    expires_at: string;
+    /**
+     * Invited By Email
+     */
+    invited_by_email?: string | null;
+    /**
+     * Delivery
+     */
+    delivery: 'email' | 'link';
+    /**
+     * Token
+     */
+    token?: string | null;
+    /**
+     * Accept Path
+     */
+    accept_path?: string | null;
 };
 
 /**
@@ -2098,6 +2348,98 @@ export type CurrentUsageResponse = {
      * Price Per Second Usd
      */
     price_per_second_usd?: number | null;
+};
+
+/**
+ * CustomerOut
+ */
+export type CustomerOut = {
+    /**
+     * Organization Id
+     */
+    organization_id: number;
+    /**
+     * Name
+     */
+    name?: string | null;
+    /**
+     * Created At
+     */
+    created_at?: string | null;
+    /**
+     * Deleted
+     */
+    deleted?: boolean;
+    /**
+     * Owner Email
+     */
+    owner_email?: string | null;
+    /**
+     * Members
+     */
+    members?: number;
+    /**
+     * Billing Enabled
+     */
+    billing_enabled?: boolean;
+    /**
+     * Plan Id
+     */
+    plan_id?: number | null;
+    /**
+     * Plan Name
+     */
+    plan_name?: string | null;
+    /**
+     * Balance Paise
+     */
+    balance_paise?: number | null;
+    /**
+     * Paused
+     */
+    paused?: boolean;
+    /**
+     * Suspended
+     */
+    suspended?: boolean;
+    /**
+     * White Label
+     */
+    white_label?: boolean;
+    /**
+     * Calls This Period
+     */
+    calls_this_period?: number;
+    /**
+     * Billed Seconds This Period
+     */
+    billed_seconds_this_period?: number;
+    /**
+     * Spent Paise This Period
+     */
+    spent_paise_this_period?: number;
+    /**
+     * Last Call At
+     */
+    last_call_at?: string | null;
+};
+
+/**
+ * DailyCalls
+ */
+export type DailyCalls = {
+    /**
+     * Day
+     */
+    day: string;
+    /**
+     * Calls
+     */
+    calls: number;
+    /**
+     * Seconds
+     */
+    seconds: number;
 };
 
 /**
@@ -2817,6 +3159,20 @@ export type EmbedTokenResponse = {
 };
 
 /**
+ * EnableBillingIn
+ */
+export type EnableBillingIn = {
+    /**
+     * Plan Id
+     */
+    plan_id?: number | null;
+    /**
+     * Opening Credit Paise
+     */
+    opening_credit_paise?: number | null;
+};
+
+/**
  * EndCallConfig
  *
  * Configuration for End Call tools.
@@ -3395,6 +3751,151 @@ export type InitiateCallRequest = {
 };
 
 /**
+ * InvitationDeliveryResponse
+ *
+ * How new invitations reach people: by email, or a link to send.
+ */
+export type InvitationDeliveryResponse = {
+    /**
+     * Delivery
+     */
+    delivery: string;
+};
+
+/**
+ * InvitationLookupResponse
+ */
+export type InvitationLookupResponse = {
+    /**
+     * Workspace Name
+     */
+    workspace_name: string;
+    /**
+     * Email
+     */
+    email: string;
+    /**
+     * Role
+     */
+    role: string;
+    /**
+     * Invited By Email
+     */
+    invited_by_email?: string | null;
+    /**
+     * Account Exists
+     */
+    account_exists: boolean;
+};
+
+/**
+ * InvitationResponse
+ */
+export type InvitationResponse = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Email
+     */
+    email: string;
+    /**
+     * Role
+     */
+    role: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Expires At
+     */
+    expires_at: string;
+    /**
+     * Invited By Email
+     */
+    invited_by_email?: string | null;
+};
+
+/**
+ * InvitationSignupRequest
+ */
+export type InvitationSignupRequest = {
+    /**
+     * Token
+     */
+    token: string;
+    /**
+     * Password
+     */
+    password: string;
+    /**
+     * Name
+     */
+    name?: string | null;
+};
+
+/**
+ * InvitationSignupResponse
+ */
+export type InvitationSignupResponse = {
+    /**
+     * Token
+     */
+    token: string;
+    user: UserResponse;
+};
+
+/**
+ * InvitationsResponse
+ */
+export type InvitationsResponse = {
+    /**
+     * Invitations
+     */
+    invitations: Array<InvitationResponse>;
+};
+
+/**
+ * InvoiceOut
+ */
+export type InvoiceOut = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Number
+     */
+    number: string;
+    /**
+     * Issued At
+     */
+    issued_at?: string | null;
+    /**
+     * Taxable Paise
+     */
+    taxable_paise: number;
+    /**
+     * Cgst Paise
+     */
+    cgst_paise: number;
+    /**
+     * Sgst Paise
+     */
+    sgst_paise: number;
+    /**
+     * Igst Paise
+     */
+    igst_paise: number;
+    /**
+     * Total Paise
+     */
+    total_paise: number;
+};
+
+/**
  * ItemKind
  */
 export type ItemKind = 'node' | 'edge' | 'workflow';
@@ -3473,6 +3974,58 @@ export type LastCampaignSettingsResponse = {
 };
 
 /**
+ * LedgerEntryOut
+ */
+export type LedgerEntryOut = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Kind
+     */
+    kind: string;
+    /**
+     * Amount Paise
+     */
+    amount_paise: number;
+    /**
+     * Balance After Paise
+     */
+    balance_after_paise: number;
+    /**
+     * Workflow Run Id
+     */
+    workflow_run_id?: number | null;
+    /**
+     * Billed Seconds
+     */
+    billed_seconds?: number | null;
+    /**
+     * Description
+     */
+    description?: string | null;
+    /**
+     * Created At
+     */
+    created_at?: string | null;
+};
+
+/**
+ * LedgerPage
+ */
+export type LedgerPage = {
+    /**
+     * Entries
+     */
+    entries: Array<LedgerEntryOut>;
+    /**
+     * Total
+     */
+    total: number;
+};
+
+/**
  * LicenseSummary
  */
 export type LicenseSummary = {
@@ -3488,6 +4041,39 @@ export type LicenseSummary = {
      * Grace Ends At
      */
     grace_ends_at?: string | null;
+};
+
+/**
+ * LoginAsOut
+ */
+export type LoginAsOut = {
+    /**
+     * Token
+     */
+    token: string;
+    /**
+     * Expires In
+     */
+    expires_in: number;
+    user: LoginAsUserOut;
+};
+
+/**
+ * LoginAsUserOut
+ */
+export type LoginAsUserOut = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Email
+     */
+    email?: string | null;
+    /**
+     * Organization Id
+     */
+    organization_id?: number | null;
 };
 
 /**
@@ -4321,6 +4907,54 @@ export type OrganizationPreferencesResponse = {
 };
 
 /**
+ * PasswordResetAvailableOut
+ */
+export type PasswordResetAvailableOut = {
+    /**
+     * Available
+     */
+    available: boolean;
+};
+
+/**
+ * PasswordResetConfirmIn
+ */
+export type PasswordResetConfirmIn = {
+    /**
+     * Token
+     */
+    token: string;
+    /**
+     * Password
+     */
+    password: string;
+};
+
+/**
+ * PasswordResetRequestIn
+ */
+export type PasswordResetRequestIn = {
+    /**
+     * Email
+     */
+    email: string;
+};
+
+/**
+ * PeriodCalls
+ */
+export type PeriodCalls = {
+    /**
+     * Calls
+     */
+    calls: number;
+    /**
+     * Seconds
+     */
+    seconds: number;
+};
+
+/**
  * PhoneNumberCreateRequest
  *
  * Create a new phone number under a telephony configuration.
@@ -4531,6 +5165,193 @@ export type PhoneNumberUpdateRequest = {
     extra_metadata?: {
         [key: string]: unknown;
     } | null;
+};
+
+/**
+ * PlanIn
+ */
+export type PlanIn = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Description
+     */
+    description?: string | null;
+    /**
+     * Price Per Minute Paise
+     */
+    price_per_minute_paise: number;
+    /**
+     * Billing Increment Seconds
+     */
+    billing_increment_seconds?: number;
+    /**
+     * Is Default
+     */
+    is_default?: boolean;
+    /**
+     * Is Active
+     */
+    is_active?: boolean;
+};
+
+/**
+ * PlanOut
+ */
+export type PlanOut = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Description
+     */
+    description?: string | null;
+    /**
+     * Price Per Minute Paise
+     */
+    price_per_minute_paise: number;
+    /**
+     * Billing Increment Seconds
+     */
+    billing_increment_seconds: number;
+    /**
+     * Is Default
+     */
+    is_default: boolean;
+    /**
+     * Is Active
+     */
+    is_active: boolean;
+};
+
+/**
+ * PlatformOverviewOut
+ */
+export type PlatformOverviewOut = {
+    /**
+     * Workspaces
+     */
+    workspaces: number;
+    /**
+     * Users
+     */
+    users: number;
+    /**
+     * New Users This Month
+     */
+    new_users_this_month: number;
+    /**
+     * New Workspaces This Month
+     */
+    new_workspaces_this_month: number;
+    /**
+     * Live Calls
+     */
+    live_calls?: number | null;
+    calls_today: PeriodCalls;
+    calls_week: PeriodCalls;
+    calls_month: PeriodCalls;
+    /**
+     * Daily
+     */
+    daily: Array<DailyCalls>;
+    /**
+     * Billing Enabled
+     */
+    billing_enabled: number;
+    /**
+     * Wallet Total Paise
+     */
+    wallet_total_paise: number;
+    /**
+     * Paused
+     */
+    paused: number;
+    /**
+     * Low Balance
+     */
+    low_balance: number;
+    /**
+     * Suspended
+     */
+    suspended: number;
+    /**
+     * Topups This Month Paise
+     */
+    topups_this_month_paise: number;
+    /**
+     * Charged This Month Paise
+     */
+    charged_this_month_paise: number;
+    /**
+     * Invoiced This Month Paise
+     */
+    invoiced_this_month_paise: number;
+};
+
+/**
+ * PlatformUserOut
+ */
+export type PlatformUserOut = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Email
+     */
+    email?: string | null;
+    /**
+     * Created At
+     */
+    created_at?: string | null;
+    /**
+     * Is Superuser
+     */
+    is_superuser?: boolean;
+    /**
+     * Workspaces
+     */
+    workspaces: Array<PlatformUserWorkspace>;
+};
+
+/**
+ * PlatformUserPage
+ */
+export type PlatformUserPage = {
+    /**
+     * Users
+     */
+    users: Array<PlatformUserOut>;
+    /**
+     * Total
+     */
+    total: number;
+};
+
+/**
+ * PlatformUserWorkspace
+ */
+export type PlatformUserWorkspace = {
+    /**
+     * Organization Id
+     */
+    organization_id: number;
+    /**
+     * Name
+     */
+    name?: string | null;
+    /**
+     * Role
+     */
+    role?: string | null;
 };
 
 /**
@@ -5866,6 +6687,16 @@ export type SuperuserWorkflowRunsListResponse = {
 };
 
 /**
+ * SuspendIn
+ */
+export type SuspendIn = {
+    /**
+     * Reason
+     */
+    reason: string;
+};
+
+/**
  * SwitchWorkspaceRequest
  */
 export type SwitchWorkspaceRequest = {
@@ -5873,6 +6704,50 @@ export type SwitchWorkspaceRequest = {
      * Organization Id
      */
     organization_id: number;
+};
+
+/**
+ * SystemCheck
+ */
+export type SystemCheck = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Ok
+     */
+    ok: boolean;
+    /**
+     * Detail
+     */
+    detail?: string | null;
+};
+
+/**
+ * SystemStatusOut
+ */
+export type SystemStatusOut = {
+    /**
+     * Version
+     */
+    version: string;
+    /**
+     * Deployment Mode
+     */
+    deployment_mode: string;
+    /**
+     * Checks
+     */
+    checks: Array<SystemCheck>;
+    /**
+     * Online Payments
+     */
+    online_payments: boolean;
+    /**
+     * Billing Seller Configured
+     */
+    billing_seller_configured: boolean;
 };
 
 /**
@@ -6703,6 +7578,87 @@ export type ToolTestResponse = {
 };
 
 /**
+ * TopupConfirmIn
+ */
+export type TopupConfirmIn = {
+    /**
+     * Razorpay Order Id
+     */
+    razorpay_order_id: string;
+    /**
+     * Razorpay Payment Id
+     */
+    razorpay_payment_id: string;
+    /**
+     * Razorpay Signature
+     */
+    razorpay_signature: string;
+};
+
+/**
+ * TopupConfirmOut
+ */
+export type TopupConfirmOut = {
+    /**
+     * Balance Paise
+     */
+    balance_paise: number;
+    invoice?: InvoiceOut | null;
+};
+
+/**
+ * TopupIn
+ */
+export type TopupIn = {
+    /**
+     * Amount Paise
+     */
+    amount_paise: number;
+};
+
+/**
+ * TopupOrderOut
+ */
+export type TopupOrderOut = {
+    /**
+     * Key Id
+     */
+    key_id: string;
+    /**
+     * Razorpay Order Id
+     */
+    razorpay_order_id: string;
+    /**
+     * Amount Paise
+     */
+    amount_paise: number;
+    /**
+     * Gst Paise
+     */
+    gst_paise: number;
+    /**
+     * Total Paise
+     */
+    total_paise: number;
+    /**
+     * Currency
+     */
+    currency: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Prefill Email
+     */
+    prefill_email?: string | null;
+    /**
+     * Prefill Name
+     */
+    prefill_name?: string | null;
+};
+
+/**
  * TrafficDefinitionStats
  */
 export type TrafficDefinitionStats = {
@@ -7252,6 +8208,16 @@ export type UpdateFolderRequest = {
 };
 
 /**
+ * UpdateMemberRoleRequest
+ */
+export type UpdateMemberRoleRequest = {
+    /**
+     * Role
+     */
+    role: string;
+};
+
+/**
  * UpdateToolRequest
  *
  * Request schema for updating a reusable tool.
@@ -7390,6 +8356,24 @@ export type UsageHistoryResponse = {
      * Total Pages
      */
     total_pages: number;
+};
+
+/**
+ * UsageSummary
+ */
+export type UsageSummary = {
+    /**
+     * Calls
+     */
+    calls: number;
+    /**
+     * Seconds
+     */
+    seconds: number;
+    /**
+     * Spent Paise
+     */
+    spent_paise: number;
 };
 
 /**
@@ -7778,6 +8762,16 @@ export type WhatsAppConfigurationRequest = {
      * App secret used to verify webhook signatures
      */
     app_secret: string;
+};
+
+/**
+ * WhiteLabelIn
+ */
+export type WhiteLabelIn = {
+    /**
+     * Enabled
+     */
+    enabled: boolean;
 };
 
 /**
@@ -8679,6 +9673,118 @@ export type WorkflowVersionSummaryResponse = {
      * Published At
      */
     published_at: string | null;
+};
+
+/**
+ * WorkspaceCallOut
+ */
+export type WorkspaceCallOut = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Workflow Id
+     */
+    workflow_id: number;
+    /**
+     * Agent
+     */
+    agent?: string | null;
+    /**
+     * Mode
+     */
+    mode?: string | null;
+    /**
+     * Created At
+     */
+    created_at?: string | null;
+    /**
+     * Seconds
+     */
+    seconds?: number;
+};
+
+/**
+ * WorkspaceDetailOut
+ */
+export type WorkspaceDetailOut = {
+    /**
+     * Organization Id
+     */
+    organization_id: number;
+    /**
+     * Name
+     */
+    name?: string | null;
+    /**
+     * Created At
+     */
+    created_at?: string | null;
+    /**
+     * Deleted
+     */
+    deleted?: boolean;
+    /**
+     * Members
+     */
+    members: Array<WorkspaceMemberOut>;
+    /**
+     * Agents
+     */
+    agents: number;
+    /**
+     * Api Keys
+     */
+    api_keys: number;
+    /**
+     * Calls Total
+     */
+    calls_total: number;
+    /**
+     * Calls This Month
+     */
+    calls_this_month: number;
+    /**
+     * Live Calls
+     */
+    live_calls?: number | null;
+    /**
+     * Recent Calls
+     */
+    recent_calls: Array<WorkspaceCallOut>;
+    /**
+     * Suspended
+     */
+    suspended?: boolean;
+    /**
+     * Suspended At
+     */
+    suspended_at?: string | null;
+    /**
+     * Suspended Reason
+     */
+    suspended_reason?: string | null;
+    billing: BillingAccountOut;
+    branding: BrandingOut;
+};
+
+/**
+ * WorkspaceMemberOut
+ */
+export type WorkspaceMemberOut = {
+    /**
+     * User Id
+     */
+    user_id: number;
+    /**
+     * Email
+     */
+    email?: string | null;
+    /**
+     * Role
+     */
+    role?: string | null;
 };
 
 /**
@@ -19111,6 +20217,1847 @@ export type SkipProfileApiV1WorkspaceProfileSkipPostResponses = {
 };
 
 export type SkipProfileApiV1WorkspaceProfileSkipPostResponse = SkipProfileApiV1WorkspaceProfileSkipPostResponses[keyof SkipProfileApiV1WorkspaceProfileSkipPostResponses];
+
+export type GetBillingAccountApiV1YvosBillingAccountGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/yvos/billing/account';
+};
+
+export type GetBillingAccountApiV1YvosBillingAccountGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetBillingAccountApiV1YvosBillingAccountGetError = GetBillingAccountApiV1YvosBillingAccountGetErrors[keyof GetBillingAccountApiV1YvosBillingAccountGetErrors];
+
+export type GetBillingAccountApiV1YvosBillingAccountGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: BillingAccountOut;
+};
+
+export type GetBillingAccountApiV1YvosBillingAccountGetResponse = GetBillingAccountApiV1YvosBillingAccountGetResponses[keyof GetBillingAccountApiV1YvosBillingAccountGetResponses];
+
+export type UpdateBillingProfileApiV1YvosBillingProfilePutData = {
+    body: BillingProfileIn;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/yvos/billing/profile';
+};
+
+export type UpdateBillingProfileApiV1YvosBillingProfilePutErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UpdateBillingProfileApiV1YvosBillingProfilePutError = UpdateBillingProfileApiV1YvosBillingProfilePutErrors[keyof UpdateBillingProfileApiV1YvosBillingProfilePutErrors];
+
+export type UpdateBillingProfileApiV1YvosBillingProfilePutResponses = {
+    /**
+     * Successful Response
+     */
+    200: BillingAccountOut;
+};
+
+export type UpdateBillingProfileApiV1YvosBillingProfilePutResponse = UpdateBillingProfileApiV1YvosBillingProfilePutResponses[keyof UpdateBillingProfileApiV1YvosBillingProfilePutResponses];
+
+export type GetLedgerApiV1YvosBillingLedgerGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: {
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Offset
+         */
+        offset?: number;
+    };
+    url: '/api/v1/yvos/billing/ledger';
+};
+
+export type GetLedgerApiV1YvosBillingLedgerGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetLedgerApiV1YvosBillingLedgerGetError = GetLedgerApiV1YvosBillingLedgerGetErrors[keyof GetLedgerApiV1YvosBillingLedgerGetErrors];
+
+export type GetLedgerApiV1YvosBillingLedgerGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: LedgerPage;
+};
+
+export type GetLedgerApiV1YvosBillingLedgerGetResponse = GetLedgerApiV1YvosBillingLedgerGetResponses[keyof GetLedgerApiV1YvosBillingLedgerGetResponses];
+
+export type ListPublicPlansApiV1YvosBillingPlansGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/yvos/billing/plans';
+};
+
+export type ListPublicPlansApiV1YvosBillingPlansGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListPublicPlansApiV1YvosBillingPlansGetError = ListPublicPlansApiV1YvosBillingPlansGetErrors[keyof ListPublicPlansApiV1YvosBillingPlansGetErrors];
+
+export type ListPublicPlansApiV1YvosBillingPlansGetResponses = {
+    /**
+     * Response List Public Plans Api V1 Yvos Billing Plans Get
+     *
+     * Successful Response
+     */
+    200: Array<PlanOut>;
+};
+
+export type ListPublicPlansApiV1YvosBillingPlansGetResponse = ListPublicPlansApiV1YvosBillingPlansGetResponses[keyof ListPublicPlansApiV1YvosBillingPlansGetResponses];
+
+export type StartTopupApiV1YvosBillingTopupPostData = {
+    body: TopupIn;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/yvos/billing/topup';
+};
+
+export type StartTopupApiV1YvosBillingTopupPostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type StartTopupApiV1YvosBillingTopupPostError = StartTopupApiV1YvosBillingTopupPostErrors[keyof StartTopupApiV1YvosBillingTopupPostErrors];
+
+export type StartTopupApiV1YvosBillingTopupPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: TopupOrderOut;
+};
+
+export type StartTopupApiV1YvosBillingTopupPostResponse = StartTopupApiV1YvosBillingTopupPostResponses[keyof StartTopupApiV1YvosBillingTopupPostResponses];
+
+export type ConfirmTopupApiV1YvosBillingTopupConfirmPostData = {
+    body: TopupConfirmIn;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/yvos/billing/topup/confirm';
+};
+
+export type ConfirmTopupApiV1YvosBillingTopupConfirmPostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ConfirmTopupApiV1YvosBillingTopupConfirmPostError = ConfirmTopupApiV1YvosBillingTopupConfirmPostErrors[keyof ConfirmTopupApiV1YvosBillingTopupConfirmPostErrors];
+
+export type ConfirmTopupApiV1YvosBillingTopupConfirmPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: TopupConfirmOut;
+};
+
+export type ConfirmTopupApiV1YvosBillingTopupConfirmPostResponse = ConfirmTopupApiV1YvosBillingTopupConfirmPostResponses[keyof ConfirmTopupApiV1YvosBillingTopupConfirmPostResponses];
+
+export type ListInvoicesApiV1YvosBillingInvoicesGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/yvos/billing/invoices';
+};
+
+export type ListInvoicesApiV1YvosBillingInvoicesGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListInvoicesApiV1YvosBillingInvoicesGetError = ListInvoicesApiV1YvosBillingInvoicesGetErrors[keyof ListInvoicesApiV1YvosBillingInvoicesGetErrors];
+
+export type ListInvoicesApiV1YvosBillingInvoicesGetResponses = {
+    /**
+     * Response List Invoices Api V1 Yvos Billing Invoices Get
+     *
+     * Successful Response
+     */
+    200: Array<InvoiceOut>;
+};
+
+export type ListInvoicesApiV1YvosBillingInvoicesGetResponse = ListInvoicesApiV1YvosBillingInvoicesGetResponses[keyof ListInvoicesApiV1YvosBillingInvoicesGetResponses];
+
+export type GetInvoiceHtmlApiV1YvosBillingInvoicesInvoiceIdGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Invoice Id
+         */
+        invoice_id: number;
+    };
+    query?: never;
+    url: '/api/v1/yvos/billing/invoices/{invoice_id}';
+};
+
+export type GetInvoiceHtmlApiV1YvosBillingInvoicesInvoiceIdGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetInvoiceHtmlApiV1YvosBillingInvoicesInvoiceIdGetError = GetInvoiceHtmlApiV1YvosBillingInvoicesInvoiceIdGetErrors[keyof GetInvoiceHtmlApiV1YvosBillingInvoicesInvoiceIdGetErrors];
+
+export type GetInvoiceHtmlApiV1YvosBillingInvoicesInvoiceIdGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: string;
+};
+
+export type GetInvoiceHtmlApiV1YvosBillingInvoicesInvoiceIdGetResponse = GetInvoiceHtmlApiV1YvosBillingInvoicesInvoiceIdGetResponses[keyof GetInvoiceHtmlApiV1YvosBillingInvoicesInvoiceIdGetResponses];
+
+export type DeleteCallApiV1YvosCallsWorkflowRunIdDeleteData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Workflow Run Id
+         */
+        workflow_run_id: number;
+    };
+    query?: never;
+    url: '/api/v1/yvos/calls/{workflow_run_id}';
+};
+
+export type DeleteCallApiV1YvosCallsWorkflowRunIdDeleteErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteCallApiV1YvosCallsWorkflowRunIdDeleteError = DeleteCallApiV1YvosCallsWorkflowRunIdDeleteErrors[keyof DeleteCallApiV1YvosCallsWorkflowRunIdDeleteErrors];
+
+export type DeleteCallApiV1YvosCallsWorkflowRunIdDeleteResponses = {
+    /**
+     * Response Delete Call Api V1 Yvos Calls  Workflow Run Id  Delete
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type DeleteCallApiV1YvosCallsWorkflowRunIdDeleteResponse = DeleteCallApiV1YvosCallsWorkflowRunIdDeleteResponses[keyof DeleteCallApiV1YvosCallsWorkflowRunIdDeleteResponses];
+
+export type GetBrandingApiV1YvosBrandingGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/yvos/branding';
+};
+
+export type GetBrandingApiV1YvosBrandingGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetBrandingApiV1YvosBrandingGetError = GetBrandingApiV1YvosBrandingGetErrors[keyof GetBrandingApiV1YvosBrandingGetErrors];
+
+export type GetBrandingApiV1YvosBrandingGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: BrandingOut;
+};
+
+export type GetBrandingApiV1YvosBrandingGetResponse = GetBrandingApiV1YvosBrandingGetResponses[keyof GetBrandingApiV1YvosBrandingGetResponses];
+
+export type PutBrandingApiV1YvosBrandingPutData = {
+    body: BrandingIn;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/yvos/branding';
+};
+
+export type PutBrandingApiV1YvosBrandingPutErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PutBrandingApiV1YvosBrandingPutError = PutBrandingApiV1YvosBrandingPutErrors[keyof PutBrandingApiV1YvosBrandingPutErrors];
+
+export type PutBrandingApiV1YvosBrandingPutResponses = {
+    /**
+     * Successful Response
+     */
+    200: BrandingOut;
+};
+
+export type PutBrandingApiV1YvosBrandingPutResponse = PutBrandingApiV1YvosBrandingPutResponses[keyof PutBrandingApiV1YvosBrandingPutResponses];
+
+export type AdminListCustomersApiV1YvosAdminCustomersGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/yvos/admin/customers';
+};
+
+export type AdminListCustomersApiV1YvosAdminCustomersGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AdminListCustomersApiV1YvosAdminCustomersGetError = AdminListCustomersApiV1YvosAdminCustomersGetErrors[keyof AdminListCustomersApiV1YvosAdminCustomersGetErrors];
+
+export type AdminListCustomersApiV1YvosAdminCustomersGetResponses = {
+    /**
+     * Response Admin List Customers Api V1 Yvos Admin Customers Get
+     *
+     * Successful Response
+     */
+    200: Array<CustomerOut>;
+};
+
+export type AdminListCustomersApiV1YvosAdminCustomersGetResponse = AdminListCustomersApiV1YvosAdminCustomersGetResponses[keyof AdminListCustomersApiV1YvosAdminCustomersGetResponses];
+
+export type AdminListPlansApiV1YvosAdminPlansGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/yvos/admin/plans';
+};
+
+export type AdminListPlansApiV1YvosAdminPlansGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AdminListPlansApiV1YvosAdminPlansGetError = AdminListPlansApiV1YvosAdminPlansGetErrors[keyof AdminListPlansApiV1YvosAdminPlansGetErrors];
+
+export type AdminListPlansApiV1YvosAdminPlansGetResponses = {
+    /**
+     * Response Admin List Plans Api V1 Yvos Admin Plans Get
+     *
+     * Successful Response
+     */
+    200: Array<PlanOut>;
+};
+
+export type AdminListPlansApiV1YvosAdminPlansGetResponse = AdminListPlansApiV1YvosAdminPlansGetResponses[keyof AdminListPlansApiV1YvosAdminPlansGetResponses];
+
+export type AdminCreatePlanApiV1YvosAdminPlansPostData = {
+    body: PlanIn;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/yvos/admin/plans';
+};
+
+export type AdminCreatePlanApiV1YvosAdminPlansPostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AdminCreatePlanApiV1YvosAdminPlansPostError = AdminCreatePlanApiV1YvosAdminPlansPostErrors[keyof AdminCreatePlanApiV1YvosAdminPlansPostErrors];
+
+export type AdminCreatePlanApiV1YvosAdminPlansPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: PlanOut;
+};
+
+export type AdminCreatePlanApiV1YvosAdminPlansPostResponse = AdminCreatePlanApiV1YvosAdminPlansPostResponses[keyof AdminCreatePlanApiV1YvosAdminPlansPostResponses];
+
+export type AdminUpdatePlanApiV1YvosAdminPlansPlanIdPutData = {
+    body: PlanIn;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Plan Id
+         */
+        plan_id: number;
+    };
+    query?: never;
+    url: '/api/v1/yvos/admin/plans/{plan_id}';
+};
+
+export type AdminUpdatePlanApiV1YvosAdminPlansPlanIdPutErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AdminUpdatePlanApiV1YvosAdminPlansPlanIdPutError = AdminUpdatePlanApiV1YvosAdminPlansPlanIdPutErrors[keyof AdminUpdatePlanApiV1YvosAdminPlansPlanIdPutErrors];
+
+export type AdminUpdatePlanApiV1YvosAdminPlansPlanIdPutResponses = {
+    /**
+     * Successful Response
+     */
+    200: PlanOut;
+};
+
+export type AdminUpdatePlanApiV1YvosAdminPlansPlanIdPutResponse = AdminUpdatePlanApiV1YvosAdminPlansPlanIdPutResponses[keyof AdminUpdatePlanApiV1YvosAdminPlansPlanIdPutResponses];
+
+export type AdminEnableBillingApiV1YvosAdminCustomersOrganizationIdBillingPostData = {
+    body: EnableBillingIn;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Organization Id
+         */
+        organization_id: number;
+    };
+    query?: never;
+    url: '/api/v1/yvos/admin/customers/{organization_id}/billing';
+};
+
+export type AdminEnableBillingApiV1YvosAdminCustomersOrganizationIdBillingPostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AdminEnableBillingApiV1YvosAdminCustomersOrganizationIdBillingPostError = AdminEnableBillingApiV1YvosAdminCustomersOrganizationIdBillingPostErrors[keyof AdminEnableBillingApiV1YvosAdminCustomersOrganizationIdBillingPostErrors];
+
+export type AdminEnableBillingApiV1YvosAdminCustomersOrganizationIdBillingPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: BillingAccountOut;
+};
+
+export type AdminEnableBillingApiV1YvosAdminCustomersOrganizationIdBillingPostResponse = AdminEnableBillingApiV1YvosAdminCustomersOrganizationIdBillingPostResponses[keyof AdminEnableBillingApiV1YvosAdminCustomersOrganizationIdBillingPostResponses];
+
+export type AdminChangePlanApiV1YvosAdminCustomersOrganizationIdPlanPutData = {
+    body: ChangePlanIn;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Organization Id
+         */
+        organization_id: number;
+    };
+    query?: never;
+    url: '/api/v1/yvos/admin/customers/{organization_id}/plan';
+};
+
+export type AdminChangePlanApiV1YvosAdminCustomersOrganizationIdPlanPutErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AdminChangePlanApiV1YvosAdminCustomersOrganizationIdPlanPutError = AdminChangePlanApiV1YvosAdminCustomersOrganizationIdPlanPutErrors[keyof AdminChangePlanApiV1YvosAdminCustomersOrganizationIdPlanPutErrors];
+
+export type AdminChangePlanApiV1YvosAdminCustomersOrganizationIdPlanPutResponses = {
+    /**
+     * Successful Response
+     */
+    200: BillingAccountOut;
+};
+
+export type AdminChangePlanApiV1YvosAdminCustomersOrganizationIdPlanPutResponse = AdminChangePlanApiV1YvosAdminCustomersOrganizationIdPlanPutResponses[keyof AdminChangePlanApiV1YvosAdminCustomersOrganizationIdPlanPutResponses];
+
+export type AdminAdjustBalanceApiV1YvosAdminCustomersOrganizationIdAdjustPostData = {
+    body: AdjustIn;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Organization Id
+         */
+        organization_id: number;
+    };
+    query?: never;
+    url: '/api/v1/yvos/admin/customers/{organization_id}/adjust';
+};
+
+export type AdminAdjustBalanceApiV1YvosAdminCustomersOrganizationIdAdjustPostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AdminAdjustBalanceApiV1YvosAdminCustomersOrganizationIdAdjustPostError = AdminAdjustBalanceApiV1YvosAdminCustomersOrganizationIdAdjustPostErrors[keyof AdminAdjustBalanceApiV1YvosAdminCustomersOrganizationIdAdjustPostErrors];
+
+export type AdminAdjustBalanceApiV1YvosAdminCustomersOrganizationIdAdjustPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: BillingAccountOut;
+};
+
+export type AdminAdjustBalanceApiV1YvosAdminCustomersOrganizationIdAdjustPostResponse = AdminAdjustBalanceApiV1YvosAdminCustomersOrganizationIdAdjustPostResponses[keyof AdminAdjustBalanceApiV1YvosAdminCustomersOrganizationIdAdjustPostResponses];
+
+export type AdminCustomerLedgerApiV1YvosAdminCustomersOrganizationIdLedgerGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Organization Id
+         */
+        organization_id: number;
+    };
+    query?: {
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Offset
+         */
+        offset?: number;
+    };
+    url: '/api/v1/yvos/admin/customers/{organization_id}/ledger';
+};
+
+export type AdminCustomerLedgerApiV1YvosAdminCustomersOrganizationIdLedgerGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AdminCustomerLedgerApiV1YvosAdminCustomersOrganizationIdLedgerGetError = AdminCustomerLedgerApiV1YvosAdminCustomersOrganizationIdLedgerGetErrors[keyof AdminCustomerLedgerApiV1YvosAdminCustomersOrganizationIdLedgerGetErrors];
+
+export type AdminCustomerLedgerApiV1YvosAdminCustomersOrganizationIdLedgerGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: LedgerPage;
+};
+
+export type AdminCustomerLedgerApiV1YvosAdminCustomersOrganizationIdLedgerGetResponse = AdminCustomerLedgerApiV1YvosAdminCustomersOrganizationIdLedgerGetResponses[keyof AdminCustomerLedgerApiV1YvosAdminCustomersOrganizationIdLedgerGetResponses];
+
+export type AdminCustomerInvoicesApiV1YvosAdminCustomersOrganizationIdInvoicesGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Organization Id
+         */
+        organization_id: number;
+    };
+    query?: never;
+    url: '/api/v1/yvos/admin/customers/{organization_id}/invoices';
+};
+
+export type AdminCustomerInvoicesApiV1YvosAdminCustomersOrganizationIdInvoicesGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AdminCustomerInvoicesApiV1YvosAdminCustomersOrganizationIdInvoicesGetError = AdminCustomerInvoicesApiV1YvosAdminCustomersOrganizationIdInvoicesGetErrors[keyof AdminCustomerInvoicesApiV1YvosAdminCustomersOrganizationIdInvoicesGetErrors];
+
+export type AdminCustomerInvoicesApiV1YvosAdminCustomersOrganizationIdInvoicesGetResponses = {
+    /**
+     * Response Admin Customer Invoices Api V1 Yvos Admin Customers  Organization Id  Invoices Get
+     *
+     * Successful Response
+     */
+    200: Array<InvoiceOut>;
+};
+
+export type AdminCustomerInvoicesApiV1YvosAdminCustomersOrganizationIdInvoicesGetResponse = AdminCustomerInvoicesApiV1YvosAdminCustomersOrganizationIdInvoicesGetResponses[keyof AdminCustomerInvoicesApiV1YvosAdminCustomersOrganizationIdInvoicesGetResponses];
+
+export type AdminInvoiceHtmlApiV1YvosAdminInvoicesInvoiceIdGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Invoice Id
+         */
+        invoice_id: number;
+    };
+    query?: never;
+    url: '/api/v1/yvos/admin/invoices/{invoice_id}';
+};
+
+export type AdminInvoiceHtmlApiV1YvosAdminInvoicesInvoiceIdGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AdminInvoiceHtmlApiV1YvosAdminInvoicesInvoiceIdGetError = AdminInvoiceHtmlApiV1YvosAdminInvoicesInvoiceIdGetErrors[keyof AdminInvoiceHtmlApiV1YvosAdminInvoicesInvoiceIdGetErrors];
+
+export type AdminInvoiceHtmlApiV1YvosAdminInvoicesInvoiceIdGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: string;
+};
+
+export type AdminInvoiceHtmlApiV1YvosAdminInvoicesInvoiceIdGetResponse = AdminInvoiceHtmlApiV1YvosAdminInvoicesInvoiceIdGetResponses[keyof AdminInvoiceHtmlApiV1YvosAdminInvoicesInvoiceIdGetResponses];
+
+export type AdminRunSweepApiV1YvosAdminBillingSweepPostData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/yvos/admin/billing/sweep';
+};
+
+export type AdminRunSweepApiV1YvosAdminBillingSweepPostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AdminRunSweepApiV1YvosAdminBillingSweepPostError = AdminRunSweepApiV1YvosAdminBillingSweepPostErrors[keyof AdminRunSweepApiV1YvosAdminBillingSweepPostErrors];
+
+export type AdminRunSweepApiV1YvosAdminBillingSweepPostResponses = {
+    /**
+     * Response Admin Run Sweep Api V1 Yvos Admin Billing Sweep Post
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type AdminRunSweepApiV1YvosAdminBillingSweepPostResponse = AdminRunSweepApiV1YvosAdminBillingSweepPostResponses[keyof AdminRunSweepApiV1YvosAdminBillingSweepPostResponses];
+
+export type AdminOverviewApiV1YvosAdminOverviewGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/yvos/admin/overview';
+};
+
+export type AdminOverviewApiV1YvosAdminOverviewGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AdminOverviewApiV1YvosAdminOverviewGetError = AdminOverviewApiV1YvosAdminOverviewGetErrors[keyof AdminOverviewApiV1YvosAdminOverviewGetErrors];
+
+export type AdminOverviewApiV1YvosAdminOverviewGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: PlatformOverviewOut;
+};
+
+export type AdminOverviewApiV1YvosAdminOverviewGetResponse = AdminOverviewApiV1YvosAdminOverviewGetResponses[keyof AdminOverviewApiV1YvosAdminOverviewGetResponses];
+
+export type AdminUsersApiV1YvosAdminUsersGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: {
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Offset
+         */
+        offset?: number;
+        /**
+         * Search
+         */
+        search?: string | null;
+        /**
+         * Organization Id
+         *
+         * Only this customer's users
+         */
+        organization_id?: number | null;
+        /**
+         * Role
+         */
+        role?: string | null;
+    };
+    url: '/api/v1/yvos/admin/users';
+};
+
+export type AdminUsersApiV1YvosAdminUsersGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AdminUsersApiV1YvosAdminUsersGetError = AdminUsersApiV1YvosAdminUsersGetErrors[keyof AdminUsersApiV1YvosAdminUsersGetErrors];
+
+export type AdminUsersApiV1YvosAdminUsersGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: PlatformUserPage;
+};
+
+export type AdminUsersApiV1YvosAdminUsersGetResponse = AdminUsersApiV1YvosAdminUsersGetResponses[keyof AdminUsersApiV1YvosAdminUsersGetResponses];
+
+export type AdminLoginAsApiV1YvosAdminUsersUserIdLoginAsPostData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * User Id
+         */
+        user_id: number;
+    };
+    query?: never;
+    url: '/api/v1/yvos/admin/users/{user_id}/login-as';
+};
+
+export type AdminLoginAsApiV1YvosAdminUsersUserIdLoginAsPostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AdminLoginAsApiV1YvosAdminUsersUserIdLoginAsPostError = AdminLoginAsApiV1YvosAdminUsersUserIdLoginAsPostErrors[keyof AdminLoginAsApiV1YvosAdminUsersUserIdLoginAsPostErrors];
+
+export type AdminLoginAsApiV1YvosAdminUsersUserIdLoginAsPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: LoginAsOut;
+};
+
+export type AdminLoginAsApiV1YvosAdminUsersUserIdLoginAsPostResponse = AdminLoginAsApiV1YvosAdminUsersUserIdLoginAsPostResponses[keyof AdminLoginAsApiV1YvosAdminUsersUserIdLoginAsPostResponses];
+
+export type AdminWorkspaceDetailApiV1YvosAdminCustomersOrganizationIdGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Organization Id
+         */
+        organization_id: number;
+    };
+    query?: never;
+    url: '/api/v1/yvos/admin/customers/{organization_id}';
+};
+
+export type AdminWorkspaceDetailApiV1YvosAdminCustomersOrganizationIdGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AdminWorkspaceDetailApiV1YvosAdminCustomersOrganizationIdGetError = AdminWorkspaceDetailApiV1YvosAdminCustomersOrganizationIdGetErrors[keyof AdminWorkspaceDetailApiV1YvosAdminCustomersOrganizationIdGetErrors];
+
+export type AdminWorkspaceDetailApiV1YvosAdminCustomersOrganizationIdGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: WorkspaceDetailOut;
+};
+
+export type AdminWorkspaceDetailApiV1YvosAdminCustomersOrganizationIdGetResponse = AdminWorkspaceDetailApiV1YvosAdminCustomersOrganizationIdGetResponses[keyof AdminWorkspaceDetailApiV1YvosAdminCustomersOrganizationIdGetResponses];
+
+export type AdminSuspendWorkspaceApiV1YvosAdminCustomersOrganizationIdSuspendPostData = {
+    body: SuspendIn;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Organization Id
+         */
+        organization_id: number;
+    };
+    query?: never;
+    url: '/api/v1/yvos/admin/customers/{organization_id}/suspend';
+};
+
+export type AdminSuspendWorkspaceApiV1YvosAdminCustomersOrganizationIdSuspendPostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AdminSuspendWorkspaceApiV1YvosAdminCustomersOrganizationIdSuspendPostError = AdminSuspendWorkspaceApiV1YvosAdminCustomersOrganizationIdSuspendPostErrors[keyof AdminSuspendWorkspaceApiV1YvosAdminCustomersOrganizationIdSuspendPostErrors];
+
+export type AdminSuspendWorkspaceApiV1YvosAdminCustomersOrganizationIdSuspendPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: WorkspaceDetailOut;
+};
+
+export type AdminSuspendWorkspaceApiV1YvosAdminCustomersOrganizationIdSuspendPostResponse = AdminSuspendWorkspaceApiV1YvosAdminCustomersOrganizationIdSuspendPostResponses[keyof AdminSuspendWorkspaceApiV1YvosAdminCustomersOrganizationIdSuspendPostResponses];
+
+export type AdminUnsuspendWorkspaceApiV1YvosAdminCustomersOrganizationIdUnsuspendPostData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Organization Id
+         */
+        organization_id: number;
+    };
+    query?: never;
+    url: '/api/v1/yvos/admin/customers/{organization_id}/unsuspend';
+};
+
+export type AdminUnsuspendWorkspaceApiV1YvosAdminCustomersOrganizationIdUnsuspendPostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AdminUnsuspendWorkspaceApiV1YvosAdminCustomersOrganizationIdUnsuspendPostError = AdminUnsuspendWorkspaceApiV1YvosAdminCustomersOrganizationIdUnsuspendPostErrors[keyof AdminUnsuspendWorkspaceApiV1YvosAdminCustomersOrganizationIdUnsuspendPostErrors];
+
+export type AdminUnsuspendWorkspaceApiV1YvosAdminCustomersOrganizationIdUnsuspendPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: WorkspaceDetailOut;
+};
+
+export type AdminUnsuspendWorkspaceApiV1YvosAdminCustomersOrganizationIdUnsuspendPostResponse = AdminUnsuspendWorkspaceApiV1YvosAdminCustomersOrganizationIdUnsuspendPostResponses[keyof AdminUnsuspendWorkspaceApiV1YvosAdminCustomersOrganizationIdUnsuspendPostResponses];
+
+export type AdminSetWhiteLabelApiV1YvosAdminCustomersOrganizationIdWhiteLabelPutData = {
+    body: WhiteLabelIn;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Organization Id
+         */
+        organization_id: number;
+    };
+    query?: never;
+    url: '/api/v1/yvos/admin/customers/{organization_id}/white-label';
+};
+
+export type AdminSetWhiteLabelApiV1YvosAdminCustomersOrganizationIdWhiteLabelPutErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AdminSetWhiteLabelApiV1YvosAdminCustomersOrganizationIdWhiteLabelPutError = AdminSetWhiteLabelApiV1YvosAdminCustomersOrganizationIdWhiteLabelPutErrors[keyof AdminSetWhiteLabelApiV1YvosAdminCustomersOrganizationIdWhiteLabelPutErrors];
+
+export type AdminSetWhiteLabelApiV1YvosAdminCustomersOrganizationIdWhiteLabelPutResponses = {
+    /**
+     * Successful Response
+     */
+    200: WorkspaceDetailOut;
+};
+
+export type AdminSetWhiteLabelApiV1YvosAdminCustomersOrganizationIdWhiteLabelPutResponse = AdminSetWhiteLabelApiV1YvosAdminCustomersOrganizationIdWhiteLabelPutResponses[keyof AdminSetWhiteLabelApiV1YvosAdminCustomersOrganizationIdWhiteLabelPutResponses];
+
+export type AdminSystemApiV1YvosAdminSystemGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/yvos/admin/system';
+};
+
+export type AdminSystemApiV1YvosAdminSystemGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AdminSystemApiV1YvosAdminSystemGetError = AdminSystemApiV1YvosAdminSystemGetErrors[keyof AdminSystemApiV1YvosAdminSystemGetErrors];
+
+export type AdminSystemApiV1YvosAdminSystemGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: SystemStatusOut;
+};
+
+export type AdminSystemApiV1YvosAdminSystemGetResponse = AdminSystemApiV1YvosAdminSystemGetResponses[keyof AdminSystemApiV1YvosAdminSystemGetResponses];
+
+export type PublicBrandingApiV1PublicYvosBrandingGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Host
+         */
+        host?: string | null;
+    };
+    url: '/api/v1/public/yvos/branding';
+};
+
+export type PublicBrandingApiV1PublicYvosBrandingGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PublicBrandingApiV1PublicYvosBrandingGetError = PublicBrandingApiV1PublicYvosBrandingGetErrors[keyof PublicBrandingApiV1PublicYvosBrandingGetErrors];
+
+export type PublicBrandingApiV1PublicYvosBrandingGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: BrandingOut;
+};
+
+export type PublicBrandingApiV1PublicYvosBrandingGetResponse = PublicBrandingApiV1PublicYvosBrandingGetResponses[keyof PublicBrandingApiV1PublicYvosBrandingGetResponses];
+
+export type PasswordResetAvailableApiV1PublicYvosPasswordResetGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/public/yvos/password-reset';
+};
+
+export type PasswordResetAvailableApiV1PublicYvosPasswordResetGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+};
+
+export type PasswordResetAvailableApiV1PublicYvosPasswordResetGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: PasswordResetAvailableOut;
+};
+
+export type PasswordResetAvailableApiV1PublicYvosPasswordResetGetResponse = PasswordResetAvailableApiV1PublicYvosPasswordResetGetResponses[keyof PasswordResetAvailableApiV1PublicYvosPasswordResetGetResponses];
+
+export type PasswordResetRequestApiV1PublicYvosPasswordResetRequestPostData = {
+    body: PasswordResetRequestIn;
+    path?: never;
+    query?: never;
+    url: '/api/v1/public/yvos/password-reset/request';
+};
+
+export type PasswordResetRequestApiV1PublicYvosPasswordResetRequestPostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PasswordResetRequestApiV1PublicYvosPasswordResetRequestPostError = PasswordResetRequestApiV1PublicYvosPasswordResetRequestPostErrors[keyof PasswordResetRequestApiV1PublicYvosPasswordResetRequestPostErrors];
+
+export type PasswordResetRequestApiV1PublicYvosPasswordResetRequestPostResponses = {
+    /**
+     * Response Password Reset Request Api V1 Public Yvos Password Reset Request Post
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type PasswordResetRequestApiV1PublicYvosPasswordResetRequestPostResponse = PasswordResetRequestApiV1PublicYvosPasswordResetRequestPostResponses[keyof PasswordResetRequestApiV1PublicYvosPasswordResetRequestPostResponses];
+
+export type PasswordResetCheckApiV1PublicYvosPasswordResetCheckGetData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Token
+         */
+        token: string;
+    };
+    url: '/api/v1/public/yvos/password-reset/check';
+};
+
+export type PasswordResetCheckApiV1PublicYvosPasswordResetCheckGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PasswordResetCheckApiV1PublicYvosPasswordResetCheckGetError = PasswordResetCheckApiV1PublicYvosPasswordResetCheckGetErrors[keyof PasswordResetCheckApiV1PublicYvosPasswordResetCheckGetErrors];
+
+export type PasswordResetCheckApiV1PublicYvosPasswordResetCheckGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: PasswordResetAvailableOut;
+};
+
+export type PasswordResetCheckApiV1PublicYvosPasswordResetCheckGetResponse = PasswordResetCheckApiV1PublicYvosPasswordResetCheckGetResponses[keyof PasswordResetCheckApiV1PublicYvosPasswordResetCheckGetResponses];
+
+export type PasswordResetConfirmApiV1PublicYvosPasswordResetConfirmPostData = {
+    body: PasswordResetConfirmIn;
+    path?: never;
+    query?: never;
+    url: '/api/v1/public/yvos/password-reset/confirm';
+};
+
+export type PasswordResetConfirmApiV1PublicYvosPasswordResetConfirmPostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PasswordResetConfirmApiV1PublicYvosPasswordResetConfirmPostError = PasswordResetConfirmApiV1PublicYvosPasswordResetConfirmPostErrors[keyof PasswordResetConfirmApiV1PublicYvosPasswordResetConfirmPostErrors];
+
+export type PasswordResetConfirmApiV1PublicYvosPasswordResetConfirmPostResponses = {
+    /**
+     * Response Password Reset Confirm Api V1 Public Yvos Password Reset Confirm Post
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type PasswordResetConfirmApiV1PublicYvosPasswordResetConfirmPostResponse = PasswordResetConfirmApiV1PublicYvosPasswordResetConfirmPostResponses[keyof PasswordResetConfirmApiV1PublicYvosPasswordResetConfirmPostResponses];
+
+export type RazorpayWebhookApiV1PublicYvosRazorpayWebhookPostData = {
+    body?: never;
+    headers?: {
+        /**
+         * X-Razorpay-Signature
+         */
+        'x-razorpay-signature'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/public/yvos/razorpay/webhook';
+};
+
+export type RazorpayWebhookApiV1PublicYvosRazorpayWebhookPostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RazorpayWebhookApiV1PublicYvosRazorpayWebhookPostError = RazorpayWebhookApiV1PublicYvosRazorpayWebhookPostErrors[keyof RazorpayWebhookApiV1PublicYvosRazorpayWebhookPostErrors];
+
+export type RazorpayWebhookApiV1PublicYvosRazorpayWebhookPostResponses = {
+    /**
+     * Response Razorpay Webhook Api V1 Public Yvos Razorpay Webhook Post
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type RazorpayWebhookApiV1PublicYvosRazorpayWebhookPostResponse = RazorpayWebhookApiV1PublicYvosRazorpayWebhookPostResponses[keyof RazorpayWebhookApiV1PublicYvosRazorpayWebhookPostResponses];
+
+export type ListInvitationsApiV1TeamInvitationsGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/team/invitations';
+};
+
+export type ListInvitationsApiV1TeamInvitationsGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListInvitationsApiV1TeamInvitationsGetError = ListInvitationsApiV1TeamInvitationsGetErrors[keyof ListInvitationsApiV1TeamInvitationsGetErrors];
+
+export type ListInvitationsApiV1TeamInvitationsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: InvitationsResponse;
+};
+
+export type ListInvitationsApiV1TeamInvitationsGetResponse = ListInvitationsApiV1TeamInvitationsGetResponses[keyof ListInvitationsApiV1TeamInvitationsGetResponses];
+
+export type CreateInvitationApiV1TeamInvitationsPostData = {
+    body: CreateInvitationRequest;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/team/invitations';
+};
+
+export type CreateInvitationApiV1TeamInvitationsPostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateInvitationApiV1TeamInvitationsPostError = CreateInvitationApiV1TeamInvitationsPostErrors[keyof CreateInvitationApiV1TeamInvitationsPostErrors];
+
+export type CreateInvitationApiV1TeamInvitationsPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: CreatedInvitationResponse;
+};
+
+export type CreateInvitationApiV1TeamInvitationsPostResponse = CreateInvitationApiV1TeamInvitationsPostResponses[keyof CreateInvitationApiV1TeamInvitationsPostResponses];
+
+export type InvitationDeliveryApiV1TeamInvitationsDeliveryGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/team/invitations/delivery';
+};
+
+export type InvitationDeliveryApiV1TeamInvitationsDeliveryGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type InvitationDeliveryApiV1TeamInvitationsDeliveryGetError = InvitationDeliveryApiV1TeamInvitationsDeliveryGetErrors[keyof InvitationDeliveryApiV1TeamInvitationsDeliveryGetErrors];
+
+export type InvitationDeliveryApiV1TeamInvitationsDeliveryGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: InvitationDeliveryResponse;
+};
+
+export type InvitationDeliveryApiV1TeamInvitationsDeliveryGetResponse = InvitationDeliveryApiV1TeamInvitationsDeliveryGetResponses[keyof InvitationDeliveryApiV1TeamInvitationsDeliveryGetResponses];
+
+export type RevokeInvitationApiV1TeamInvitationsInvitationIdDeleteData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Invitation Id
+         */
+        invitation_id: number;
+    };
+    query?: never;
+    url: '/api/v1/team/invitations/{invitation_id}';
+};
+
+export type RevokeInvitationApiV1TeamInvitationsInvitationIdDeleteErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RevokeInvitationApiV1TeamInvitationsInvitationIdDeleteError = RevokeInvitationApiV1TeamInvitationsInvitationIdDeleteErrors[keyof RevokeInvitationApiV1TeamInvitationsInvitationIdDeleteErrors];
+
+export type RevokeInvitationApiV1TeamInvitationsInvitationIdDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type RevokeInvitationApiV1TeamInvitationsInvitationIdDeleteResponse = RevokeInvitationApiV1TeamInvitationsInvitationIdDeleteResponses[keyof RevokeInvitationApiV1TeamInvitationsInvitationIdDeleteResponses];
+
+export type ChangeMemberRoleApiV1TeamMembersUserIdPatchData = {
+    body: UpdateMemberRoleRequest;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * User Id
+         */
+        user_id: number;
+    };
+    query?: never;
+    url: '/api/v1/team/members/{user_id}';
+};
+
+export type ChangeMemberRoleApiV1TeamMembersUserIdPatchErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ChangeMemberRoleApiV1TeamMembersUserIdPatchError = ChangeMemberRoleApiV1TeamMembersUserIdPatchErrors[keyof ChangeMemberRoleApiV1TeamMembersUserIdPatchErrors];
+
+export type ChangeMemberRoleApiV1TeamMembersUserIdPatchResponses = {
+    /**
+     * Successful Response
+     */
+    200: MemberResponse;
+};
+
+export type ChangeMemberRoleApiV1TeamMembersUserIdPatchResponse = ChangeMemberRoleApiV1TeamMembersUserIdPatchResponses[keyof ChangeMemberRoleApiV1TeamMembersUserIdPatchResponses];
+
+export type LookupInvitationApiV1TeamInvitationsLookupGetData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Token
+         */
+        token: string;
+    };
+    url: '/api/v1/team/invitations/lookup';
+};
+
+export type LookupInvitationApiV1TeamInvitationsLookupGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type LookupInvitationApiV1TeamInvitationsLookupGetError = LookupInvitationApiV1TeamInvitationsLookupGetErrors[keyof LookupInvitationApiV1TeamInvitationsLookupGetErrors];
+
+export type LookupInvitationApiV1TeamInvitationsLookupGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: InvitationLookupResponse;
+};
+
+export type LookupInvitationApiV1TeamInvitationsLookupGetResponse = LookupInvitationApiV1TeamInvitationsLookupGetResponses[keyof LookupInvitationApiV1TeamInvitationsLookupGetResponses];
+
+export type AcceptInvitationApiV1TeamInvitationsAcceptPostData = {
+    body: AcceptInvitationRequest;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/team/invitations/accept';
+};
+
+export type AcceptInvitationApiV1TeamInvitationsAcceptPostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AcceptInvitationApiV1TeamInvitationsAcceptPostError = AcceptInvitationApiV1TeamInvitationsAcceptPostErrors[keyof AcceptInvitationApiV1TeamInvitationsAcceptPostErrors];
+
+export type AcceptInvitationApiV1TeamInvitationsAcceptPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: WorkspaceSummary;
+};
+
+export type AcceptInvitationApiV1TeamInvitationsAcceptPostResponse = AcceptInvitationApiV1TeamInvitationsAcceptPostResponses[keyof AcceptInvitationApiV1TeamInvitationsAcceptPostResponses];
+
+export type SignupWithInvitationApiV1TeamInvitationsSignupPostData = {
+    body: InvitationSignupRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/team/invitations/signup';
+};
+
+export type SignupWithInvitationApiV1TeamInvitationsSignupPostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SignupWithInvitationApiV1TeamInvitationsSignupPostError = SignupWithInvitationApiV1TeamInvitationsSignupPostErrors[keyof SignupWithInvitationApiV1TeamInvitationsSignupPostErrors];
+
+export type SignupWithInvitationApiV1TeamInvitationsSignupPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: InvitationSignupResponse;
+};
+
+export type SignupWithInvitationApiV1TeamInvitationsSignupPostResponse = SignupWithInvitationApiV1TeamInvitationsSignupPostResponses[keyof SignupWithInvitationApiV1TeamInvitationsSignupPostResponses];
+
+export type CreateWorkspaceApiV1TeamWorkspacesPostData = {
+    body: CreateWorkspaceRequest;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/team/workspaces';
+};
+
+export type CreateWorkspaceApiV1TeamWorkspacesPostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateWorkspaceApiV1TeamWorkspacesPostError = CreateWorkspaceApiV1TeamWorkspacesPostErrors[keyof CreateWorkspaceApiV1TeamWorkspacesPostErrors];
+
+export type CreateWorkspaceApiV1TeamWorkspacesPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: WorkspaceSummary;
+};
+
+export type CreateWorkspaceApiV1TeamWorkspacesPostResponse = CreateWorkspaceApiV1TeamWorkspacesPostResponses[keyof CreateWorkspaceApiV1TeamWorkspacesPostResponses];
 
 export type GetAccessContextApiV1UserAccessGetData = {
     body?: never;

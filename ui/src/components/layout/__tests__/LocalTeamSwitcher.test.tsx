@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import React from "react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { AuthUser } from "@/lib/auth";
 import {
@@ -9,6 +9,15 @@ import {
 } from "@/lib/auth/providers/AuthProvider";
 
 import { defaultTeamName, LocalTeamSwitcher } from "../LocalTeamSwitcher";
+
+const { access, switchWorkspace, restartApp } = vi.hoisted(() => ({
+  access: { access: null as unknown },
+  switchWorkspace: vi.fn(),
+  restartApp: vi.fn(),
+}));
+vi.mock("@/context/AccessContext", () => ({ useAccess: () => access }));
+vi.mock("@/client/sdk.gen", () => ({ switchWorkspaceApiV1OrganizationsSwitchPost: switchWorkspace }));
+vi.mock("@/lib/browserReload", () => ({ restartApp }));
 
 function renderWith(provider: "local" | "stack", user: unknown) {
   const value = {
@@ -29,6 +38,7 @@ function renderWith(provider: "local" | "stack", user: unknown) {
 
 afterEach(() => {
   window.localStorage.clear();
+  access.access = null;
 });
 
 describe("defaultTeamName", () => {
@@ -66,5 +76,27 @@ describe("LocalTeamSwitcher", () => {
     const trigger = screen.getByRole("button", { name: /Team:/ });
     fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false });
     expect(trigger).toBeTruthy();
+  });
+});
+
+describe("LocalTeamSwitcher with invited workspaces", () => {
+  it("lists the other workspaces and switches on the server", async () => {
+    access.access = {
+      manages_membership: true,
+      auth_provider: "local",
+      workspace: { id: 2, name: "Acme", role: "editor" },
+      workspaces: [
+        { id: 1, name: "Neha's workspace", role: "owner" },
+        { id: 2, name: "Acme", role: "editor" },
+      ],
+    };
+    switchWorkspace.mockResolvedValue({ data: {} });
+    renderWith("local", { id: 9, email: "neha@example.com", organizationId: 1 });
+    const trigger = screen.getByRole("button", { name: "Team: Acme" });
+    fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false });
+    expect(await screen.findByText("Add workspace")).toBeTruthy();
+    fireEvent.click(await screen.findByText("Neha's workspace"));
+    await vi.waitFor(() => expect(restartApp).toHaveBeenCalled());
+    expect(switchWorkspace).toHaveBeenCalledWith({ body: { organization_id: 1 } });
   });
 });
