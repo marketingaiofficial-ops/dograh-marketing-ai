@@ -533,6 +533,11 @@ async def test_admin_panel_routes_need_a_superuser(db_session):
             f"/api/v1/yvos/admin/customers/{org.id}/suspend", json={"reason": "x"}
         )
         assert r.status_code == 403
+        r = await client.put(
+            f"/api/v1/yvos/admin/customers/{org.id}/white-label",
+            json={"enabled": True},
+        )
+        assert r.status_code == 403
 
 
 async def test_admin_overview_users_detail_and_system(db_session):
@@ -627,3 +632,95 @@ async def test_wallet_pause_and_suspension_never_lift_each_other(db_session):
     assert await _limit(db_session, org.id) == {"value": 0}
     await suspension.unsuspend(org.id)
     assert await _limit(db_session, org.id) is None
+
+
+# ---------------------------------------------------------------------- #
+# white-label (only when a platform admin turned it on)
+# ---------------------------------------------------------------------- #
+async def test_branding_is_locked_until_the_admin_turns_white_label_on(db_session):
+    admin, _ = await _make_user(db_session, "yv_wl_admin", superuser=True)
+    user, org = await _make_user(db_session, "yv_wl_cust")
+    brand = {
+        "brand_name": "Acme Voice",
+        "primary_color": "#1A73E8",
+        "support_email": "help@acme.in",
+        "custom_domain": "https://App.Acme.in/",
+    }
+    async with _client(user) as client:
+        got = (await client.get("/api/v1/yvos/branding")).json()
+        assert got["white_label_enabled"] is False
+        r = await client.put("/api/v1/yvos/branding", json=brand)
+        assert r.status_code == 403
+        r = await client.put(
+            "/api/v1/yvos/branding",
+            json=brand,
+            headers={"X-API-Key": "dgr_whatever"},
+        )
+        assert r.status_code in (401, 403)
+
+    async with _client(admin, superuser=True) as client:
+        r = await client.put(
+            f"/api/v1/yvos/admin/customers/{org.id}/white-label",
+            json={"enabled": True},
+        )
+        assert r.status_code == 200, r.text
+        assert r.json()["branding"]["white_label_enabled"] is True
+        rows = (await client.get("/api/v1/yvos/admin/customers")).json()
+        assert next(c for c in rows if c["organization_id"] == org.id)["white_label"]
+        missing = await client.put(
+            "/api/v1/yvos/admin/customers/999999999/white-label",
+            json={"enabled": True},
+        )
+        assert missing.status_code == 404
+
+    async with _client(user) as client:
+        r = await client.put("/api/v1/yvos/branding", json=brand)
+        assert r.status_code == 200, r.text
+        assert r.json()["custom_domain"] == "app.acme.in"
+        assert r.json()["white_label_enabled"] is True
+        bad = await client.put("/api/v1/yvos/branding", json={"primary_color": "blue"})
+        assert bad.status_code == 400
+        pub = (
+            await client.get("/api/v1/public/yvos/branding?host=app.acme.in:443")
+        ).json()
+        assert pub["brand_name"] == "Acme Voice" and pub.get("support_email") is None
+        assert pub["white_label_enabled"] is False  # never exposed publicly
+        none = (
+            await client.get("/api/v1/public/yvos/branding?host=other.example.com")
+        ).json()
+        assert none["brand_name"] is None
+
+    # Turning it off hides the brand everywhere but keeps what was saved.
+    async with _client(admin, superuser=True) as client:
+        r = await client.put(
+            f"/api/v1/yvos/admin/customers/{org.id}/white-label",
+            json={"enabled": False},
+        )
+        assert r.status_code == 200
+    async with _client(user) as client:
+        pub = (await client.get("/api/v1/public/yvos/branding?host=app.acme.in")).json()
+        assert pub["brand_name"] is None
+        got = (await client.get("/api/v1/yvos/branding")).json()
+        assert got["white_label_enabled"] is False and got["brand_name"] == "Acme Voice"
+        assert (
+            await client.put("/api/v1/yvos/branding", json=brand)
+        ).status_code == 403
+
+
+async def test_a_domain_can_belong_to_only_one_workspace(db_session):
+    one, org1 = await _make_user(db_session, "yv_wl_one")
+    two, org2 = await _make_user(db_session, "yv_wl_two")
+    from api.services.yvos import branding
+
+    await branding.set_enabled(org1.id, True)
+    await branding.set_enabled(org2.id, True)
+    async with _client(one) as client:
+        r = await client.put(
+            "/api/v1/yvos/branding", json={"custom_domain": "voice.one.in"}
+        )
+        assert r.status_code == 200
+    async with _client(two) as client:
+        r = await client.put(
+            "/api/v1/yvos/branding", json={"custom_domain": "voice.one.in"}
+        )
+    assert r.status_code == 400

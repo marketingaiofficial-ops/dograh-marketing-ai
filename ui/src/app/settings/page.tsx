@@ -15,6 +15,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { WorkspaceProfileSection } from "@/components/workspace/WorkspaceProfileSection";
+import { BrandingSection } from "@/components/yvos/BrandingSection";
 import { LicenseSection } from "@/ee";
 
 export default function SettingsPage() {
@@ -96,6 +97,8 @@ export default function SettingsPage() {
         </CardContent>
       </Card>
       <LicenseSection />
+      {/* YourVoiceOS: shown only when a platform admin granted white-label. */}
+      <BrandingSection />
     </PageLayout>
   );
 }

@@ -89,7 +89,7 @@ class YvosClient:
             return {r.api_key_id: list(r.permissions) for r in res.scalars()}
 
     # ------------------------------------------------------------------ #
-    # Per-workspace settings (suspension)
+    # Per-workspace settings (white-label, suspension)
     # ------------------------------------------------------------------ #
     async def get_org_settings(
         self, organization_id: int
@@ -115,6 +115,17 @@ class YvosClient:
             await s.commit()
             await s.refresh(row)
             return row
+
+    async def get_org_settings_by_domain(
+        self, domain: str
+    ) -> YvosOrgSettingsModel | None:
+        async with _session() as s:
+            res = await s.execute(
+                select(YvosOrgSettingsModel).where(
+                    YvosOrgSettingsModel.custom_domain == domain
+                )
+            )
+            return res.scalar_one_or_none()
 
     # ------------------------------------------------------------------ #
     # Plans
@@ -602,15 +613,17 @@ class YvosClient:
             ).all()
             spend = {r[0]: (int(r[1]), -int(r[2])) for r in spend_rows}
 
-            suspended_ids = set(
-                (
-                    await s.execute(
-                        select(YvosOrgSettingsModel.organization_id).where(
-                            YvosOrgSettingsModel.suspended_at.is_not(None)
-                        )
+            flag_rows = (
+                await s.execute(
+                    select(
+                        YvosOrgSettingsModel.organization_id,
+                        YvosOrgSettingsModel.suspended_at,
+                        YvosOrgSettingsModel.white_label_enabled,
                     )
-                ).scalars()
-            )
+                )
+            ).all()
+            suspended_ids = {r[0] for r in flag_rows if r[1] is not None}
+            white_label_ids = {r[0] for r in flag_rows if r[2]}
             out = []
             for org in orgs:
                 acc = accounts.get(org.id)
@@ -633,6 +646,7 @@ class YvosClient:
                         "balance_paise": int(acc.balance_paise) if acc else None,
                         "paused": bool(acc.paused) if acc else False,
                         "suspended": org.id in suspended_ids,
+                        "white_label": org.id in white_label_ids,
                         "calls_this_period": runs.get(org.id, (0, None))[0],
                         "billed_seconds_this_period": spend.get(org.id, (0, 0))[0],
                         "spent_paise_this_period": spend.get(org.id, (0, 0))[1],

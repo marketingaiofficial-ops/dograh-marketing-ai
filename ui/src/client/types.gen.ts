@@ -637,6 +637,70 @@ export type BodyTranscribeAudioApiV1WorkflowRecordingsTranscribePost = {
 };
 
 /**
+ * BrandingIn
+ */
+export type BrandingIn = {
+    /**
+     * Brand Name
+     */
+    brand_name?: string | null;
+    /**
+     * Logo Url
+     */
+    logo_url?: string | null;
+    /**
+     * Primary Color
+     */
+    primary_color?: string | null;
+    /**
+     * Support Email
+     */
+    support_email?: string | null;
+    /**
+     * Hide Powered By
+     */
+    hide_powered_by?: boolean;
+    /**
+     * Custom Domain
+     */
+    custom_domain?: string | null;
+};
+
+/**
+ * BrandingOut
+ */
+export type BrandingOut = {
+    /**
+     * Brand Name
+     */
+    brand_name?: string | null;
+    /**
+     * Logo Url
+     */
+    logo_url?: string | null;
+    /**
+     * Primary Color
+     */
+    primary_color?: string | null;
+    /**
+     * Support Email
+     */
+    support_email?: string | null;
+    /**
+     * Hide Powered By
+     */
+    hide_powered_by?: boolean;
+    /**
+     * Custom Domain
+     */
+    custom_domain?: string | null;
+    /**
+     * White Label Enabled
+     */
+    white_label_enabled?: boolean;
+};
+
+/**
  * BuilderApprovalDetail
  *
  * One row of an approval card: a labelled value, or a change from one to another.
@@ -2298,6 +2362,10 @@ export type CustomerOut = {
      * Suspended
      */
     suspended?: boolean;
+    /**
+     * White Label
+     */
+    white_label?: boolean;
     /**
      * Calls This Period
      */
@@ -8473,6 +8541,16 @@ export type WhatsAppConfigurationRequest = {
 };
 
 /**
+ * WhiteLabelIn
+ */
+export type WhiteLabelIn = {
+    /**
+     * Enabled
+     */
+    enabled: boolean;
+};
+
+/**
  * WidgetTexts
  *
  * Every visitor-facing string the embed widget can render.
@@ -9464,6 +9542,7 @@ export type WorkspaceDetailOut = {
      */
     suspended_reason?: string | null;
     billing: BillingAccountOut;
+    branding: BrandingOut;
 };
 
 /**
@@ -20376,6 +20455,84 @@ export type DeleteCallApiV1YvosCallsWorkflowRunIdDeleteResponses = {
 
 export type DeleteCallApiV1YvosCallsWorkflowRunIdDeleteResponse = DeleteCallApiV1YvosCallsWorkflowRunIdDeleteResponses[keyof DeleteCallApiV1YvosCallsWorkflowRunIdDeleteResponses];
 
+export type GetBrandingApiV1YvosBrandingGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/yvos/branding';
+};
+
+export type GetBrandingApiV1YvosBrandingGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetBrandingApiV1YvosBrandingGetError = GetBrandingApiV1YvosBrandingGetErrors[keyof GetBrandingApiV1YvosBrandingGetErrors];
+
+export type GetBrandingApiV1YvosBrandingGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: BrandingOut;
+};
+
+export type GetBrandingApiV1YvosBrandingGetResponse = GetBrandingApiV1YvosBrandingGetResponses[keyof GetBrandingApiV1YvosBrandingGetResponses];
+
+export type PutBrandingApiV1YvosBrandingPutData = {
+    body: BrandingIn;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/yvos/branding';
+};
+
+export type PutBrandingApiV1YvosBrandingPutErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PutBrandingApiV1YvosBrandingPutError = PutBrandingApiV1YvosBrandingPutErrors[keyof PutBrandingApiV1YvosBrandingPutErrors];
+
+export type PutBrandingApiV1YvosBrandingPutResponses = {
+    /**
+     * Successful Response
+     */
+    200: BrandingOut;
+};
+
+export type PutBrandingApiV1YvosBrandingPutResponse = PutBrandingApiV1YvosBrandingPutResponses[keyof PutBrandingApiV1YvosBrandingPutResponses];
+
 export type AdminListCustomersApiV1YvosAdminCustomersGetData = {
     body?: never;
     headers?: {
@@ -21082,6 +21239,50 @@ export type AdminUnsuspendWorkspaceApiV1YvosAdminCustomersOrganizationIdUnsuspen
 
 export type AdminUnsuspendWorkspaceApiV1YvosAdminCustomersOrganizationIdUnsuspendPostResponse = AdminUnsuspendWorkspaceApiV1YvosAdminCustomersOrganizationIdUnsuspendPostResponses[keyof AdminUnsuspendWorkspaceApiV1YvosAdminCustomersOrganizationIdUnsuspendPostResponses];
 
+export type AdminSetWhiteLabelApiV1YvosAdminCustomersOrganizationIdWhiteLabelPutData = {
+    body: WhiteLabelIn;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Organization Id
+         */
+        organization_id: number;
+    };
+    query?: never;
+    url: '/api/v1/yvos/admin/customers/{organization_id}/white-label';
+};
+
+export type AdminSetWhiteLabelApiV1YvosAdminCustomersOrganizationIdWhiteLabelPutErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AdminSetWhiteLabelApiV1YvosAdminCustomersOrganizationIdWhiteLabelPutError = AdminSetWhiteLabelApiV1YvosAdminCustomersOrganizationIdWhiteLabelPutErrors[keyof AdminSetWhiteLabelApiV1YvosAdminCustomersOrganizationIdWhiteLabelPutErrors];
+
+export type AdminSetWhiteLabelApiV1YvosAdminCustomersOrganizationIdWhiteLabelPutResponses = {
+    /**
+     * Successful Response
+     */
+    200: WorkspaceDetailOut;
+};
+
+export type AdminSetWhiteLabelApiV1YvosAdminCustomersOrganizationIdWhiteLabelPutResponse = AdminSetWhiteLabelApiV1YvosAdminCustomersOrganizationIdWhiteLabelPutResponses[keyof AdminSetWhiteLabelApiV1YvosAdminCustomersOrganizationIdWhiteLabelPutResponses];
+
 export type AdminSystemApiV1YvosAdminSystemGetData = {
     body?: never;
     headers?: {
@@ -21120,6 +21321,40 @@ export type AdminSystemApiV1YvosAdminSystemGetResponses = {
 };
 
 export type AdminSystemApiV1YvosAdminSystemGetResponse = AdminSystemApiV1YvosAdminSystemGetResponses[keyof AdminSystemApiV1YvosAdminSystemGetResponses];
+
+export type PublicBrandingApiV1PublicYvosBrandingGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Host
+         */
+        host?: string | null;
+    };
+    url: '/api/v1/public/yvos/branding';
+};
+
+export type PublicBrandingApiV1PublicYvosBrandingGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PublicBrandingApiV1PublicYvosBrandingGetError = PublicBrandingApiV1PublicYvosBrandingGetErrors[keyof PublicBrandingApiV1PublicYvosBrandingGetErrors];
+
+export type PublicBrandingApiV1PublicYvosBrandingGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: BrandingOut;
+};
+
+export type PublicBrandingApiV1PublicYvosBrandingGetResponse = PublicBrandingApiV1PublicYvosBrandingGetResponses[keyof PublicBrandingApiV1PublicYvosBrandingGetResponses];
 
 export type RazorpayWebhookApiV1PublicYvosRazorpayWebhookPostData = {
     body?: never;

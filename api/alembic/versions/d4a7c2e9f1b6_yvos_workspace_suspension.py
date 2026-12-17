@@ -1,5 +1,5 @@
-"""YourVoiceOS: platform admin can suspend a workspace (fork, add-only:
-nullable columns on the add-on table yvos_org_settings).
+"""YourVoiceOS: platform admin can suspend a workspace and grant white-label
+(fork, add-only: new columns on the add-on table yvos_org_settings).
 
 Revision ID: d4a7c2e9f1b6
 Revises: b7e1c4a9d2f3
@@ -30,9 +30,19 @@ def upgrade() -> None:
         "yvos_org_settings",
         sa.Column("suspend_saved_call_limit", sa.JSON(), nullable=True),
     )
+    op.add_column(
+        "yvos_org_settings",
+        sa.Column(
+            "white_label_enabled",
+            sa.Boolean(),
+            nullable=False,
+            server_default=sa.false(),
+        ),
+    )
 
 
 def downgrade() -> None:
+    op.drop_column("yvos_org_settings", "white_label_enabled")
     op.drop_column("yvos_org_settings", "suspend_saved_call_limit")
     op.drop_column("yvos_org_settings", "suspended_by")
     op.drop_column("yvos_org_settings", "suspended_reason")

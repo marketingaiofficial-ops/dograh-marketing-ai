@@ -1,8 +1,9 @@
 """YourVoiceOS SaaS add-on endpoints (fork, add-only).
 
 Workspace routes live under ``/yvos``; platform-admin routes under
-``/yvos/admin`` (superusers only); the one unauthenticated route (Razorpay webhook) is under ``/public/yvos``
-and checks Razorpay's HMAC signature.
+``/yvos/admin`` (superusers only); the two unauthenticated routes (branding lookup by domain, Razorpay webhook)
+are under ``/public/yvos`` and protect themselves (only public display fields
+of workspaces with white-label on / Razorpay's HMAC signature).
 """
 
 from __future__ import annotations
@@ -22,6 +23,8 @@ from api.schemas.yvos import (
     ApiKeyScopesOut,
     BillingAccountOut,
     BillingProfileIn,
+    BrandingIn,
+    BrandingOut,
     ChangePlanIn,
     CustomerOut,
     EnableBillingIn,
@@ -42,6 +45,7 @@ from api.schemas.yvos import (
     TopupIn,
     TopupOrderOut,
     UsageSummary,
+    WhiteLabelIn,
     WorkspaceDetailOut,
 )
 from api.services.auth.depends import get_superuser
@@ -50,6 +54,7 @@ from api.services.authz.permissions import Perm
 from api.services.yvos import (
     api_key_scopes,
     billing,
+    branding,
     config,
     data_deletion,
     suspension,
@@ -315,8 +320,46 @@ async def delete_call(
 
 
 # ====================================================================== #
+# White-label branding (only after a platform admin turned it on)
+# ====================================================================== #
+@router.get("/branding", response_model=BrandingOut)
+async def get_branding(
+    context: AuthContext = Depends(get_auth_context),
+    _user: UserModel = Depends(require()),
+) -> BrandingOut:
+    return BrandingOut(**await branding.get_branding(context.organization_id))
+
+
+@router.put("/branding", response_model=BrandingOut)
+async def put_branding(
+    body: BrandingIn,
+    request: Request,
+    context: AuthContext = Depends(get_auth_context),
+    _user: UserModel = Depends(require(Perm.ORG_MANAGE)),
+) -> BrandingOut:
+    _no_api_key(request, "change branding")
+    try:
+        return BrandingOut(
+            **await branding.save_branding(context.organization_id, body.model_dump())
+        )
+    except branding.WhiteLabelNotEnabled as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
+    except branding.BrandingError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+# ====================================================================== #
 # Public (no sign-in)
 # ====================================================================== #
+@public_router.get("/branding", response_model=BrandingOut)
+async def public_branding(
+    host: str | None = Query(None, max_length=253),
+    request: Request = None,
+) -> BrandingOut:
+    lookup = host or (request.headers.get("host") if request else None)
+    return BrandingOut(**await branding.public_branding_for_host(lookup))
+
+
 @public_router.post("/razorpay/webhook")
 async def razorpay_webhook(
     request: Request,
@@ -530,6 +573,7 @@ async def admin_workspace_detail(
         suspended_at=settings.suspended_at if settings else None,
         suspended_reason=settings.suspended_reason if settings else None,
         billing=await _account_out(organization_id),
+        branding=BrandingOut(**await branding.get_branding(organization_id)),
     )
 
 
@@ -553,6 +597,19 @@ async def admin_unsuspend_workspace(
     organization_id: int, user: UserModel = Depends(get_superuser)
 ) -> WorkspaceDetailOut:
     await suspension.unsuspend(organization_id)
+    return await admin_workspace_detail(organization_id, user)
+
+
+@admin_router.put(
+    "/customers/{organization_id}/white-label", response_model=WorkspaceDetailOut
+)
+async def admin_set_white_label(
+    organization_id: int, body: WhiteLabelIn, user: UserModel = Depends(get_superuser)
+) -> WorkspaceDetailOut:
+    """Turn white-label on or off for one workspace (a paid extra)."""
+    if await yvos_db.workspace_detail(organization_id, _month_start()) is None:
+        raise HTTPException(status_code=404, detail="Workspace not found.")
+    await branding.set_enabled(organization_id, body.enabled)
     return await admin_workspace_detail(organization_id, user)
 
 

@@ -12,6 +12,7 @@ import {
     adminInvoiceHtmlApiV1YvosAdminInvoicesInvoiceIdGet,
     adminListCustomersApiV1YvosAdminCustomersGet,
     adminListPlansApiV1YvosAdminPlansGet,
+    adminSetWhiteLabelApiV1YvosAdminCustomersOrganizationIdWhiteLabelPut,
     adminSuspendWorkspaceApiV1YvosAdminCustomersOrganizationIdSuspendPost,
     adminUnsuspendWorkspaceApiV1YvosAdminCustomersOrganizationIdUnsuspendPost,
     adminWorkspaceDetailApiV1YvosAdminCustomersOrganizationIdGet,
@@ -22,6 +23,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
 import { AdminPage } from '@/components/yvos/admin/AdminShell';
@@ -75,6 +77,19 @@ export default function AdminWorkspacePage() {
         if (res.error) toast.error(detailFromError(res.error, 'Could not lift the suspension.'));
         else toast.success('Workspace can make calls again.');
         await load();
+    };
+
+    const setWhiteLabel = async (enabled: boolean) => {
+        const res = await adminSetWhiteLabelApiV1YvosAdminCustomersOrganizationIdWhiteLabelPut({
+            path: { organization_id: orgId },
+            body: { enabled },
+        });
+        if (res.error || !res.data) {
+            toast.error(detailFromError(res.error, 'Could not change white-label.'));
+            return;
+        }
+        setDetail(res.data);
+        toast.success(enabled ? 'White-label is on. The customer can now set it in Settings.' : 'White-label is off. Their brand is hidden.');
     };
 
     const openInvoice = async (inv: InvoiceOut) => {
@@ -183,6 +198,41 @@ export default function AdminWorkspacePage() {
                                         )}
                                     </TableBody>
                                 </Table>
+                            </CardContent>
+                        )}
+                    </Card>
+
+                    <Card>
+                        <CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0">
+                            <div>
+                                <CardTitle>White-label</CardTitle>
+                                <CardDescription>
+                                    When on, this customer can set their own name, logo, colour and domain in Settings → White-label.
+                                    Turning it off hides their brand but keeps what they saved.
+                                </CardDescription>
+                            </div>
+                            <div className="flex items-center gap-2">
+                                <Label htmlFor="white-label-switch" className="text-sm">{detail.branding.white_label_enabled ? 'On' : 'Off'}</Label>
+                                <Switch
+                                    id="white-label-switch"
+                                    aria-label="White-label"
+                                    checked={!!detail.branding.white_label_enabled}
+                                    onCheckedChange={(v) => void setWhiteLabel(v)}
+                                    disabled={detail.deleted}
+                                />
+                            </div>
+                        </CardHeader>
+                        {(detail.branding.brand_name || detail.branding.logo_url || detail.branding.custom_domain) && (
+                            <CardContent className="flex flex-wrap items-center gap-3 text-sm">
+                                {detail.branding.logo_url && (
+                                    // eslint-disable-next-line @next/next/no-img-element
+                                    <img src={detail.branding.logo_url} alt="" className="h-8 w-8 rounded object-contain ring-1 ring-border" />
+                                )}
+                                <span style={detail.branding.primary_color ? { color: detail.branding.primary_color } : undefined} className="font-medium">
+                                    {detail.branding.brand_name || 'No brand name'}
+                                </span>
+                                {detail.branding.custom_domain && <span className="font-mono text-muted-foreground">{detail.branding.custom_domain}</span>}
+                                {detail.branding.support_email && <span className="text-muted-foreground">{detail.branding.support_email}</span>}
                             </CardContent>
                         )}
                     </Card>

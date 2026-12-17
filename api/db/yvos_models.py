@@ -23,6 +23,7 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    false,
 )
 
 from api.db.models import Base
@@ -49,9 +50,10 @@ class YvosApiKeyScopeModel(Base):
 
 
 class YvosOrgSettingsModel(Base):
-    """Per-workspace add-on settings. Suspension is in use; the signing and
-    branding columns are unused (features removed Dec 17, columns kept so the
-    already-applied migration stays valid)."""
+    """Per-workspace add-on settings: white-label branding (only when a
+    platform admin turned it on) and admin suspension. The signing column is
+    unused (webhook signing removed Dec 17; column kept so the already-applied
+    migration stays valid)."""
 
     __tablename__ = "yvos_org_settings"
 
@@ -67,6 +69,10 @@ class YvosOrgSettingsModel(Base):
     suspended_reason = Column(Text, nullable=True)
     suspended_by = Column(Integer, nullable=True)
     suspend_saved_call_limit = Column(JSON, nullable=True)
+    # White-label is a paid extra: off until a platform admin turns it on.
+    white_label_enabled = Column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
     updated_at = Column(DateTime(timezone=True), default=_now, onupdate=_now)
 
 

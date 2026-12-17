@@ -127,6 +127,7 @@ class CustomerOut(BaseModel):
     balance_paise: int | None = None
     paused: bool = False
     suspended: bool = False
+    white_label: bool = False
     calls_this_period: int = 0
     billed_seconds_this_period: int = 0
     spent_paise_this_period: int = 0
@@ -161,6 +162,30 @@ class ApiKeyScopeIn(BaseModel):
 
 
 # --- Deletion ------------------------------------------------------------
+class BrandingIn(BaseModel):
+    brand_name: str | None = None
+    logo_url: str | None = None
+    primary_color: str | None = None
+    support_email: str | None = None
+    hide_powered_by: bool = False
+    custom_domain: str | None = None
+
+
+class BrandingOut(BaseModel):
+    brand_name: str | None = None
+    logo_url: str | None = None
+    primary_color: str | None = None
+    support_email: str | None = None
+    hide_powered_by: bool = False
+    custom_domain: str | None = None
+    # Workspace view only; set by a platform admin. Public lookups leave it out.
+    white_label_enabled: bool = False
+
+
+class WhiteLabelIn(BaseModel):
+    enabled: bool
+
+
 class PeriodCalls(BaseModel):
     calls: int
     seconds: int
@@ -242,6 +267,7 @@ class WorkspaceDetailOut(BaseModel):
     suspended_at: datetime | None = None
     suspended_reason: str | None = None
     billing: BillingAccountOut
+    branding: BrandingOut
 
 
 class SuspendIn(BaseModel):

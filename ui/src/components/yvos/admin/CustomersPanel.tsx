@@ -140,6 +140,7 @@ export function CustomersPanel({ showPlans = true, detailHref }: { showPlans?: b
                                                         <Link className="hover:underline" href={detailHref(c.organization_id)}>{c.name || `Workspace ${c.organization_id}`}</Link>
                                                     ) : (c.name || `Workspace ${c.organization_id}`)}
                                                     {c.suspended && <Badge variant="destructive" className="ml-2">Suspended</Badge>}
+                                                    {c.white_label && <Badge variant="secondary" className="ml-2">White-label</Badge>}
                                                 </div>
                                                 <div className="text-xs text-muted-foreground">
                                                     #{c.organization_id} · {c.members} member{c.members === 1 ? "" : "s"}
