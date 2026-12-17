@@ -37,7 +37,7 @@ import {
     TableRow,
 } from "@/components/ui/table";
 import { useAccess } from "@/context/AccessContext";
-import { changeMemberRole, CreateWorkspaceDialog, EnterpriseNotice, InvitationsSection, MemberRoleSelect } from "@/ee";
+import { changeMemberRole, CreateWorkspaceDialog, EnterpriseNotice, InvitationsSection, MemberRoleSelect, teamFeaturesEnabled } from "@/ee";
 import { Feature, Perm, roleLabel } from "@/lib/access/permissions";
 import { detailFromError } from "@/lib/apiError";
 import { useAuth } from "@/lib/auth";
@@ -68,10 +68,12 @@ export default function WorkspacePage() {
     const name = draftName ?? workspace?.name ?? "";
     const canReadMembers = can(Perm.MEMBERS_READ);
     const canManageMembers = can(Perm.MEMBERS_MANAGE);
-    const canAddWorkspace = hasFeature(Feature.MULTI_WORKSPACE);
-    const invitationsEnabled = hasFeature(Feature.MEMBER_INVITES);
+    // YourVoiceOS: our own invitations, role changes and extra workspaces (see @/ee).
+    const yourVoiceTeam = teamFeaturesEnabled(access);
+    const canAddWorkspace = hasFeature(Feature.MULTI_WORKSPACE) || yourVoiceTeam;
+    const invitationsEnabled = hasFeature(Feature.MEMBER_INVITES) || yourVoiceTeam;
     const canRename = can(Perm.ORG_MANAGE);
-    const canAssignRoles = canManageMembers && hasFeature(Feature.ROLE_ASSIGNMENT);
+    const canAssignRoles = canManageMembers && (hasFeature(Feature.ROLE_ASSIGNMENT) || yourVoiceTeam);
 
     useEffect(() => {
         if (!authLoading && !user) redirectToLogin();
@@ -241,7 +243,8 @@ export default function WorkspacePage() {
                 </div>
             )}
 
-            {(canAddWorkspace || access.deployment_mode === "oss") && (
+            {/* YourVoiceOS: shown when workspaces can be added; never a Dograh Enterprise upsell. */}
+            {canAddWorkspace && (
                 <PageSection
                     title="Multiple workspaces"
                     description="Keep agents, call history and members separate for each team or client. Switch between your workspaces from the sidebar."

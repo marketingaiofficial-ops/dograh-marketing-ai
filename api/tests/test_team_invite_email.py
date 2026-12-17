@@ -1,0 +1,59 @@
+"""SMTP delivery for YourVoiceOS team invitations."""
+
+from api.services import team_invite_email as mail
+
+
+class FakeSMTP:
+    instances = []
+
+    def __init__(self, host, port, timeout=None, **kwargs):
+        self.host, self.port, self.calls = host, port, []
+        FakeSMTP.instances.append(self)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def starttls(self, context=None):
+        self.calls.append("starttls")
+
+    def login(self, user, password):
+        self.calls.append(("login", user, password))
+
+    def send_message(self, message):
+        self.calls.append(("send", message))
+
+
+async def test_sends_invitation_with_link(monkeypatch):
+    monkeypatch.setenv("SMTP_HOST", "smtp.example.com")
+    monkeypatch.setenv("SMTP_PORT", "2525")
+    monkeypatch.setenv("SMTP_USERNAME", "u")
+    monkeypatch.setenv("SMTP_PASSWORD", "p")
+    monkeypatch.setenv("SMTP_FROM", "YourVoiceOS <team@example.com>")
+    monkeypatch.setattr(mail, "UI_APP_URL", "https://app.example.com/")
+    monkeypatch.setattr(mail.smtplib, "SMTP", FakeSMTP)
+    assert mail.email_enabled()
+
+    await mail.send_invitation_email(
+        to="a@example.com",
+        workspace="Acme",
+        role="Editor",
+        inviter="o@x.com",
+        token="t1",
+    )
+    smtp = FakeSMTP.instances[-1]
+    assert (smtp.host, smtp.port) == ("smtp.example.com", 2525)
+    assert smtp.calls[0] == "starttls"
+    assert smtp.calls[1] == ("login", "u", "p")
+    message = smtp.calls[2][1]
+    assert message["To"] == "a@example.com"
+    assert message["Subject"] == "You're invited to join Acme"
+    assert "https://app.example.com/invite/t1" in message.get_content()
+
+
+def test_disabled_without_settings(monkeypatch):
+    monkeypatch.delenv("SMTP_HOST", raising=False)
+    monkeypatch.setenv("SMTP_FROM", "x@example.com")
+    assert not mail.email_enabled()

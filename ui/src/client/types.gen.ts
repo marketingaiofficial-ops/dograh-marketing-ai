@@ -109,6 +109,16 @@ export type AriConfigurationRequest = {
 };
 
 /**
+ * AcceptInvitationRequest
+ */
+export type AcceptInvitationRequest = {
+    /**
+     * Token
+     */
+    token: string;
+};
+
+/**
  * AccessContextResponse
  *
  * Everything the UI needs to decide what to show the signed-in user.
@@ -1985,6 +1995,20 @@ export type CreateFolderRequest = {
 };
 
 /**
+ * CreateInvitationRequest
+ */
+export type CreateInvitationRequest = {
+    /**
+     * Email
+     */
+    email: string;
+    /**
+     * Role
+     */
+    role: string;
+};
+
+/**
  * CreateServiceKeyRequest
  */
 export type CreateServiceKeyRequest = {
@@ -2193,6 +2217,16 @@ export type CreateWorkflowTemplateRequest = {
 };
 
 /**
+ * CreateWorkspaceRequest
+ */
+export type CreateWorkspaceRequest = {
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
  * CreatedByResponse
  *
  * Response schema for the user who created a tool.
@@ -2206,6 +2240,48 @@ export type CreatedByResponse = {
      * Provider Id
      */
     provider_id: string;
+};
+
+/**
+ * CreatedInvitationResponse
+ */
+export type CreatedInvitationResponse = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Email
+     */
+    email: string;
+    /**
+     * Role
+     */
+    role: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Expires At
+     */
+    expires_at: string;
+    /**
+     * Invited By Email
+     */
+    invited_by_email?: string | null;
+    /**
+     * Delivery
+     */
+    delivery: 'email' | 'link';
+    /**
+     * Token
+     */
+    token?: string | null;
+    /**
+     * Accept Path
+     */
+    accept_path?: string | null;
 };
 
 /**
@@ -3672,6 +3748,113 @@ export type InitiateCallRequest = {
      * From Phone Number Id
      */
     from_phone_number_id?: number | null;
+};
+
+/**
+ * InvitationDeliveryResponse
+ *
+ * How new invitations reach people: by email, or a link to send.
+ */
+export type InvitationDeliveryResponse = {
+    /**
+     * Delivery
+     */
+    delivery: string;
+};
+
+/**
+ * InvitationLookupResponse
+ */
+export type InvitationLookupResponse = {
+    /**
+     * Workspace Name
+     */
+    workspace_name: string;
+    /**
+     * Email
+     */
+    email: string;
+    /**
+     * Role
+     */
+    role: string;
+    /**
+     * Invited By Email
+     */
+    invited_by_email?: string | null;
+    /**
+     * Account Exists
+     */
+    account_exists: boolean;
+};
+
+/**
+ * InvitationResponse
+ */
+export type InvitationResponse = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Email
+     */
+    email: string;
+    /**
+     * Role
+     */
+    role: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Expires At
+     */
+    expires_at: string;
+    /**
+     * Invited By Email
+     */
+    invited_by_email?: string | null;
+};
+
+/**
+ * InvitationSignupRequest
+ */
+export type InvitationSignupRequest = {
+    /**
+     * Token
+     */
+    token: string;
+    /**
+     * Password
+     */
+    password: string;
+    /**
+     * Name
+     */
+    name?: string | null;
+};
+
+/**
+ * InvitationSignupResponse
+ */
+export type InvitationSignupResponse = {
+    /**
+     * Token
+     */
+    token: string;
+    user: UserResponse;
+};
+
+/**
+ * InvitationsResponse
+ */
+export type InvitationsResponse = {
+    /**
+     * Invitations
+     */
+    invitations: Array<InvitationResponse>;
 };
 
 /**
@@ -7955,6 +8138,16 @@ export type UpdateFolderRequest = {
      * Name
      */
     name: string;
+};
+
+/**
+ * UpdateMemberRoleRequest
+ */
+export type UpdateMemberRoleRequest = {
+    /**
+     * Role
+     */
+    role: string;
 };
 
 /**
@@ -21275,6 +21468,352 @@ export type RazorpayWebhookApiV1PublicYvosRazorpayWebhookPostResponses = {
 };
 
 export type RazorpayWebhookApiV1PublicYvosRazorpayWebhookPostResponse = RazorpayWebhookApiV1PublicYvosRazorpayWebhookPostResponses[keyof RazorpayWebhookApiV1PublicYvosRazorpayWebhookPostResponses];
+
+export type ListInvitationsApiV1TeamInvitationsGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/team/invitations';
+};
+
+export type ListInvitationsApiV1TeamInvitationsGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListInvitationsApiV1TeamInvitationsGetError = ListInvitationsApiV1TeamInvitationsGetErrors[keyof ListInvitationsApiV1TeamInvitationsGetErrors];
+
+export type ListInvitationsApiV1TeamInvitationsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: InvitationsResponse;
+};
+
+export type ListInvitationsApiV1TeamInvitationsGetResponse = ListInvitationsApiV1TeamInvitationsGetResponses[keyof ListInvitationsApiV1TeamInvitationsGetResponses];
+
+export type CreateInvitationApiV1TeamInvitationsPostData = {
+    body: CreateInvitationRequest;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/team/invitations';
+};
+
+export type CreateInvitationApiV1TeamInvitationsPostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateInvitationApiV1TeamInvitationsPostError = CreateInvitationApiV1TeamInvitationsPostErrors[keyof CreateInvitationApiV1TeamInvitationsPostErrors];
+
+export type CreateInvitationApiV1TeamInvitationsPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: CreatedInvitationResponse;
+};
+
+export type CreateInvitationApiV1TeamInvitationsPostResponse = CreateInvitationApiV1TeamInvitationsPostResponses[keyof CreateInvitationApiV1TeamInvitationsPostResponses];
+
+export type InvitationDeliveryApiV1TeamInvitationsDeliveryGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/team/invitations/delivery';
+};
+
+export type InvitationDeliveryApiV1TeamInvitationsDeliveryGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type InvitationDeliveryApiV1TeamInvitationsDeliveryGetError = InvitationDeliveryApiV1TeamInvitationsDeliveryGetErrors[keyof InvitationDeliveryApiV1TeamInvitationsDeliveryGetErrors];
+
+export type InvitationDeliveryApiV1TeamInvitationsDeliveryGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: InvitationDeliveryResponse;
+};
+
+export type InvitationDeliveryApiV1TeamInvitationsDeliveryGetResponse = InvitationDeliveryApiV1TeamInvitationsDeliveryGetResponses[keyof InvitationDeliveryApiV1TeamInvitationsDeliveryGetResponses];
+
+export type RevokeInvitationApiV1TeamInvitationsInvitationIdDeleteData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Invitation Id
+         */
+        invitation_id: number;
+    };
+    query?: never;
+    url: '/api/v1/team/invitations/{invitation_id}';
+};
+
+export type RevokeInvitationApiV1TeamInvitationsInvitationIdDeleteErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RevokeInvitationApiV1TeamInvitationsInvitationIdDeleteError = RevokeInvitationApiV1TeamInvitationsInvitationIdDeleteErrors[keyof RevokeInvitationApiV1TeamInvitationsInvitationIdDeleteErrors];
+
+export type RevokeInvitationApiV1TeamInvitationsInvitationIdDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type RevokeInvitationApiV1TeamInvitationsInvitationIdDeleteResponse = RevokeInvitationApiV1TeamInvitationsInvitationIdDeleteResponses[keyof RevokeInvitationApiV1TeamInvitationsInvitationIdDeleteResponses];
+
+export type ChangeMemberRoleApiV1TeamMembersUserIdPatchData = {
+    body: UpdateMemberRoleRequest;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * User Id
+         */
+        user_id: number;
+    };
+    query?: never;
+    url: '/api/v1/team/members/{user_id}';
+};
+
+export type ChangeMemberRoleApiV1TeamMembersUserIdPatchErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ChangeMemberRoleApiV1TeamMembersUserIdPatchError = ChangeMemberRoleApiV1TeamMembersUserIdPatchErrors[keyof ChangeMemberRoleApiV1TeamMembersUserIdPatchErrors];
+
+export type ChangeMemberRoleApiV1TeamMembersUserIdPatchResponses = {
+    /**
+     * Successful Response
+     */
+    200: MemberResponse;
+};
+
+export type ChangeMemberRoleApiV1TeamMembersUserIdPatchResponse = ChangeMemberRoleApiV1TeamMembersUserIdPatchResponses[keyof ChangeMemberRoleApiV1TeamMembersUserIdPatchResponses];
+
+export type LookupInvitationApiV1TeamInvitationsLookupGetData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Token
+         */
+        token: string;
+    };
+    url: '/api/v1/team/invitations/lookup';
+};
+
+export type LookupInvitationApiV1TeamInvitationsLookupGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type LookupInvitationApiV1TeamInvitationsLookupGetError = LookupInvitationApiV1TeamInvitationsLookupGetErrors[keyof LookupInvitationApiV1TeamInvitationsLookupGetErrors];
+
+export type LookupInvitationApiV1TeamInvitationsLookupGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: InvitationLookupResponse;
+};
+
+export type LookupInvitationApiV1TeamInvitationsLookupGetResponse = LookupInvitationApiV1TeamInvitationsLookupGetResponses[keyof LookupInvitationApiV1TeamInvitationsLookupGetResponses];
+
+export type AcceptInvitationApiV1TeamInvitationsAcceptPostData = {
+    body: AcceptInvitationRequest;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/team/invitations/accept';
+};
+
+export type AcceptInvitationApiV1TeamInvitationsAcceptPostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AcceptInvitationApiV1TeamInvitationsAcceptPostError = AcceptInvitationApiV1TeamInvitationsAcceptPostErrors[keyof AcceptInvitationApiV1TeamInvitationsAcceptPostErrors];
+
+export type AcceptInvitationApiV1TeamInvitationsAcceptPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: WorkspaceSummary;
+};
+
+export type AcceptInvitationApiV1TeamInvitationsAcceptPostResponse = AcceptInvitationApiV1TeamInvitationsAcceptPostResponses[keyof AcceptInvitationApiV1TeamInvitationsAcceptPostResponses];
+
+export type SignupWithInvitationApiV1TeamInvitationsSignupPostData = {
+    body: InvitationSignupRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/team/invitations/signup';
+};
+
+export type SignupWithInvitationApiV1TeamInvitationsSignupPostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SignupWithInvitationApiV1TeamInvitationsSignupPostError = SignupWithInvitationApiV1TeamInvitationsSignupPostErrors[keyof SignupWithInvitationApiV1TeamInvitationsSignupPostErrors];
+
+export type SignupWithInvitationApiV1TeamInvitationsSignupPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: InvitationSignupResponse;
+};
+
+export type SignupWithInvitationApiV1TeamInvitationsSignupPostResponse = SignupWithInvitationApiV1TeamInvitationsSignupPostResponses[keyof SignupWithInvitationApiV1TeamInvitationsSignupPostResponses];
+
+export type CreateWorkspaceApiV1TeamWorkspacesPostData = {
+    body: CreateWorkspaceRequest;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/team/workspaces';
+};
+
+export type CreateWorkspaceApiV1TeamWorkspacesPostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateWorkspaceApiV1TeamWorkspacesPostError = CreateWorkspaceApiV1TeamWorkspacesPostErrors[keyof CreateWorkspaceApiV1TeamWorkspacesPostErrors];
+
+export type CreateWorkspaceApiV1TeamWorkspacesPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: WorkspaceSummary;
+};
+
+export type CreateWorkspaceApiV1TeamWorkspacesPostResponse = CreateWorkspaceApiV1TeamWorkspacesPostResponses[keyof CreateWorkspaceApiV1TeamWorkspacesPostResponses];
 
 export type GetAccessContextApiV1UserAccessGetData = {
     body?: never;
