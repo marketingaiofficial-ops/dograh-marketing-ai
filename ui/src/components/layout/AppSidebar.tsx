@@ -178,7 +178,7 @@ const NAV_SECTIONS: SidebarNavSection[] = [
       },
       {
         title: "Analytics",
-        url: "/reports",
+        url: "/analytics",
         permission: Perm.CALLS_READ,
         icon: FileText,
       },
