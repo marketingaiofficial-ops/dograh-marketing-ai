@@ -1,5 +1,5 @@
-"""YourVoiceOS SaaS add-ons (fork): wallet billing, invoices, admin list,
-data deletion, branding, signed webhooks and API key limits."""
+"""YourVoiceOS SaaS add-ons (fork): wallet billing, invoices, admin panel,
+single-call deletion, suspension and API key limits."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from api.db.yvos_client import yvos_db
 from api.enums import OrganizationConfigurationKey
 from api.services.authz.permissions import Perm, permissions_for_role
 from api.services.call_concurrency import call_concurrency
-from api.services.yvos import api_key_scopes, billing, webhook_signing
+from api.services.yvos import api_key_scopes, billing
 
 LIMIT_KEY = OrganizationConfigurationKey.CONCURRENT_CALL_LIMIT.value
 
@@ -384,61 +384,6 @@ async def test_admin_can_manage_plans_and_customers(db_session):
 
 
 # ---------------------------------------------------------------------- #
-# signed webhooks
-# ---------------------------------------------------------------------- #
-async def test_webhook_headers_unchanged_when_signing_is_off(db_session):
-    _, org = await _make_user(db_session, "yv_sig_off")
-    assert await webhook_signing.signature_headers(org.id, "POST", {"a": 1}) == {}
-
-
-async def test_signed_webhook_verifies_against_the_bytes_httpx_sends(db_session):
-    user, org = await _make_user(db_session, "yv_sig_on")
-    async with _client(user) as client:
-        r = await client.post("/api/v1/yvos/webhook-signing")
-        assert r.status_code == 200
-        secret = r.json()["secret"]
-        assert secret.startswith("whsec_")
-    payload = {"call": "done", "name": "Ishita ✓", "n": 1.5}
-    headers = await webhook_signing.signature_headers(org.id, "POST", payload)
-    sent = __import__("httpx").Request("POST", "https://x.test", json=payload).content
-    assert webhook_signing.verify_signature(
-        secret,
-        headers[webhook_signing.TIMESTAMP_HEADER],
-        sent,
-        headers[webhook_signing.SIGNATURE_HEADER],
-    )
-    assert not webhook_signing.verify_signature(
-        secret,
-        headers[webhook_signing.TIMESTAMP_HEADER],
-        sent + b" ",
-        headers[webhook_signing.SIGNATURE_HEADER],
-    )
-    async with _client(user) as client:
-        r = await client.delete("/api/v1/yvos/webhook-signing")
-    assert r.json()["enabled"] is False
-    assert await webhook_signing.signature_headers(org.id, "POST", payload) == {}
-
-
-async def test_delivery_headers_include_the_signature(db_session):
-    from api.tasks.webhook_delivery import _build_headers
-
-    _, org = await _make_user(db_session, "yv_sig_build")
-    await yvos_db.upsert_org_settings(org.id, webhook_signing_secret="whsec_test")
-    delivery = SimpleNamespace(
-        credential_uuid=None,
-        custom_headers=[],
-        delivery_uuid="d-1",
-        workflow_run_id=1,
-        organization_id=org.id,
-        http_method="POST",
-        payload={"x": 1},
-    )
-    headers = await _build_headers(delivery, 1)
-    assert headers["X-Dograh-Delivery-Id"] == "d-1"
-    assert headers[webhook_signing.SIGNATURE_HEADER].startswith("v1=")
-
-
-# ---------------------------------------------------------------------- #
 # API key limits
 # ---------------------------------------------------------------------- #
 def test_only_workspace_level_actions_can_be_given_to_a_key():
@@ -514,42 +459,10 @@ async def test_delete_one_call_removes_it_and_logs_the_deletion(db_session):
         assert r.status_code == 200, r.text
         r = await client.delete(f"/api/v1/yvos/calls/{run.id}")
         assert r.status_code == 404
-        log = (await client.get("/api/v1/yvos/deletion-log")).json()
-    assert log[0]["kind"] == "call" and log[0]["target"] == str(run.id)
+    log = await yvos_db.list_deletion_log(org.id)
+    assert log[0].kind == "call" and log[0].target == str(run.id)
     assert await db_session.get_workflow_run_by_id(run.id) is None
     assert await db_session.get_workflow_run_by_id(their_run.id) is not None
-
-
-async def test_erase_workspace_removes_content_but_keeps_ledger(db_session):
-    user, org = await _make_user(db_session, "yv_erase")
-    other, other_org = await _make_user(db_session, "yv_erase_keep")
-    await _plan()
-    await billing.enable_billing(org.id, opening_credit_paise=10000)
-    wf, run = await _completed_run(db_session, user, org, 60)
-    await billing.sweep()
-    await db_session.create_api_key(org.id, "k", user.id)
-    _, keep_run = await _completed_run(db_session, other, other_org, 60)
-
-    async with _client(user) as client:
-        r = await client.post(
-            "/api/v1/yvos/workspace/erase",
-            json={"organization_id": org.id, "confirmation": "nope"},
-        )
-        assert r.status_code == 400
-        r = await client.post(
-            "/api/v1/yvos/workspace/erase",
-            json={"organization_id": org.id, "confirmation": "ERASE"},
-        )
-        assert r.status_code == 200, r.text
-        rows = r.json()["rows_deleted"]
-    assert (
-        rows["workflow_runs"] >= 1 and rows["workflows"] >= 1 and rows["api_keys"] >= 1
-    )
-    assert await db_session.get_workflow_run_by_id(run.id) is None
-    assert await db_session.get_workflow_run_by_id(keep_run.id) is not None
-    assert await db_session.get_organization_by_id(org.id) is not None
-    entries, _ = await yvos_db.list_ledger(org.id)
-    assert any(e.kind == "call" for e in entries)
 
 
 def test_run_storage_keys_cover_recordings_and_transcripts():
@@ -574,41 +487,6 @@ def test_run_storage_keys_cover_recordings_and_transcripts():
     assert ("minio", "recordings/7.wav") in keys
     assert ("s3", "recordings/7/user.wav") in keys
     assert ("minio", "transcripts/7.txt") in keys
-
-
-# ---------------------------------------------------------------------- #
-# branding
-# ---------------------------------------------------------------------- #
-async def test_branding_saves_and_is_public_only_on_its_domain(db_session):
-    user, org = await _make_user(db_session, "yv_brand")
-    other, _ = await _make_user(db_session, "yv_brand2")
-    async with _client(user) as client:
-        r = await client.put(
-            "/api/v1/yvos/branding",
-            json={
-                "brand_name": "Acme Voice",
-                "primary_color": "#1A73E8",
-                "support_email": "help@acme.in",
-                "custom_domain": "https://App.Acme.in/",
-            },
-        )
-        assert r.status_code == 200, r.text
-        assert r.json()["custom_domain"] == "app.acme.in"
-        bad = await client.put("/api/v1/yvos/branding", json={"primary_color": "blue"})
-        assert bad.status_code == 400
-        pub = (
-            await client.get("/api/v1/public/yvos/branding?host=app.acme.in:443")
-        ).json()
-        assert pub["brand_name"] == "Acme Voice" and pub.get("support_email") is None
-        none = (
-            await client.get("/api/v1/public/yvos/branding?host=other.example.com")
-        ).json()
-        assert none["brand_name"] is None
-    async with _client(other) as client:
-        r = await client.put(
-            "/api/v1/yvos/branding", json={"custom_domain": "app.acme.in"}
-        )
-    assert r.status_code == 400
 
 
 async def test_a_limited_key_is_refused_on_real_routes(db_session, monkeypatch):
@@ -636,3 +514,116 @@ async def test_a_limited_key_is_refused_on_real_routes(db_session, monkeypatch):
         await yvos_db.set_api_key_scope(key.id, None)
         r = await c.get("/api/v1/workflow/count", headers={"X-API-Key": raw})
         assert r.status_code == 200
+
+
+# ---------------------------------------------------------------------- #
+# platform admin panel: overview, users, workspace detail, suspension
+# ---------------------------------------------------------------------- #
+async def test_admin_panel_routes_need_a_superuser(db_session):
+    user, org = await _make_user(db_session, "yv_panel_noadmin")
+    async with _client(user, superuser=False) as client:
+        for path in (
+            "/api/v1/yvos/admin/overview",
+            "/api/v1/yvos/admin/users",
+            f"/api/v1/yvos/admin/customers/{org.id}",
+            "/api/v1/yvos/admin/system",
+        ):
+            assert (await client.get(path)).status_code == 403, path
+        r = await client.post(
+            f"/api/v1/yvos/admin/customers/{org.id}/suspend", json={"reason": "x"}
+        )
+        assert r.status_code == 403
+
+
+async def test_admin_overview_users_detail_and_system(db_session):
+    admin, _ = await _make_user(db_session, "yv_panel_admin", superuser=True)
+    user, org = await _make_user(db_session, "yv_panel_cust")
+    await db_session.add_user_to_organization(user.id, org.id, role="owner")
+    await _completed_run(db_session, user, org, 90)
+    await _completed_run(db_session, user, org, 30, mode="textchat")
+    async with _client(admin, superuser=True) as client:
+        r = await client.get("/api/v1/yvos/admin/overview")
+        assert r.status_code == 200, r.text
+        o = r.json()
+        assert o["workspaces"] >= 2 and o["users"] >= 2
+        # Text chats are not calls.
+        assert o["calls_today"]["calls"] >= 1
+        assert o["calls_month"]["seconds"] >= 90
+        assert len(o["daily"]) == 30 and o["daily"][-1]["calls"] >= 1
+
+        r = await client.get("/api/v1/yvos/admin/users", params={"limit": 200})
+        assert r.status_code == 200
+        ids = {u["id"]: u for u in r.json()["users"]}
+        assert user.id in ids
+        assert any(w["organization_id"] == org.id for w in ids[user.id]["workspaces"])
+
+        r = await client.get(f"/api/v1/yvos/admin/customers/{org.id}")
+        assert r.status_code == 200, r.text
+        d = r.json()
+        assert d["agents"] == 2 and d["calls_total"] == 2
+        assert d["billing"]["enabled"] is False and d["suspended"] is False
+        assert {c["seconds"] for c in d["recent_calls"]} == {90, 30}
+
+        assert (
+            await client.get("/api/v1/yvos/admin/customers/999999")
+        ).status_code == 404
+
+        r = await client.get("/api/v1/yvos/admin/system")
+        assert r.status_code == 200
+        assert any(c["name"] == "Database" and c["ok"] for c in r.json()["checks"])
+
+
+async def _limit(db_session, org_id):
+    row = await db_session.get_configuration(
+        org_id, OrganizationConfigurationKey.CONCURRENT_CALL_LIMIT.value
+    )
+    return None if row is None else row.value
+
+
+async def test_suspend_blocks_calls_and_restores_the_custom_limit(db_session):
+    admin, _ = await _make_user(db_session, "yv_susp_admin", superuser=True)
+    _, org = await _make_user(db_session, "yv_susp_cust")
+    key = OrganizationConfigurationKey.CONCURRENT_CALL_LIMIT.value
+    await db_session.upsert_configuration(org.id, key, {"value": 7})
+    async with _client(admin, superuser=True) as client:
+        r = await client.post(
+            f"/api/v1/yvos/admin/customers/{org.id}/suspend",
+            json={"reason": "Unpaid invoice"},
+        )
+        assert r.status_code == 200, r.text
+        assert (
+            r.json()["suspended"] and r.json()["suspended_reason"] == "Unpaid invoice"
+        )
+        assert await _limit(db_session, org.id) == {"value": 0}
+        customers = (await client.get("/api/v1/yvos/admin/customers")).json()
+        assert next(c for c in customers if c["organization_id"] == org.id)["suspended"]
+
+        r = await client.post(f"/api/v1/yvos/admin/customers/{org.id}/unsuspend")
+        assert r.status_code == 200 and r.json()["suspended"] is False
+    assert await _limit(db_session, org.id) == {"value": 7}
+
+
+async def test_wallet_pause_and_suspension_never_lift_each_other(db_session):
+    _, org = await _make_user(db_session, "yv_susp_wallet")
+    await _plan()
+    await billing.enable_billing(org.id, opening_credit_paise=100)
+    from api.services.yvos import suspension
+
+    # Suspend first, then the wallet empties: still blocked after unsuspend.
+    await suspension.suspend(org.id, "check", None)
+    await billing.adjust_balance(org.id, -200, "empty it", None)
+    assert (await yvos_db.get_billing_account(org.id)).paused
+    await suspension.unsuspend(org.id)
+    assert await _limit(db_session, org.id) == {"value": 0}
+    # Top-up lifts the last hold: back to "no limit set".
+    await billing.adjust_balance(org.id, 500, "top up", None)
+    assert await _limit(db_session, org.id) is None
+
+    # Wallet empty first, then suspended: a top-up keeps calls blocked.
+    await billing.adjust_balance(org.id, -1000, "empty again", None)
+    await suspension.suspend(org.id, "check 2", None)
+    await billing.adjust_balance(org.id, 2000, "top up", None)
+    assert not (await yvos_db.get_billing_account(org.id)).paused
+    assert await _limit(db_session, org.id) == {"value": 0}
+    await suspension.unsuspend(org.id)
+    assert await _limit(db_session, org.id) is None

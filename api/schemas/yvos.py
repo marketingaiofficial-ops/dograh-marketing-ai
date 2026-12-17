@@ -126,6 +126,7 @@ class CustomerOut(BaseModel):
     plan_name: str | None = None
     balance_paise: int | None = None
     paused: bool = False
+    suspended: bool = False
     calls_this_period: int = 0
     billed_seconds_this_period: int = 0
     spent_paise_this_period: int = 0
@@ -147,14 +148,6 @@ class AdjustIn(BaseModel):
 
 
 # --- Webhook signing -----------------------------------------------------
-class WebhookSigningOut(BaseModel):
-    enabled: bool
-    secret: str | None = None
-    timestamp_header: str
-    signature_header: str
-
-
-# --- API key scopes ------------------------------------------------------
 class ApiKeyScopesOut(BaseModel):
     scopable_permissions: list[str]
     presets: dict[str, list[str]]
@@ -168,34 +161,102 @@ class ApiKeyScopeIn(BaseModel):
 
 
 # --- Deletion ------------------------------------------------------------
-class EraseWorkspaceIn(BaseModel):
+class PeriodCalls(BaseModel):
+    calls: int
+    seconds: int
+
+
+class DailyCalls(BaseModel):
+    day: str  # YYYY-MM-DD (UTC)
+    calls: int
+    seconds: int
+
+
+class PlatformOverviewOut(BaseModel):
+    workspaces: int
+    users: int
+    new_users_this_month: int
+    new_workspaces_this_month: int
+    live_calls: int | None = None
+    calls_today: PeriodCalls
+    calls_week: PeriodCalls
+    calls_month: PeriodCalls
+    daily: list[DailyCalls]
+    billing_enabled: int
+    wallet_total_paise: int
+    paused: int
+    low_balance: int
+    suspended: int
+    topups_this_month_paise: int
+    charged_this_month_paise: int
+    invoiced_this_month_paise: int
+
+
+class PlatformUserWorkspace(BaseModel):
     organization_id: int
-    confirmation: str
+    name: str | None = None
+    role: str | None = None
 
 
-class DeletionLogOut(BaseModel):
+class PlatformUserOut(BaseModel):
     id: int
-    kind: str
-    target: str
-    actor_user_id: int | None = None
-    details: dict
+    email: str | None = None
     created_at: datetime | None = None
+    is_superuser: bool = False
+    workspaces: list[PlatformUserWorkspace]
 
 
-# --- Branding ------------------------------------------------------------
-class BrandingIn(BaseModel):
-    brand_name: str | None = None
-    logo_url: str | None = None
-    primary_color: str | None = None
-    support_email: str | None = None
-    hide_powered_by: bool = False
-    custom_domain: str | None = None
+class PlatformUserPage(BaseModel):
+    users: list[PlatformUserOut]
+    total: int
 
 
-class BrandingOut(BaseModel):
-    brand_name: str | None = None
-    logo_url: str | None = None
-    primary_color: str | None = None
-    support_email: str | None = None
-    hide_powered_by: bool = False
-    custom_domain: str | None = None
+class WorkspaceMemberOut(BaseModel):
+    user_id: int
+    email: str | None = None
+    role: str | None = None
+
+
+class WorkspaceCallOut(BaseModel):
+    id: int
+    workflow_id: int
+    agent: str | None = None
+    mode: str | None = None
+    created_at: datetime | None = None
+    seconds: int = 0
+
+
+class WorkspaceDetailOut(BaseModel):
+    organization_id: int
+    name: str | None = None
+    created_at: datetime | None = None
+    deleted: bool = False
+    members: list[WorkspaceMemberOut]
+    agents: int
+    api_keys: int
+    calls_total: int
+    calls_this_month: int
+    live_calls: int | None = None
+    recent_calls: list[WorkspaceCallOut]
+    suspended: bool = False
+    suspended_at: datetime | None = None
+    suspended_reason: str | None = None
+    billing: BillingAccountOut
+
+
+class SuspendIn(BaseModel):
+    reason: str = Field(min_length=1, max_length=300)
+
+
+class SystemCheck(BaseModel):
+    name: str
+    ok: bool
+    detail: str | None = None
+
+
+class SystemStatusOut(BaseModel):
+    version: str
+    deployment_mode: str
+    checks: list[SystemCheck]
+    online_payments: bool
+    billing_seller_configured: bool

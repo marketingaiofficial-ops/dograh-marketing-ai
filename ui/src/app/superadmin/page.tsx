@@ -94,7 +94,7 @@ export default function SuperadminPage() {
             actions={
                 // YourVoiceOS (fork add-on): customer list, plans and wallets.
                 <Button asChild variant="outline">
-                    <Link href="/superadmin/customers">Customers &amp; billing</Link>
+                    <Link href="/admin">Admin panel</Link>
                 </Button>
             }
         >

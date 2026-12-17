@@ -1,13 +1,8 @@
-"""Real data deletion (fork, add-only).
+"""Real data deletion of one call (fork, add-only).
 
-* Delete one call: its database row (and the rows that hang off it) plus its
-  recording and transcript files in storage.
-* Erase a whole workspace: every call, agent, file, knowledge-base document,
-  credential, phone setting and API key, plus their stored files.
-
-Each deletion is written to ``yvos_deletion_log`` as proof for privacy
-requests (India's DPDP Act). Billing ledger rows and GST invoices are kept,
-because tax law requires them.
+Deletes the call's database row (and the rows that hang off it) plus its
+recording and transcript files in storage. Each deletion is written to
+``yvos_deletion_log`` as proof for privacy requests (India's DPDP Act).
 """
 
 from __future__ import annotations
@@ -20,7 +15,6 @@ from typing import Any, Iterable
 from loguru import logger
 
 from api.db.yvos_client import yvos_db
-from api.services.call_concurrency import call_concurrency
 from api.services.filesystem import MinioFileSystem, S3FileSystem
 from api.services.storage import get_storage_for_backend, storage_fs
 
@@ -83,36 +77,6 @@ async def _delete_object(fs, key: str) -> bool:
     return False
 
 
-async def _delete_prefix(fs, prefix: str) -> int:
-    deleted = 0
-    try:
-        if isinstance(fs, MinioFileSystem):
-            objects = await asyncio.to_thread(
-                lambda: list(
-                    fs.client.list_objects(
-                        fs.bucket_name, prefix=prefix, recursive=True
-                    )
-                )
-            )
-            for obj in objects:
-                if await _delete_object(fs, obj.object_name):
-                    deleted += 1
-        elif isinstance(fs, S3FileSystem):
-            async with fs.session.client("s3", **fs._client_kwargs()) as client:
-                paginator = client.get_paginator("list_objects_v2")
-                async for page in paginator.paginate(
-                    Bucket=fs.bucket_name, Prefix=prefix
-                ):
-                    for obj in page.get("Contents", []) or []:
-                        await client.delete_object(
-                            Bucket=fs.bucket_name, Key=obj["Key"]
-                        )
-                        deleted += 1
-    except Exception as exc:
-        logger.warning(f"[yvos delete] could not clear prefix {prefix}: {exc}")
-    return deleted
-
-
 async def delete_storage_keys(keys: Iterable[tuple[str | None, str]]) -> int:
     count = 0
     for backend, key in keys:
@@ -142,24 +106,3 @@ async def delete_call(
     if not ok:
         raise LookupError("Call not found.")
     return {"deleted_call_id": workflow_run_id, "files_deleted": files}
-
-
-async def erase_workspace(
-    organization_id: int, actor_user_id: int | None
-) -> dict[str, Any]:
-    active = await call_concurrency.get_org_active_calls(organization_id)
-    if active:
-        raise DeletionError(
-            f"{active} call(s) are in progress. Erase again when they have ended."
-        )
-    keys: set[tuple[str | None, str]] = set()
-    for run in await yvos_db.list_org_run_storage_info(organization_id):
-        keys |= run_storage_keys(run)
-    for key, backend in await yvos_db.list_org_recording_keys(organization_id):
-        keys.add((backend, key))
-    files = await delete_storage_keys(keys)
-    files += await _delete_prefix(storage_fs, f"knowledge_base/{organization_id}/")
-    rows = await yvos_db.erase_workspace_content(
-        organization_id, actor_user_id, {"files_deleted": files}
-    )
-    return {"rows_deleted": rows, "files_deleted": files}

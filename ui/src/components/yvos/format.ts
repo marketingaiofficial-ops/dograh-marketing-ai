@@ -1,6 +1,6 @@
 /**
- * YourVoiceOS (fork add-on): shared helpers for the billing, branding and
- * data screens. Amounts travel from the API in paise (1 rupee = 100 paise).
+ * YourVoiceOS (fork add-on): shared helpers for the billing and admin
+ * screens. Amounts travel from the API in paise (1 rupee = 100 paise).
  */
 
 export function rupees(paise: number | null | undefined): string {

@@ -89,7 +89,7 @@ class YvosClient:
             return {r.api_key_id: list(r.permissions) for r in res.scalars()}
 
     # ------------------------------------------------------------------ #
-    # Per-workspace settings (webhook signing, branding)
+    # Per-workspace settings (suspension)
     # ------------------------------------------------------------------ #
     async def get_org_settings(
         self, organization_id: int
@@ -115,17 +115,6 @@ class YvosClient:
             await s.commit()
             await s.refresh(row)
             return row
-
-    async def get_org_settings_by_domain(
-        self, domain: str
-    ) -> YvosOrgSettingsModel | None:
-        async with _session() as s:
-            res = await s.execute(
-                select(YvosOrgSettingsModel).where(
-                    YvosOrgSettingsModel.custom_domain == domain
-                )
-            )
-            return res.scalar_one_or_none()
 
     # ------------------------------------------------------------------ #
     # Plans
@@ -613,6 +602,15 @@ class YvosClient:
             ).all()
             spend = {r[0]: (int(r[1]), -int(r[2])) for r in spend_rows}
 
+            suspended_ids = set(
+                (
+                    await s.execute(
+                        select(YvosOrgSettingsModel.organization_id).where(
+                            YvosOrgSettingsModel.suspended_at.is_not(None)
+                        )
+                    )
+                ).scalars()
+            )
             out = []
             for org in orgs:
                 acc = accounts.get(org.id)
@@ -634,6 +632,7 @@ class YvosClient:
                         "plan_name": plan.name if plan else None,
                         "balance_paise": int(acc.balance_paise) if acc else None,
                         "paused": bool(acc.paused) if acc else False,
+                        "suspended": org.id in suspended_ids,
                         "calls_this_period": runs.get(org.id, (0, None))[0],
                         "billed_seconds_this_period": spend.get(org.id, (0, 0))[0],
                         "spent_paise_this_period": spend.get(org.id, (0, 0))[1],
@@ -641,6 +640,252 @@ class YvosClient:
                     }
                 )
             return out
+
+    # ------------------------------------------------------------------ #
+    # Platform admin panel
+    # ------------------------------------------------------------------ #
+    async def platform_overview(
+        self,
+        today: datetime,
+        week: datetime,
+        month: datetime,
+        days_back: datetime,
+        exclude_modes: Iterable[str] = (),
+    ) -> dict[str, Any]:
+        """Platform-wide numbers for the admin overview."""
+        modes = list(exclude_modes)
+        duration = func.coalesce(
+            func.sum(WorkflowRunModel.usage_info["call_duration_seconds"].as_float()),
+            0,
+        )
+
+        def _calls(since: datetime):
+            q = select(func.count(WorkflowRunModel.id), duration).where(
+                WorkflowRunModel.created_at >= since
+            )
+            if modes:
+                q = q.where(WorkflowRunModel.mode.not_in(modes))
+            return q
+
+        async with _session() as s:
+            workspaces = await s.scalar(
+                select(func.count(OrganizationModel.id)).where(
+                    OrganizationModel.deleted_at.is_(None)
+                )
+            )
+            users = await s.scalar(select(func.count(UserModel.id)))
+            new_users = await s.scalar(
+                select(func.count(UserModel.id)).where(UserModel.created_at >= month)
+            )
+            new_workspaces = await s.scalar(
+                select(func.count(OrganizationModel.id)).where(
+                    OrganizationModel.created_at >= month
+                )
+            )
+            calls = {}
+            for key, since in (("today", today), ("week", week), ("month", month)):
+                count, secs = (await s.execute(_calls(since))).one()
+                calls[key] = {"calls": int(count or 0), "seconds": int(secs or 0)}
+
+            day = func.date_trunc("day", WorkflowRunModel.created_at)
+            daily_q = (
+                select(day, func.count(WorkflowRunModel.id), duration)
+                .where(WorkflowRunModel.created_at >= days_back)
+                .group_by(day)
+                .order_by(day)
+            )
+            if modes:
+                daily_q = daily_q.where(WorkflowRunModel.mode.not_in(modes))
+            daily = [
+                {"day": r[0], "calls": int(r[1] or 0), "seconds": int(r[2] or 0)}
+                for r in (await s.execute(daily_q)).all()
+            ]
+
+            accounts = list(
+                (await s.execute(select(YvosBillingAccountModel))).scalars()
+            )
+            topups = await s.scalar(
+                select(
+                    func.coalesce(func.sum(YvosBillingLedgerModel.amount_paise), 0)
+                ).where(
+                    YvosBillingLedgerModel.kind == "topup",
+                    YvosBillingLedgerModel.created_at >= month,
+                )
+            )
+            charged = await s.scalar(
+                select(
+                    func.coalesce(func.sum(YvosBillingLedgerModel.amount_paise), 0)
+                ).where(
+                    YvosBillingLedgerModel.kind == "call",
+                    YvosBillingLedgerModel.created_at >= month,
+                )
+            )
+            invoiced = await s.scalar(
+                select(func.coalesce(func.sum(YvosInvoiceModel.total_paise), 0)).where(
+                    YvosInvoiceModel.issued_at >= month
+                )
+            )
+            suspended = await s.scalar(
+                select(func.count(YvosOrgSettingsModel.organization_id)).where(
+                    YvosOrgSettingsModel.suspended_at.is_not(None)
+                )
+            )
+            return {
+                "workspaces": int(workspaces or 0),
+                "users": int(users or 0),
+                "new_users_this_month": int(new_users or 0),
+                "new_workspaces_this_month": int(new_workspaces or 0),
+                "calls": calls,
+                "daily": daily,
+                "billing_enabled": len(accounts),
+                "wallet_total_paise": sum(int(a.balance_paise) for a in accounts),
+                "paused": sum(1 for a in accounts if a.paused),
+                "low_balance": sum(
+                    1
+                    for a in accounts
+                    if not a.paused and a.balance_paise <= a.low_balance_paise
+                ),
+                "suspended": int(suspended or 0),
+                "topups_this_month_paise": int(topups or 0),
+                "charged_this_month_paise": -int(charged or 0),
+                "invoiced_this_month_paise": int(invoiced or 0),
+            }
+
+    async def list_platform_users(self, limit: int, offset: int, search: str | None):
+        async with _session() as s:
+            q = select(UserModel)
+            if search:
+                like = f"%{search.strip()}%"
+                q = q.where(UserModel.email.ilike(like))
+            total = await s.scalar(select(func.count()).select_from(q.subquery()))
+            users = list(
+                (
+                    await s.execute(
+                        q.order_by(UserModel.id.desc()).limit(limit).offset(offset)
+                    )
+                ).scalars()
+            )
+            ids = [u.id for u in users]
+            memberships: dict[int, list[dict[str, Any]]] = {}
+            if ids:
+                rows = (
+                    await s.execute(
+                        select(
+                            org_users.c.user_id,
+                            OrganizationModel.id,
+                            OrganizationModel.name,
+                            org_users.c.role,
+                        )
+                        .join(
+                            OrganizationModel,
+                            OrganizationModel.id == org_users.c.organization_id,
+                        )
+                        .where(org_users.c.user_id.in_(ids))
+                    )
+                ).all()
+                for user_id, org_id, org_name, role in rows:
+                    memberships.setdefault(user_id, []).append(
+                        {"organization_id": org_id, "name": org_name, "role": role}
+                    )
+            return [
+                {
+                    "id": u.id,
+                    "email": u.email,
+                    "created_at": u.created_at,
+                    "is_superuser": bool(u.is_superuser),
+                    "workspaces": memberships.get(u.id, []),
+                }
+                for u in users
+            ], int(total or 0)
+
+    async def workspace_detail(
+        self, organization_id: int, month: datetime
+    ) -> dict[str, Any] | None:
+        async with _session() as s:
+            org = await s.get(OrganizationModel, organization_id)
+            if org is None:
+                return None
+            members = [
+                {"user_id": r[0], "email": r[1], "role": r[2]}
+                for r in (
+                    await s.execute(
+                        select(UserModel.id, UserModel.email, org_users.c.role)
+                        .join(UserModel, UserModel.id == org_users.c.user_id)
+                        .where(org_users.c.organization_id == organization_id)
+                        .order_by(UserModel.id)
+                    )
+                ).all()
+            ]
+            agents = await s.scalar(
+                select(func.count(WorkflowModel.id)).where(
+                    WorkflowModel.organization_id == organization_id
+                )
+            )
+            run_base = (
+                select(WorkflowRunModel.id)
+                .join(WorkflowModel, WorkflowModel.id == WorkflowRunModel.workflow_id)
+                .where(WorkflowModel.organization_id == organization_id)
+            )
+            calls_total = await s.scalar(
+                select(func.count()).select_from(run_base.subquery())
+            )
+            calls_month = await s.scalar(
+                select(func.count()).select_from(
+                    run_base.where(WorkflowRunModel.created_at >= month).subquery()
+                )
+            )
+            api_keys = await s.scalar(
+                select(func.count(APIKeyModel.id)).where(
+                    APIKeyModel.organization_id == organization_id
+                )
+            )
+            recent = [
+                {
+                    "id": r[0],
+                    "agent": r[1],
+                    "mode": r[2],
+                    "created_at": r[3],
+                    "seconds": int(
+                        float((r[4] or {}).get("call_duration_seconds") or 0)
+                    ),
+                    "workflow_id": r[5],
+                }
+                for r in (
+                    await s.execute(
+                        select(
+                            WorkflowRunModel.id,
+                            WorkflowModel.name,
+                            WorkflowRunModel.mode,
+                            WorkflowRunModel.created_at,
+                            WorkflowRunModel.usage_info,
+                            WorkflowModel.id,
+                        )
+                        .join(
+                            WorkflowModel,
+                            WorkflowModel.id == WorkflowRunModel.workflow_id,
+                        )
+                        .where(WorkflowModel.organization_id == organization_id)
+                        .order_by(WorkflowRunModel.id.desc())
+                        .limit(20)
+                    )
+                ).all()
+            ]
+            return {
+                "organization_id": org.id,
+                "name": getattr(org, "name", None),
+                "created_at": org.created_at,
+                "deleted": org.deleted_at is not None,
+                "members": members,
+                "agents": int(agents or 0),
+                "api_keys": int(api_keys or 0),
+                "calls_total": int(calls_total or 0),
+                "calls_this_month": int(calls_month or 0),
+                "recent_calls": recent,
+            }
+
+    async def ping(self) -> None:
+        async with _session() as s:
+            await s.execute(text("SELECT 1"))
 
     # ------------------------------------------------------------------ #
     # Data deletion
@@ -680,45 +925,6 @@ class YvosClient:
                 "created_at": r[7],
             }
 
-    async def list_org_run_storage_info(
-        self, organization_id: int
-    ) -> list[dict[str, Any]]:
-        async with _session() as s:
-            res = await s.execute(
-                select(
-                    WorkflowRunModel.id,
-                    WorkflowRunModel.recording_url,
-                    WorkflowRunModel.transcript_url,
-                    WorkflowRunModel.extra,
-                    WorkflowRunModel.storage_backend,
-                )
-                .join(WorkflowModel, WorkflowModel.id == WorkflowRunModel.workflow_id)
-                .where(WorkflowModel.organization_id == organization_id)
-            )
-            return [
-                {
-                    "id": r[0],
-                    "recording_url": r[1],
-                    "transcript_url": r[2],
-                    "extra": r[3] or {},
-                    "storage_backend": r[4],
-                }
-                for r in res.all()
-            ]
-
-    async def list_org_recording_keys(
-        self, organization_id: int
-    ) -> list[tuple[str, str]]:
-        async with _session() as s:
-            res = await s.execute(
-                text(
-                    "SELECT storage_key, storage_backend::text FROM workflow_recordings "
-                    "WHERE organization_id = :o"
-                ),
-                {"o": organization_id},
-            )
-            return [(r[0], r[1]) for r in res.all()]
-
     async def delete_run(
         self,
         workflow_run_id: int,
@@ -751,94 +957,6 @@ class YvosClient:
             )
             await s.commit()
             return True
-
-    async def erase_workspace_content(
-        self,
-        organization_id: int,
-        actor_user_id: int | None,
-        details: dict[str, Any],
-    ) -> dict[str, int]:
-        """Delete every agent, call, file, credential, number and key of one
-        workspace, in foreign-key order, in one transaction. Billing ledger
-        and invoices stay (tax records). Returns row counts per table."""
-        o = {"o": organization_id}
-        wf = "SELECT id FROM workflows WHERE organization_id = :o"
-        camp = "SELECT id FROM campaigns WHERE organization_id = :o"
-        steps = [
-            ("workflow_runs", f"DELETE FROM workflow_runs WHERE workflow_id IN ({wf})"),
-            ("queued_runs", f"DELETE FROM queued_runs WHERE campaign_id IN ({camp})"),
-            ("campaigns", "DELETE FROM campaigns WHERE organization_id = :o"),
-            (
-                "workflow_builder_runs",
-                "DELETE FROM workflow_builder_runs WHERE organization_id = :o",
-            ),
-            (
-                "workflow_builder_conversations",
-                "DELETE FROM workflow_builder_conversations WHERE organization_id = :o",
-            ),
-            (
-                "workflow_builder_agent_memory",
-                "DELETE FROM workflow_builder_agent_memory WHERE organization_id = :o",
-            ),
-            (
-                "tool_mutation_receipts",
-                "DELETE FROM tool_mutation_receipts WHERE organization_id = :o",
-            ),
-            (
-                "workflows_unrelease",
-                "UPDATE workflows SET released_definition_id = NULL "
-                "WHERE organization_id = :o",
-            ),
-            (
-                "workflow_definitions",
-                f"DELETE FROM workflow_definitions WHERE workflow_id IN ({wf})",
-            ),
-            ("workflows", "DELETE FROM workflows WHERE organization_id = :o"),
-            ("integrations", "DELETE FROM integrations WHERE organization_id = :o"),
-            ("folders", "DELETE FROM folders WHERE organization_id = :o"),
-            (
-                "knowledge_base_documents",
-                "DELETE FROM knowledge_base_documents WHERE organization_id = :o",
-            ),
-            ("tools", "DELETE FROM tools WHERE organization_id = :o"),
-            (
-                "external_credentials",
-                "DELETE FROM external_credentials WHERE organization_id = :o",
-            ),
-            (
-                "model_configurations",
-                "DELETE FROM model_configurations WHERE organization_id = :o",
-            ),
-            (
-                "provider_connections",
-                "DELETE FROM provider_connections WHERE organization_id = :o",
-            ),
-            (
-                "telephony_configurations",
-                "DELETE FROM telephony_configurations WHERE organization_id = :o",
-            ),
-            ("api_keys", "DELETE FROM api_keys WHERE organization_id = :o"),
-            (
-                "yvos_org_settings",
-                "DELETE FROM yvos_org_settings WHERE organization_id = :o",
-            ),
-        ]
-        counts: dict[str, int] = {}
-        async with _session() as s:
-            for name, sql in steps:
-                res = await s.execute(text(sql), o)
-                counts[name] = int(res.rowcount or 0)
-            s.add(
-                YvosDeletionLogModel(
-                    organization_id=organization_id,
-                    actor_user_id=actor_user_id,
-                    kind="workspace",
-                    target=str(organization_id),
-                    details={**details, "rows": counts},
-                )
-            )
-            await s.commit()
-        return counts
 
     async def list_deletion_log(
         self, organization_id: int

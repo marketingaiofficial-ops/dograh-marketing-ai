@@ -83,7 +83,7 @@ router.include_router(agent_stream_router)
 # YourVoiceOS workspace setup screen (fork, add-only).
 router.include_router(workspace_setup_router)
 # YourVoiceOS SaaS add-ons (fork, add-only): wallet billing, invoices, admin
-# customer list, data deletion, branding, webhook signing, API key limits.
+# panel, single-call deletion, API key limits.
 router.include_router(yvos_router)
 router.include_router(yvos_admin_router)
 router.include_router(yvos_public_router)

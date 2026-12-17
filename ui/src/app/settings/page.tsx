@@ -15,9 +15,6 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { WorkspaceProfileSection } from "@/components/workspace/WorkspaceProfileSection";
-import { BrandingSection } from "@/components/yvos/BrandingSection";
-import { EraseWorkspaceSection } from "@/components/yvos/EraseWorkspaceSection";
-import { WebhookSigningSection } from "@/components/yvos/WebhookSigningSection";
 import { LicenseSection } from "@/ee";
 
 export default function SettingsPage() {
@@ -98,35 +95,7 @@ export default function SettingsPage() {
           <CallEventsSection />
         </CardContent>
       </Card>
-      {/* YourVoiceOS (fork add-on): white-label, signed webhooks, data erase. */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Branding</CardTitle>
-          <CardDescription>Your own name, logo, colour and domain for this workspace.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <BrandingSection />
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>Webhook signing</CardTitle>
-          <CardDescription>Sign every webhook so receivers can prove it came from this workspace.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <WebhookSigningSection />
-        </CardContent>
-      </Card>
       <LicenseSection />
-      <Card className="border-destructive/40">
-        <CardHeader>
-          <CardTitle>Erase workspace data</CardTitle>
-          <CardDescription>Permanently delete everything in this workspace.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <EraseWorkspaceSection />
-        </CardContent>
-      </Card>
     </PageLayout>
   );
 }

@@ -49,7 +49,9 @@ class YvosApiKeyScopeModel(Base):
 
 
 class YvosOrgSettingsModel(Base):
-    """Per-workspace add-on settings: webhook signing and branding."""
+    """Per-workspace add-on settings. Suspension is in use; the signing and
+    branding columns are unused (features removed Dec 17, columns kept so the
+    already-applied migration stays valid)."""
 
     __tablename__ = "yvos_org_settings"
 
@@ -59,6 +61,12 @@ class YvosOrgSettingsModel(Base):
     webhook_signing_secret = Column(String, nullable=True)
     branding = Column(JSON, nullable=False, default=dict)
     custom_domain = Column(String, nullable=True, unique=True)
+    # Platform admin suspension: new calls blocked while set (see
+    # api/services/yvos/suspension.py). Added in migration d4a7c2e9f1b6.
+    suspended_at = Column(DateTime(timezone=True), nullable=True)
+    suspended_reason = Column(Text, nullable=True)
+    suspended_by = Column(Integer, nullable=True)
+    suspend_saved_call_limit = Column(JSON, nullable=True)
     updated_at = Column(DateTime(timezone=True), default=_now, onupdate=_now)
 
 

@@ -1,15 +1,14 @@
 """YourVoiceOS SaaS add-on endpoints (fork, add-only).
 
 Workspace routes live under ``/yvos``; platform-admin routes under
-``/yvos/admin`` (superusers only); the two unauthenticated routes (branding
-lookup by domain, Razorpay webhook) under ``/public/yvos`` and protect
-themselves (only public display fields / Razorpay's HMAC signature).
+``/yvos/admin`` (superusers only); the one unauthenticated route (Razorpay webhook) is under ``/public/yvos``
+and checks Razorpay's HMAC signature.
 """
 
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
@@ -23,24 +22,27 @@ from api.schemas.yvos import (
     ApiKeyScopesOut,
     BillingAccountOut,
     BillingProfileIn,
-    BrandingIn,
-    BrandingOut,
     ChangePlanIn,
     CustomerOut,
-    DeletionLogOut,
     EnableBillingIn,
-    EraseWorkspaceIn,
     InvoiceOut,
     LedgerEntryOut,
     LedgerPage,
+    PeriodCalls,
     PlanIn,
     PlanOut,
+    PlatformOverviewOut,
+    PlatformUserOut,
+    PlatformUserPage,
+    SuspendIn,
+    SystemCheck,
+    SystemStatusOut,
     TopupConfirmIn,
     TopupConfirmOut,
     TopupIn,
     TopupOrderOut,
     UsageSummary,
-    WebhookSigningOut,
+    WorkspaceDetailOut,
 )
 from api.services.auth.depends import get_superuser
 from api.services.authz.context import AuthContext, get_auth_context, require
@@ -48,10 +50,9 @@ from api.services.authz.permissions import Perm
 from api.services.yvos import (
     api_key_scopes,
     billing,
-    branding,
     config,
     data_deletion,
-    webhook_signing,
+    suspension,
 )
 from api.services.yvos.invoices import render_invoice_html
 
@@ -251,55 +252,6 @@ async def get_invoice_html(
 
 
 # ====================================================================== #
-# Webhook signing
-# ====================================================================== #
-def _signing_out(secret: str | None) -> WebhookSigningOut:
-    return WebhookSigningOut(
-        enabled=bool(secret),
-        secret=secret,
-        timestamp_header=webhook_signing.TIMESTAMP_HEADER,
-        signature_header=webhook_signing.SIGNATURE_HEADER,
-    )
-
-
-@router.get("/webhook-signing", response_model=WebhookSigningOut)
-async def get_webhook_signing(
-    context: AuthContext = Depends(get_auth_context),
-    _user: UserModel = Depends(require(Perm.ORG_MANAGE)),
-) -> WebhookSigningOut:
-    settings = await yvos_db.get_org_settings(context.organization_id)
-    return _signing_out(settings.webhook_signing_secret if settings else None)
-
-
-@router.post("/webhook-signing", response_model=WebhookSigningOut)
-async def enable_or_rotate_webhook_signing(
-    request: Request,
-    context: AuthContext = Depends(get_auth_context),
-    _user: UserModel = Depends(require(Perm.ORG_MANAGE)),
-) -> WebhookSigningOut:
-    """Turn signing on, or replace the secret if it is already on."""
-    _no_api_key(request, "change webhook signing")
-    secret = webhook_signing.generate_secret()
-    await yvos_db.upsert_org_settings(
-        context.organization_id, webhook_signing_secret=secret
-    )
-    return _signing_out(secret)
-
-
-@router.delete("/webhook-signing", response_model=WebhookSigningOut)
-async def disable_webhook_signing(
-    request: Request,
-    context: AuthContext = Depends(get_auth_context),
-    _user: UserModel = Depends(require(Perm.ORG_MANAGE)),
-) -> WebhookSigningOut:
-    _no_api_key(request, "change webhook signing")
-    await yvos_db.upsert_org_settings(
-        context.organization_id, webhook_signing_secret=None
-    )
-    return _signing_out(None)
-
-
-# ====================================================================== #
 # API key limits
 # ====================================================================== #
 @router.get("/api-key-scopes", response_model=ApiKeyScopesOut)
@@ -362,84 +314,9 @@ async def delete_call(
         raise HTTPException(status_code=409, detail=str(exc))
 
 
-@router.post("/workspace/erase")
-async def erase_workspace(
-    body: EraseWorkspaceIn,
-    request: Request,
-    context: AuthContext = Depends(get_auth_context),
-    user: UserModel = Depends(require(Perm.ORG_OWNERSHIP)),
-) -> dict:
-    """Erase all agents, calls, recordings, files, credentials, numbers and
-    API keys of this workspace. Members, billing ledger and invoices stay."""
-    _no_api_key(request, "erase a workspace")
-    if body.organization_id != context.organization_id:
-        raise HTTPException(
-            status_code=409,
-            detail="Your selected workspace changed. Reload and try again.",
-        )
-    if body.confirmation.strip() != "ERASE":
-        raise HTTPException(status_code=400, detail="Type ERASE to confirm.")
-    try:
-        return await data_deletion.erase_workspace(context.organization_id, user.id)
-    except data_deletion.DeletionError as exc:
-        raise HTTPException(status_code=409, detail=str(exc))
-
-
-@router.get("/deletion-log", response_model=list[DeletionLogOut])
-async def get_deletion_log(
-    context: AuthContext = Depends(get_auth_context),
-    _user: UserModel = Depends(require(Perm.ORG_MANAGE)),
-) -> list[DeletionLogOut]:
-    return [
-        DeletionLogOut(
-            id=r.id,
-            kind=r.kind,
-            target=r.target,
-            actor_user_id=r.actor_user_id,
-            details=r.details or {},
-            created_at=r.created_at,
-        )
-        for r in await yvos_db.list_deletion_log(context.organization_id)
-    ]
-
-
-# ====================================================================== #
-# Branding
-# ====================================================================== #
-@router.get("/branding", response_model=BrandingOut)
-async def get_branding(
-    context: AuthContext = Depends(get_auth_context),
-    _user: UserModel = Depends(require()),
-) -> BrandingOut:
-    return BrandingOut(**await branding.get_branding(context.organization_id))
-
-
-@router.put("/branding", response_model=BrandingOut)
-async def put_branding(
-    body: BrandingIn,
-    context: AuthContext = Depends(get_auth_context),
-    _user: UserModel = Depends(require(Perm.ORG_MANAGE)),
-) -> BrandingOut:
-    try:
-        return BrandingOut(
-            **await branding.save_branding(context.organization_id, body.model_dump())
-        )
-    except branding.BrandingError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
-
-
 # ====================================================================== #
 # Public (no sign-in)
 # ====================================================================== #
-@public_router.get("/branding", response_model=BrandingOut)
-async def public_branding(
-    host: str | None = Query(None, max_length=253),
-    request: Request = None,
-) -> BrandingOut:
-    lookup = host or (request.headers.get("host") if request else None)
-    return BrandingOut(**await branding.public_branding_for_host(lookup))
-
-
 @public_router.post("/razorpay/webhook")
 async def razorpay_webhook(
     request: Request,
@@ -571,3 +448,136 @@ async def admin_invoice_html(
 async def admin_run_sweep(_user: UserModel = Depends(get_superuser)) -> dict:
     """Charge finished calls now instead of waiting for the next minute."""
     return await billing.sweep()
+
+
+# ====================================================================== #
+# Platform admin panel (superusers)
+# ====================================================================== #
+async def _live_calls(organization_id: int | None = None) -> int | None:
+    """Live calls from Redis; None when Redis can't answer."""
+    from api.services.call_concurrency import call_concurrency
+
+    try:
+        if organization_id is None:
+            return await call_concurrency.get_fleet_active_calls()
+        return await call_concurrency.get_org_active_calls(organization_id)
+    except Exception:
+        return None
+
+
+@admin_router.get("/overview", response_model=PlatformOverviewOut)
+async def admin_overview(
+    _user: UserModel = Depends(get_superuser),
+) -> PlatformOverviewOut:
+    now = datetime.now(UTC)
+    today = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    data = await yvos_db.platform_overview(
+        today=today,
+        week=today - timedelta(days=6),
+        month=_month_start(),
+        days_back=today - timedelta(days=29),
+        exclude_modes=billing.UNBILLED_MODES,
+    )
+    calls = data.pop("calls")
+    # One entry per day for the last 30 days, zero where there were no calls.
+    by_day = {}
+    for d in data["daily"]:
+        key = d["day"].date() if isinstance(d["day"], datetime) else d["day"]
+        by_day[str(key)[:10]] = d
+    data["daily"] = [
+        {
+            "day": key,
+            "calls": by_day.get(key, {}).get("calls", 0),
+            "seconds": by_day.get(key, {}).get("seconds", 0),
+        }
+        for key in (
+            (today - timedelta(days=offset)).date().isoformat()
+            for offset in range(29, -1, -1)
+        )
+    ]
+    return PlatformOverviewOut(
+        **data,
+        live_calls=await _live_calls(),
+        calls_today=PeriodCalls(**calls["today"]),
+        calls_week=PeriodCalls(**calls["week"]),
+        calls_month=PeriodCalls(**calls["month"]),
+    )
+
+
+@admin_router.get("/users", response_model=PlatformUserPage)
+async def admin_users(
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+    search: str | None = Query(None, max_length=200),
+    _user: UserModel = Depends(get_superuser),
+) -> PlatformUserPage:
+    users, total = await yvos_db.list_platform_users(limit, offset, search)
+    return PlatformUserPage(users=[PlatformUserOut(**u) for u in users], total=total)
+
+
+@admin_router.get("/customers/{organization_id}", response_model=WorkspaceDetailOut)
+async def admin_workspace_detail(
+    organization_id: int, _user: UserModel = Depends(get_superuser)
+) -> WorkspaceDetailOut:
+    detail = await yvos_db.workspace_detail(organization_id, _month_start())
+    if detail is None:
+        raise HTTPException(status_code=404, detail="Workspace not found.")
+    settings = await yvos_db.get_org_settings(organization_id)
+    return WorkspaceDetailOut(
+        **detail,
+        live_calls=await _live_calls(organization_id),
+        suspended=bool(settings and settings.suspended_at),
+        suspended_at=settings.suspended_at if settings else None,
+        suspended_reason=settings.suspended_reason if settings else None,
+        billing=await _account_out(organization_id),
+    )
+
+
+@admin_router.post(
+    "/customers/{organization_id}/suspend", response_model=WorkspaceDetailOut
+)
+async def admin_suspend_workspace(
+    organization_id: int, body: SuspendIn, user: UserModel = Depends(get_superuser)
+) -> WorkspaceDetailOut:
+    try:
+        await suspension.suspend(organization_id, body.reason.strip(), user.id)
+    except suspension.SuspensionError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    return await admin_workspace_detail(organization_id, user)
+
+
+@admin_router.post(
+    "/customers/{organization_id}/unsuspend", response_model=WorkspaceDetailOut
+)
+async def admin_unsuspend_workspace(
+    organization_id: int, user: UserModel = Depends(get_superuser)
+) -> WorkspaceDetailOut:
+    await suspension.unsuspend(organization_id)
+    return await admin_workspace_detail(organization_id, user)
+
+
+@admin_router.get("/system", response_model=SystemStatusOut)
+async def admin_system(_user: UserModel = Depends(get_superuser)) -> SystemStatusOut:
+    from api.constants import APP_VERSION, DEPLOYMENT_MODE
+
+    checks: list[SystemCheck] = []
+    try:
+        await yvos_db.ping()
+        checks.append(SystemCheck(name="Database", ok=True))
+    except Exception as exc:  # pragma: no cover - depends on infra
+        checks.append(SystemCheck(name="Database", ok=False, detail=type(exc).__name__))
+    live = await _live_calls()
+    checks.append(
+        SystemCheck(
+            name="Redis (live calls)",
+            ok=live is not None,
+            detail=f"{live} live calls" if live is not None else "not reachable",
+        )
+    )
+    return SystemStatusOut(
+        version=APP_VERSION,
+        deployment_mode=DEPLOYMENT_MODE,
+        checks=checks,
+        online_payments=config.razorpay_configured(),
+        billing_seller_configured=bool(config.seller().get("gstin")),
+    )

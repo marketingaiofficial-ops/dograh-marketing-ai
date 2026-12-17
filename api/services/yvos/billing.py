@@ -32,7 +32,7 @@ from loguru import logger
 from api.db import db_client
 from api.db.yvos_client import yvos_db
 from api.enums import OrganizationConfigurationKey, WorkflowRunMode
-from api.services.yvos import config
+from api.services.yvos import config, suspension
 
 CALL_LIMIT_KEY = OrganizationConfigurationKey.CONCURRENT_CALL_LIMIT.value
 UNBILLED_MODES = (WorkflowRunMode.TEXTCHAT.value,)
@@ -133,15 +133,26 @@ async def auto_enable_new_workspaces() -> int:
 
 
 async def _pause(organization_id: int) -> None:
+    account = await yvos_db.get_billing_account(organization_id)
+    if account is None or account.paused:
+        return
+    if await suspension.is_suspended(organization_id):
+        # An admin suspension already holds the limit at 0 and keeps the
+        # original value; just record the wallet pause.
+        await yvos_db.update_billing_account(
+            organization_id,
+            paused=True,
+            paused_at=datetime.now(UTC),
+            saved_call_limit=suspension.SUSPENSION_HOLDS,
+        )
+        logger.info(f"[yvos billing] paused org {organization_id}: wallet empty")
+        return
     existing = await db_client.get_configuration(organization_id, CALL_LIMIT_KEY)
     saved = (
         {"present": True, "value": existing.value}
         if existing is not None
         else {"present": False}
     )
-    account = await yvos_db.get_billing_account(organization_id)
-    if account is None or account.paused:
-        return
     await yvos_db.update_billing_account(
         organization_id,
         paused=True,
@@ -157,7 +168,14 @@ async def _resume(organization_id: int) -> None:
     if account is None or not account.paused:
         return
     saved = account.saved_call_limit or {"present": False}
-    if saved.get("present"):
+    if await suspension.is_suspended(organization_id):
+        # Calls stay blocked by the suspension. Hand it the original value
+        # unless it already has it.
+        if not saved.get("suspension_holds"):
+            await yvos_db.upsert_org_settings(
+                organization_id, suspend_saved_call_limit=saved
+            )
+    elif saved.get("present"):
         await db_client.upsert_configuration(
             organization_id, CALL_LIMIT_KEY, saved.get("value")
         )
