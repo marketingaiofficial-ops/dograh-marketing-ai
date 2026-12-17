@@ -34,7 +34,10 @@ def _now():
 
 
 class YvosApiKeyScopeModel(Base):
-    """Limits an API key to a chosen set of permissions.
+    """UNUSED since Dec 17 (API key limits removed at the owner's request;
+    table kept because migration b7e1c4a9d2f3 is already applied).
+
+    Limited an API key to a chosen set of permissions.
 
     A key with no row here keeps Dograh's behaviour: it acts with its
     creator's full role. A row can only narrow that, never widen it.

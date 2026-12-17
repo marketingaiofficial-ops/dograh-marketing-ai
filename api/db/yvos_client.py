@@ -22,7 +22,6 @@ from api.db.models import (
 )
 from api.db.models import organization_users_association as org_users
 from api.db.yvos_models import (
-    YvosApiKeyScopeModel,
     YvosBillingAccountModel,
     YvosBillingLedgerModel,
     YvosBillingOrderModel,
@@ -41,53 +40,6 @@ def _session():
 
 
 class YvosClient:
-    # ------------------------------------------------------------------ #
-    # API key scopes
-    # ------------------------------------------------------------------ #
-    async def get_api_key_scope(self, api_key_id: int) -> list[str] | None:
-        async with _session() as s:
-            row = await s.get(YvosApiKeyScopeModel, api_key_id, populate_existing=True)
-            return list(row.permissions) if row is not None else None
-
-    async def get_api_key_in_org(
-        self, api_key_id: int, organization_id: int
-    ) -> APIKeyModel | None:
-        async with _session() as s:
-            res = await s.execute(
-                select(APIKeyModel).where(
-                    APIKeyModel.id == api_key_id,
-                    APIKeyModel.organization_id == organization_id,
-                    APIKeyModel.archived_at.is_(None),
-                )
-            )
-            return res.scalar_one_or_none()
-
-    async def set_api_key_scope(
-        self, api_key_id: int, permissions: list[str] | None
-    ) -> None:
-        async with _session() as s:
-            row = await s.get(YvosApiKeyScopeModel, api_key_id, populate_existing=True)
-            if permissions is None:
-                if row is not None:
-                    await s.delete(row)
-            elif row is None:
-                s.add(
-                    YvosApiKeyScopeModel(api_key_id=api_key_id, permissions=permissions)
-                )
-            else:
-                row.permissions = permissions
-                row.updated_at = datetime.now(UTC)
-            await s.commit()
-
-    async def list_api_key_scopes(self, organization_id: int) -> dict[int, list[str]]:
-        async with _session() as s:
-            res = await s.execute(
-                select(YvosApiKeyScopeModel)
-                .join(APIKeyModel, APIKeyModel.id == YvosApiKeyScopeModel.api_key_id)
-                .where(APIKeyModel.organization_id == organization_id)
-            )
-            return {r.api_key_id: list(r.permissions) for r in res.scalars()}
-
     # ------------------------------------------------------------------ #
     # Per-workspace settings (white-label, suspension)
     # ------------------------------------------------------------------ #

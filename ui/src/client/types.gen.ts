@@ -352,42 +352,6 @@ export type AmbientNoiseUploadResponse = {
 };
 
 /**
- * ApiKeyScopeIn
- */
-export type ApiKeyScopeIn = {
-    /**
-     * Permissions
-     */
-    permissions?: Array<string> | null;
-};
-
-/**
- * ApiKeyScopesOut
- */
-export type ApiKeyScopesOut = {
-    /**
-     * Scopable Permissions
-     */
-    scopable_permissions: Array<string>;
-    /**
-     * Presets
-     */
-    presets: {
-        [key: string]: Array<string>;
-    };
-    /**
-     * Scopes
-     */
-    scopes: {
-        [key: string]: Array<string>;
-    };
-    /**
-     * Enforced
-     */
-    enforced: boolean;
-};
-
-/**
  * AppendTextChatMessageRequest
  */
 export type AppendTextChatMessageRequest = {
@@ -20323,89 +20287,6 @@ export type GetInvoiceHtmlApiV1YvosBillingInvoicesInvoiceIdGetResponses = {
 };
 
 export type GetInvoiceHtmlApiV1YvosBillingInvoicesInvoiceIdGetResponse = GetInvoiceHtmlApiV1YvosBillingInvoicesInvoiceIdGetResponses[keyof GetInvoiceHtmlApiV1YvosBillingInvoicesInvoiceIdGetResponses];
-
-export type GetApiKeyScopesApiV1YvosApiKeyScopesGetData = {
-    body?: never;
-    headers?: {
-        /**
-         * Authorization
-         */
-        authorization?: string | null;
-        /**
-         * X-Api-Key
-         */
-        'X-API-Key'?: string | null;
-    };
-    path?: never;
-    query?: never;
-    url: '/api/v1/yvos/api-key-scopes';
-};
-
-export type GetApiKeyScopesApiV1YvosApiKeyScopesGetErrors = {
-    /**
-     * Not found
-     */
-    404: unknown;
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type GetApiKeyScopesApiV1YvosApiKeyScopesGetError = GetApiKeyScopesApiV1YvosApiKeyScopesGetErrors[keyof GetApiKeyScopesApiV1YvosApiKeyScopesGetErrors];
-
-export type GetApiKeyScopesApiV1YvosApiKeyScopesGetResponses = {
-    /**
-     * Successful Response
-     */
-    200: ApiKeyScopesOut;
-};
-
-export type GetApiKeyScopesApiV1YvosApiKeyScopesGetResponse = GetApiKeyScopesApiV1YvosApiKeyScopesGetResponses[keyof GetApiKeyScopesApiV1YvosApiKeyScopesGetResponses];
-
-export type SetApiKeyScopeApiV1YvosApiKeysApiKeyIdScopePutData = {
-    body: ApiKeyScopeIn;
-    headers?: {
-        /**
-         * Authorization
-         */
-        authorization?: string | null;
-        /**
-         * X-Api-Key
-         */
-        'X-API-Key'?: string | null;
-    };
-    path: {
-        /**
-         * Api Key Id
-         */
-        api_key_id: number;
-    };
-    query?: never;
-    url: '/api/v1/yvos/api-keys/{api_key_id}/scope';
-};
-
-export type SetApiKeyScopeApiV1YvosApiKeysApiKeyIdScopePutErrors = {
-    /**
-     * Not found
-     */
-    404: unknown;
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type SetApiKeyScopeApiV1YvosApiKeysApiKeyIdScopePutError = SetApiKeyScopeApiV1YvosApiKeysApiKeyIdScopePutErrors[keyof SetApiKeyScopeApiV1YvosApiKeysApiKeyIdScopePutErrors];
-
-export type SetApiKeyScopeApiV1YvosApiKeysApiKeyIdScopePutResponses = {
-    /**
-     * Successful Response
-     */
-    200: ApiKeyScopesOut;
-};
-
-export type SetApiKeyScopeApiV1YvosApiKeysApiKeyIdScopePutResponse = SetApiKeyScopeApiV1YvosApiKeysApiKeyIdScopePutResponses[keyof SetApiKeyScopeApiV1YvosApiKeysApiKeyIdScopePutResponses];
 
 export type DeleteCallApiV1YvosCallsWorkflowRunIdDeleteData = {
     body?: never;

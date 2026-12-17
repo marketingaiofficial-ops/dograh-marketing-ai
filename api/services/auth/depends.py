@@ -504,10 +504,6 @@ async def _handle_api_key_auth(api_key: str) -> UserModel:
     # Set the organization context to the API key's organization
     user.selected_organization_id = api_key_model.organization_id
     setattr(user, ORGANIZATION_ROLE_ATTR, role)
-    # YourVoiceOS (fork, approved by marl Dec 16): remember which key was used
-    # so a key an admin limited to some actions gets only those (see
-    # api/services/yvos/api_key_scopes.py). Keys without a limit are unchanged.
-    setattr(user, "_yvos_api_key_id", getattr(api_key_model, "id", None))
 
     logger.debug(
         f"Authenticated via API key: {api_key_model.key_prefix}... "

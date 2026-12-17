@@ -19,8 +19,6 @@ from api.db.models import UserModel
 from api.db.yvos_client import yvos_db
 from api.schemas.yvos import (
     AdjustIn,
-    ApiKeyScopeIn,
-    ApiKeyScopesOut,
     BillingAccountOut,
     BillingProfileIn,
     BrandingIn,
@@ -52,7 +50,6 @@ from api.services.auth.depends import get_superuser
 from api.services.authz.context import AuthContext, get_auth_context, require
 from api.services.authz.permissions import Perm
 from api.services.yvos import (
-    api_key_scopes,
     billing,
     branding,
     config,
@@ -254,48 +251,6 @@ async def get_invoice_html(
     if inv is None:
         raise HTTPException(status_code=404, detail="Invoice not found.")
     return HTMLResponse(render_invoice_html(inv))
-
-
-# ====================================================================== #
-# API key limits
-# ====================================================================== #
-@router.get("/api-key-scopes", response_model=ApiKeyScopesOut)
-async def get_api_key_scopes(
-    context: AuthContext = Depends(get_auth_context),
-    _user: UserModel = Depends(require(Perm.API_KEYS_MANAGE)),
-) -> ApiKeyScopesOut:
-    return ApiKeyScopesOut(
-        scopable_permissions=[p.value for p in api_key_scopes.SCOPABLE_PERMISSIONS],
-        presets={k: [p.value for p in v] for k, v in api_key_scopes.PRESETS.items()},
-        scopes=await yvos_db.list_api_key_scopes(context.organization_id),
-        enforced=api_key_scopes.enforced(),
-    )
-
-
-@router.put("/api-keys/{api_key_id}/scope", response_model=ApiKeyScopesOut)
-async def set_api_key_scope(
-    api_key_id: int,
-    body: ApiKeyScopeIn,
-    request: Request,
-    context: AuthContext = Depends(get_auth_context),
-    user: UserModel = Depends(require(Perm.API_KEYS_MANAGE)),
-) -> ApiKeyScopesOut:
-    _no_api_key(request, "change what an API key can do")
-    key = await yvos_db.get_api_key_in_org(api_key_id, context.organization_id)
-    if key is None:
-        raise HTTPException(status_code=404, detail="API key not found.")
-    permissions = None
-    if body.permissions is not None:
-        try:
-            permissions = api_key_scopes.normalize(body.permissions)
-        except ValueError as exc:
-            raise HTTPException(status_code=400, detail=str(exc))
-        if not permissions:
-            raise HTTPException(
-                status_code=400, detail="Pick at least one action, or remove the limit."
-            )
-    await yvos_db.set_api_key_scope(api_key_id, permissions)
-    return await get_api_key_scopes(context, user)
 
 
 # ====================================================================== #

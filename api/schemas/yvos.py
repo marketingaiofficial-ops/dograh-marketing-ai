@@ -149,19 +149,6 @@ class AdjustIn(BaseModel):
 
 
 # --- Webhook signing -----------------------------------------------------
-class ApiKeyScopesOut(BaseModel):
-    scopable_permissions: list[str]
-    presets: dict[str, list[str]]
-    scopes: dict[int, list[str]]
-    enforced: bool
-
-
-class ApiKeyScopeIn(BaseModel):
-    # null = no limit (the key acts with its creator's whole role).
-    permissions: list[str] | None = None
-
-
-# --- Deletion ------------------------------------------------------------
 class BrandingIn(BaseModel):
     brand_name: str | None = None
     logo_url: str | None = None

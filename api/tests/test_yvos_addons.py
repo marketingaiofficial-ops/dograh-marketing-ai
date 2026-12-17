@@ -1,5 +1,5 @@
 """YourVoiceOS SaaS add-ons (fork): wallet billing, invoices, admin panel,
-single-call deletion, suspension and API key limits."""
+single-call deletion, suspension and white-label."""
 
 from __future__ import annotations
 
@@ -14,9 +14,8 @@ from httpx import ASGITransport, AsyncClient
 
 from api.db.yvos_client import yvos_db
 from api.enums import OrganizationConfigurationKey
-from api.services.authz.permissions import Perm, permissions_for_role
 from api.services.call_concurrency import call_concurrency
-from api.services.yvos import api_key_scopes, billing
+from api.services.yvos import billing
 
 LIMIT_KEY = OrganizationConfigurationKey.CONCURRENT_CALL_LIMIT.value
 
@@ -384,67 +383,6 @@ async def test_admin_can_manage_plans_and_customers(db_session):
 
 
 # ---------------------------------------------------------------------- #
-# API key limits
-# ---------------------------------------------------------------------- #
-def test_only_workspace_level_actions_can_be_given_to_a_key():
-    assert api_key_scopes.normalize(
-        ["calls.create", "workflows.read", "calls.create"]
-    ) == [
-        "workflows.read",
-        "calls.create",
-    ]
-    with pytest.raises(ValueError):
-        api_key_scopes.normalize(["members.manage"])
-
-
-async def test_a_limited_key_keeps_only_its_actions(db_session):
-    user, org = await _make_user(db_session, "yv_scope")
-    key, _raw = await db_session.create_api_key(org.id, "n8n", user.id)
-    owner = permissions_for_role("owner")
-    holder = SimpleNamespace()
-    assert await api_key_scopes.restrict_permissions(holder, owner) == owner
-
-    setattr(holder, api_key_scopes.API_KEY_ID_ATTR, key.id)
-    assert await api_key_scopes.restrict_permissions(holder, owner) == owner
-
-    async with _client(user) as client:
-        r = await client.put(
-            f"/api/v1/yvos/api-keys/{key.id}/scope",
-            json={"permissions": ["calls.create"]},
-        )
-        assert r.status_code == 200, r.text
-        assert r.json()["scopes"][str(key.id)] == ["calls.create"]
-        bad = await client.put(
-            f"/api/v1/yvos/api-keys/{key.id}/scope",
-            json={"permissions": ["org.manage"]},
-        )
-        assert bad.status_code == 400
-    assert await api_key_scopes.restrict_permissions(holder, owner) == frozenset(
-        {Perm.CALLS_CREATE}
-    )
-    assert await api_key_scopes.key_allows(key.id, Perm.CALLS_CREATE)
-    assert not await api_key_scopes.key_allows(key.id, Perm.WORKFLOWS_WRITE)
-
-    async with _client(user) as client:
-        r = await client.put(
-            f"/api/v1/yvos/api-keys/{key.id}/scope", json={"permissions": None}
-        )
-    assert r.json()["scopes"] == {}
-
-
-async def test_keys_of_another_workspace_cannot_be_limited(db_session):
-    user, org = await _make_user(db_session, "yv_scope_a")
-    other, other_org = await _make_user(db_session, "yv_scope_b")
-    key, _ = await db_session.create_api_key(other_org.id, "theirs", other.id)
-    async with _client(user) as client:
-        r = await client.put(
-            f"/api/v1/yvos/api-keys/{key.id}/scope",
-            json={"permissions": ["calls.read"]},
-        )
-    assert r.status_code == 404
-
-
-# ---------------------------------------------------------------------- #
 # data deletion
 # ---------------------------------------------------------------------- #
 async def test_delete_one_call_removes_it_and_logs_the_deletion(db_session):
@@ -489,36 +427,6 @@ def test_run_storage_keys_cover_recordings_and_transcripts():
     assert ("minio", "transcripts/7.txt") in keys
 
 
-async def test_a_limited_key_is_refused_on_real_routes(db_session, monkeypatch):
-    """End to end through Dograh's own API-key login (the approved hook)."""
-    from api.app import app
-
-    async def owner(user_id, organization_id):
-        return "owner"
-
-    monkeypatch.setattr(db_session, "get_membership_role", owner)
-
-    user, org = await _make_user(db_session, "yv_scope_e2e")
-    key, raw = await db_session.create_api_key(org.id, "n8n", user.id)
-    async with AsyncClient(
-        transport=ASGITransport(app=app), base_url="http://test"
-    ) as c:
-        r = await c.get("/api/v1/workflow/count", headers={"X-API-Key": raw})
-        assert r.status_code == 200, r.text
-        await yvos_db.set_api_key_scope(key.id, ["calls.create"])
-        r = await c.get("/api/v1/workflow/count", headers={"X-API-Key": raw})
-        assert r.status_code == 403
-        await yvos_db.set_api_key_scope(key.id, ["workflows.read", "calls.create"])
-        r = await c.get("/api/v1/workflow/count", headers={"X-API-Key": raw})
-        assert r.status_code == 200
-        await yvos_db.set_api_key_scope(key.id, None)
-        r = await c.get("/api/v1/workflow/count", headers={"X-API-Key": raw})
-        assert r.status_code == 200
-
-
-# ---------------------------------------------------------------------- #
-# platform admin panel: overview, users, workspace detail, suspension
-# ---------------------------------------------------------------------- #
 async def test_admin_panel_routes_need_a_superuser(db_session):
     user, org = await _make_user(db_session, "yv_panel_noadmin")
     async with _client(user, superuser=False) as client:

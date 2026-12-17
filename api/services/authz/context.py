@@ -26,10 +26,6 @@ from api.db.models import UserModel
 from api.services.auth.depends import ORGANIZATION_ROLE_ATTR, get_user, get_user_ws
 from api.services.authz.permissions import Perm, permissions_for_role
 from api.services.entitlements import ERROR_CODE_HEADER
-from api.services.yvos.api_key_scopes import key_allows as yvos_key_allows
-from api.services.yvos.api_key_scopes import (
-    restrict_permissions as yvos_restrict_permissions,
-)
 
 # Attribute set on the dependency ``require()`` returns, read by the route
 # coverage test and by the route inventory.
@@ -96,15 +92,11 @@ async def resolve_auth_context(user: UserModel) -> AuthContext:
             detail="You are not a member of this workspace.",
             headers={ERROR_CODE_HEADER: "not_a_member"},
         )
-    permissions = permissions_for_role(role)
-    # YourVoiceOS (fork, approved by marl Dec 16): an API key limited to some
-    # actions keeps only those. Unchanged for every other caller.
-    permissions = await yvos_restrict_permissions(user, permissions)
     return AuthContext(
         user=user,
         organization_id=organization_id,
         role=role,
-        permissions=permissions,
+        permissions=permissions_for_role(role),
     )
 
 
@@ -166,9 +158,6 @@ async def ensure_api_key_permission(api_key, permission: Perm) -> None:
             detail="API key owner is no longer a member of this organization",
         )
     if permission not in permissions_for_role(role):
-        raise permission_denied(permission)
-    # YourVoiceOS (fork, approved by marl Dec 16): honour a key's limit here too.
-    if not await yvos_key_allows(getattr(api_key, "id", None), permission):
         raise permission_denied(permission)
 
 

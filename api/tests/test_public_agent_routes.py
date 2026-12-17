@@ -30,17 +30,6 @@ def outbound_configuration_is_ready():
         yield guard
 
 
-@pytest.fixture(autouse=True)
-def no_yvos_key_limits():
-    """YourVoiceOS add-on: these route tests mock the database, so the API key
-    limit lookup (covered in test_yvos_addons.py) answers "no limit" here."""
-    with patch(
-        "api.services.authz.context.yvos_key_allows",
-        new=AsyncMock(return_value=True),
-    ):
-        yield
-
-
 def _make_test_app() -> FastAPI:
     app = FastAPI()
     app.include_router(router)
