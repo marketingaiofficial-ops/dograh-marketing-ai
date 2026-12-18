@@ -257,6 +257,9 @@ export default function AdminProfitPage() {
                                     <TableCell className="text-right">
                                         {rateRupees(r.price_in_paise)}
                                         {r.price_out_paise != null && <> in / {rateRupees(r.price_out_paise)} out</>}
+                                        {r.price_audio_in_paise != null && (
+                                            <div className="text-xs">audio {rateRupees(r.price_audio_in_paise)} in / {rateRupees(r.price_audio_out_paise ?? r.price_out_paise ?? r.price_in_paise)} out</div>
+                                        )}
                                         <div className="text-xs text-muted-foreground">{r.unit}</div>
                                     </TableCell>
                                     <TableCell className="text-right"><Button size="sm" variant="ghost" onClick={() => setEdit(r)}>Edit</Button></TableCell>
@@ -297,6 +300,8 @@ function RateDialog({ rate, onClose, onDone }: { rate: ProviderRateOut | 'new' |
     const [match, setMatch] = useState('');
     const [priceIn, setPriceIn] = useState('');
     const [priceOut, setPriceOut] = useState('');
+    const [audioIn, setAudioIn] = useState('');
+    const [audioOut, setAudioOut] = useState('');
     const [active, setActive] = useState(true);
     const [busy, setBusy] = useState(false);
 
@@ -308,6 +313,8 @@ function RateDialog({ rate, onClose, onDone }: { rate: ProviderRateOut | 'new' |
         setMatch(r?.match ?? '');
         setPriceIn(r ? String(r.price_in_paise / 100) : '');
         setPriceOut(r?.price_out_paise != null ? String(r.price_out_paise / 100) : '');
+        setAudioIn(r?.price_audio_in_paise != null ? String(r.price_audio_in_paise / 100) : '');
+        setAudioOut(r?.price_audio_out_paise != null ? String(r.price_audio_out_paise / 100) : '');
         setActive(r?.is_active ?? true);
     }, [rate]);
 
@@ -324,6 +331,8 @@ function RateDialog({ rate, onClose, onDone }: { rate: ProviderRateOut | 'new' |
                 match,
                 price_in_paise: toPaise(priceIn || '0'),
                 price_out_paise: kind === 'llm' && priceOut !== '' ? toPaise(priceOut) : null,
+                price_audio_in_paise: kind === 'llm' && audioIn !== '' ? toPaise(audioIn) : null,
+                price_audio_out_paise: kind === 'llm' && audioOut !== '' ? toPaise(audioOut) : null,
                 is_active: active,
             };
             const res = rate === 'new'
@@ -390,6 +399,20 @@ function RateDialog({ rate, onClose, onDone }: { rate: ProviderRateOut | 'new' |
                                 <Input id="rate-out" type="number" min="0" step="0.0001" value={priceOut} onChange={(e) => setPriceOut(e.target.value)} />
                                 <span className="text-xs text-muted-foreground">{UNIT_HINT.llm}</span>
                             </div>
+                        )}
+                        {kind === 'llm' && (
+                            <>
+                                <div className="grid gap-1">
+                                    <Label htmlFor="rate-audio-in">Audio input price</Label>
+                                    <Input id="rate-audio-in" type="number" min="0" step="0.0001" value={audioIn} onChange={(e) => setAudioIn(e.target.value)} placeholder="Same as input" />
+                                    <span className="text-xs text-muted-foreground">Speech-to-speech models only</span>
+                                </div>
+                                <div className="grid gap-1">
+                                    <Label htmlFor="rate-audio-out">Audio output price</Label>
+                                    <Input id="rate-audio-out" type="number" min="0" step="0.0001" value={audioOut} onChange={(e) => setAudioOut(e.target.value)} placeholder="Same as output" />
+                                    <span className="text-xs text-muted-foreground">Speech-to-speech models only</span>
+                                </div>
+                            </>
                         )}
                     </div>
                     <label className="flex items-center gap-2 text-sm"><Switch checked={active} onCheckedChange={setActive} aria-label="Active" />Active</label>

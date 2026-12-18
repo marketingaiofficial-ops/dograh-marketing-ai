@@ -6119,6 +6119,14 @@ export type ProviderRateIn = {
      */
     price_out_paise?: number | null;
     /**
+     * Price Audio In Paise
+     */
+    price_audio_in_paise?: number | null;
+    /**
+     * Price Audio Out Paise
+     */
+    price_audio_out_paise?: number | null;
+    /**
      * Is Active
      */
     is_active?: boolean;
@@ -6156,6 +6164,14 @@ export type ProviderRateOut = {
      * Price Out Paise
      */
     price_out_paise?: number | null;
+    /**
+     * Price Audio In Paise
+     */
+    price_audio_in_paise?: number | null;
+    /**
+     * Price Audio Out Paise
+     */
+    price_audio_out_paise?: number | null;
     /**
      * Is Active
      */

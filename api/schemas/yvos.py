@@ -309,6 +309,8 @@ class ProviderRateOut(BaseModel):
     unit: str
     price_in_paise: float
     price_out_paise: float | None = None
+    price_audio_in_paise: float | None = None
+    price_audio_out_paise: float | None = None
     is_active: bool
 
 
@@ -318,6 +320,8 @@ class ProviderRateIn(BaseModel):
     label: str = Field(min_length=1, max_length=128)
     price_in_paise: float = Field(ge=0, le=10_000_000)
     price_out_paise: float | None = Field(default=None, ge=0, le=10_000_000)
+    price_audio_in_paise: float | None = Field(default=None, ge=0, le=10_000_000)
+    price_audio_out_paise: float | None = Field(default=None, ge=0, le=10_000_000)
     is_active: bool = True
 
 
