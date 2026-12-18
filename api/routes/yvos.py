@@ -685,10 +685,6 @@ async def admin_system(_user: UserModel = Depends(get_superuser)) -> SystemStatu
 # ====================================================================== #
 # Provider costs, profit and platform keys (superusers)
 # ====================================================================== #
-def _opt_float(value) -> float | None:
-    return float(value) if value is not None else None
-
-
 def _rate_out(row) -> ProviderRateOut:
     return ProviderRateOut(
         id=row.id,
@@ -700,8 +696,6 @@ def _rate_out(row) -> ProviderRateOut:
         price_out_paise=(
             float(row.price_out_paise) if row.price_out_paise is not None else None
         ),
-        price_audio_in_paise=_opt_float(getattr(row, "price_audio_in_paise", None)),
-        price_audio_out_paise=_opt_float(getattr(row, "price_audio_out_paise", None)),
         is_active=bool(row.is_active),
     )
 
