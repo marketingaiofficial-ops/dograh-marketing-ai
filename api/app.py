@@ -168,6 +168,11 @@ else:
     cors_origins = CORS_ALLOWED_ORIGINS
     cors_allow_credentials = True
 
+# YourVoiceOS (fork, owner-approved hook): customers cannot change platform-shared keys.
+from api.services.yvos.key_guard import PlatformKeyGuardMiddleware
+
+app.add_middleware(PlatformKeyGuardMiddleware, api_prefix=API_PREFIX)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=cors_origins,

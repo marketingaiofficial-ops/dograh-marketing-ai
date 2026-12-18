@@ -21,10 +21,12 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    Numeric,
     String,
     Text,
     UniqueConstraint,
     false,
+    true,
 )
 
 from api.db.models import Base
@@ -117,6 +119,12 @@ class YvosBillingAccountModel(Base):
     gstin = Column(String, nullable=True)
     billing_address = Column(Text, nullable=True)
     state_code = Column(String(2), nullable=True)
+    # True when the platform's own provider keys and phone line serve this
+    # workspace, so each call's provider cost counts against the margin.
+    # False for a customer who brings all their own keys. Migration f8c3a1d6e2b9.
+    platform_pays_providers = Column(
+        Boolean, nullable=False, default=True, server_default=true()
+    )
     created_at = Column(DateTime(timezone=True), default=_now)
     updated_at = Column(DateTime(timezone=True), default=_now, onupdate=_now)
 
@@ -137,6 +145,12 @@ class YvosBillingLedgerModel(Base):
     description = Column(String, nullable=True)
     created_by = Column(Integer, nullable=True)
     created_at = Column(DateTime(timezone=True), default=_now)
+    # What the platform paid its providers for this call (phone line, speech
+    # to text, voice, AI model), worked out from the call's usage and the
+    # provider rates at charge time. Null on old rows and non-call entries.
+    # Added in migration f8c3a1d6e2b9.
+    cost_paise = Column(BigInteger, nullable=True)
+    cost_detail = Column(JSON, nullable=True)
 
     __table_args__ = (
         Index("ix_yvos_billing_ledger_org_created", "organization_id", "created_at"),
@@ -234,3 +248,64 @@ class YvosPasswordResetModel(Base):
     expires_at = Column(DateTime(timezone=True), nullable=False)
     used_at = Column(DateTime(timezone=True), nullable=True)
     created_at = Column(DateTime(timezone=True), default=_now)
+
+
+class YvosProviderRateModel(Base):
+    """What one provider charges the platform, in paise per unit.
+
+    ``kind`` and its unit:
+      phone  per minute of a phone call (price_in)
+      stt    per minute of audio heard (price_in)
+      tts    per 1,000 characters spoken (price_in)
+      llm    per 1M tokens: price_in for input, price_out for output
+      live   per minute of a speech-to-speech (realtime) session (price_in)
+
+    ``match`` is compared, lower-cased and without punctuation, against the
+    usage key Dograh records for each call ("processor|||model"), so
+    "bulbulv3" matches "SarvamTTSService#0|||bulbul:v3". The longest match
+    wins. For phone it is the call mode ("vobiz") or "*" for any phone call.
+    """
+
+    __tablename__ = "yvos_provider_rates"
+
+    id = Column(Integer, primary_key=True)
+    kind = Column(String(16), nullable=False)
+    match = Column(String(128), nullable=False)
+    label = Column(String(128), nullable=False)
+    price_in_paise = Column(Numeric(14, 4), nullable=False, default=0)
+    price_out_paise = Column(Numeric(14, 4), nullable=True)
+    is_active = Column(Boolean, nullable=False, default=True)
+    updated_at = Column(DateTime(timezone=True), default=_now, onupdate=_now)
+
+    __table_args__ = (
+        UniqueConstraint("kind", "match", name="uq_yvos_rate_kind_match"),
+    )
+
+
+class YvosPlatformConnectionModel(Base):
+    """A provider connection the platform copied into a customer workspace.
+
+    The copy runs the customer's calls on the platform's own key. The
+    customer can use it but not edit, re-point, archive or restore it (see
+    api/services/yvos/key_guard.py); a platform admin removes it instead.
+    """
+
+    __tablename__ = "yvos_platform_connections"
+
+    id = Column(Integer, primary_key=True)
+    organization_id = Column(
+        Integer, ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False
+    )
+    connection_uuid = Column(String(36), nullable=False)
+    source_organization_id = Column(Integer, nullable=False)
+    source_connection_uuid = Column(String(36), nullable=False)
+    source_revision = Column(Integer, nullable=False, default=1)
+    shared_by = Column(Integer, nullable=True)
+    created_at = Column(DateTime(timezone=True), default=_now)
+
+    __table_args__ = (
+        UniqueConstraint("connection_uuid", name="uq_yvos_platform_conn_uuid"),
+        UniqueConstraint(
+            "organization_id", "source_connection_uuid", name="uq_yvos_platform_conn"
+        ),
+    )

@@ -32,6 +32,8 @@ from api.db.yvos_models import (
     YvosInvoiceModel,
     YvosOrgSettingsModel,
     YvosPasswordResetModel,
+    YvosPlatformConnectionModel,
+    YvosProviderRateModel,
 )
 
 
@@ -220,6 +222,8 @@ class YvosClient:
         billed_seconds: int | None = None,
         description: str | None = None,
         created_by: int | None = None,
+        cost_paise: int | None = None,
+        cost_detail: dict | None = None,
     ) -> tuple[YvosBillingLedgerModel, YvosBillingAccountModel] | None:
         """Add one entry and move the balance, atomically.
 
@@ -254,6 +258,8 @@ class YvosClient:
                 billed_seconds=billed_seconds,
                 description=description,
                 created_by=created_by,
+                cost_paise=cost_paise,
+                cost_detail=cost_detail,
             )
             s.add(entry)
             try:
@@ -1115,6 +1121,235 @@ class YvosClient:
                 )
             await s.commit()
             return user_id
+
+    # ------------------------------------------------------------------ #
+    # Provider rate card and profit (fork, add-only)
+    # ------------------------------------------------------------------ #
+    async def list_rates(
+        self, active_only: bool = False
+    ) -> list[YvosProviderRateModel]:
+        async with _session() as s:
+            q = select(YvosProviderRateModel).order_by(
+                YvosProviderRateModel.kind, YvosProviderRateModel.match
+            )
+            if active_only:
+                q = q.where(YvosProviderRateModel.is_active.is_(True))
+            return list((await s.execute(q)).scalars())
+
+    async def save_rate(
+        self, rate_id: int | None, **fields: Any
+    ) -> YvosProviderRateModel:
+        """Create (rate_id None) or update a rate. Raises ValueError on a
+        duplicate kind+match or an unknown id."""
+        async with _session() as s:
+            if "kind" in fields and "match" in fields:
+                clash = await s.scalar(
+                    select(YvosProviderRateModel.id).where(
+                        YvosProviderRateModel.kind == fields["kind"],
+                        YvosProviderRateModel.match == fields["match"],
+                    )
+                )
+                if clash is not None and clash != rate_id:
+                    raise ValueError(
+                        "A rate for this service and model already exists."
+                    )
+            if rate_id is None:
+                row = YvosProviderRateModel(**fields)
+                s.add(row)
+            else:
+                row = await s.get(YvosProviderRateModel, rate_id)
+                if row is None:
+                    raise ValueError("Rate not found.")
+                for key, value in fields.items():
+                    setattr(row, key, value)
+                row.updated_at = datetime.now(UTC)
+            try:
+                await s.commit()
+            except IntegrityError:
+                await s.rollback()
+                raise ValueError("A rate for this service and model already exists.")
+            await s.refresh(row)
+            return row
+
+    async def delete_rate(self, rate_id: int) -> bool:
+        async with _session() as s:
+            res = await s.execute(
+                delete(YvosProviderRateModel).where(YvosProviderRateModel.id == rate_id)
+            )
+            await s.commit()
+            return bool(res.rowcount)
+
+    async def profit_report(self, since: datetime, until: datetime) -> dict[str, Any]:
+        """Call revenue, provider cost and margin, by day and by workspace,
+        plus money collected through top-ups (wallet amount, before GST)."""
+        L = YvosBillingLedgerModel
+        window = and_(L.created_at >= since, L.created_at < until)
+        calls = and_(window, L.kind == "call")
+        revenue = func.coalesce(func.sum(-L.amount_paise), 0)
+        cost = func.coalesce(func.sum(L.cost_paise), 0)
+        seconds = func.coalesce(func.sum(L.billed_seconds), 0)
+        unknown = func.count(L.id).filter(L.cost_paise.is_(None))
+        async with _session() as s:
+            total = (
+                await s.execute(
+                    select(func.count(L.id), seconds, revenue, cost, unknown).where(
+                        calls
+                    )
+                )
+            ).one()
+            day = func.date_trunc("day", L.created_at)
+            daily = (
+                await s.execute(
+                    select(day, func.count(L.id), seconds, revenue, cost)
+                    .where(calls)
+                    .group_by(day)
+                    .order_by(day)
+                )
+            ).all()
+            by_org = (
+                await s.execute(
+                    select(
+                        L.organization_id,
+                        OrganizationModel.name,
+                        func.count(L.id),
+                        seconds,
+                        revenue,
+                        cost,
+                    )
+                    .outerjoin(
+                        OrganizationModel, OrganizationModel.id == L.organization_id
+                    )
+                    .where(calls)
+                    .group_by(L.organization_id, OrganizationModel.name)
+                    .order_by(revenue.desc())
+                )
+            ).all()
+            topups = (
+                await s.execute(
+                    select(
+                        func.count(YvosBillingOrderModel.id),
+                        func.coalesce(func.sum(YvosBillingOrderModel.amount_paise), 0),
+                        func.coalesce(func.sum(YvosBillingOrderModel.gst_paise), 0),
+                        func.coalesce(func.sum(YvosBillingOrderModel.total_paise), 0),
+                    ).where(
+                        YvosBillingOrderModel.status == "paid",
+                        YvosBillingOrderModel.paid_at >= since,
+                        YvosBillingOrderModel.paid_at < until,
+                    )
+                )
+            ).one()
+            details = (
+                await s.execute(
+                    select(L.cost_detail).where(calls, L.cost_detail.is_not(None))
+                )
+            ).scalars()
+            by_service: dict[str, int] = {}
+            unpriced: dict[str, int] = {}
+            for detail in details:
+                for line in (detail or {}).get("lines", []):
+                    kind = str(line.get("kind"))
+                    by_service[kind] = by_service.get(kind, 0) + float(
+                        line.get("paise") or 0
+                    )
+                for item in (detail or {}).get("unpriced", []):
+                    key = f"{item.get('kind')}: {item.get('model')}"
+                    unpriced[key] = unpriced.get(key, 0) + 1
+
+        def row(count, secs, rev, cst):
+            return {
+                "calls": int(count or 0),
+                "seconds": int(secs or 0),
+                "revenue_paise": int(rev or 0),
+                "cost_paise": int(cst or 0),
+                "margin_paise": int(rev or 0) - int(cst or 0),
+            }
+
+        return {
+            "totals": {**row(*total[:4]), "calls_without_cost": int(total[4] or 0)},
+            "daily": [{"day": r[0], **row(*r[1:])} for r in daily],
+            "customers": [
+                {
+                    "organization_id": r[0],
+                    "name": r[1] or f"Workspace {r[0]}",
+                    **row(*r[2:]),
+                }
+                for r in by_org
+            ],
+            "topups": {
+                "count": int(topups[0] or 0),
+                "wallet_paise": int(topups[1] or 0),
+                "gst_paise": int(topups[2] or 0),
+                "collected_paise": int(topups[3] or 0),
+            },
+            "cost_by_service_paise": {k: int(round(v)) for k, v in by_service.items()},
+            "unpriced": [
+                {"service": k, "calls": v}
+                for k, v in sorted(unpriced.items(), key=lambda kv: -kv[1])
+            ],
+        }
+
+    # ------------------------------------------------------------------ #
+    # Provider keys the platform shares with customer workspaces
+    # ------------------------------------------------------------------ #
+    async def list_platform_connections(
+        self, organization_id: int | None = None
+    ) -> list[YvosPlatformConnectionModel]:
+        async with _session() as s:
+            q = select(YvosPlatformConnectionModel).order_by(
+                YvosPlatformConnectionModel.id
+            )
+            if organization_id is not None:
+                q = q.where(
+                    YvosPlatformConnectionModel.organization_id == organization_id
+                )
+            return list((await s.execute(q)).scalars())
+
+    async def platform_connection_uuids(self) -> set[str]:
+        async with _session() as s:
+            rows = await s.execute(select(YvosPlatformConnectionModel.connection_uuid))
+            return {str(r[0]) for r in rows.all()}
+
+    async def get_platform_connection(
+        self, organization_id: int, source_connection_uuid: str
+    ) -> YvosPlatformConnectionModel | None:
+        async with _session() as s:
+            return await s.scalar(
+                select(YvosPlatformConnectionModel).where(
+                    YvosPlatformConnectionModel.organization_id == organization_id,
+                    YvosPlatformConnectionModel.source_connection_uuid
+                    == source_connection_uuid,
+                )
+            )
+
+    async def add_platform_connection(
+        self, **fields: Any
+    ) -> YvosPlatformConnectionModel:
+        async with _session() as s:
+            row = YvosPlatformConnectionModel(**fields)
+            s.add(row)
+            await s.commit()
+            await s.refresh(row)
+            return row
+
+    async def set_platform_connection_revision(
+        self, row_id: int, revision: int
+    ) -> None:
+        async with _session() as s:
+            await s.execute(
+                update(YvosPlatformConnectionModel)
+                .where(YvosPlatformConnectionModel.id == row_id)
+                .values(source_revision=revision)
+            )
+            await s.commit()
+
+    async def remove_platform_connection(self, row_id: int) -> None:
+        async with _session() as s:
+            await s.execute(
+                delete(YvosPlatformConnectionModel).where(
+                    YvosPlatformConnectionModel.id == row_id
+                )
+            )
+            await s.commit()
 
 
 yvos_db = YvosClient()

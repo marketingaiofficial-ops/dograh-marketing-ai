@@ -29,6 +29,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { AdminPage } from '@/components/yvos/admin/AdminShell';
 import { type CustomerAction, CustomerActionDialog } from '@/components/yvos/admin/CustomersPanel';
 import { LoginAsButton } from '@/components/yvos/admin/LoginAsButton';
+import { PlatformKeysCard } from '@/components/yvos/admin/PlatformKeysCard';
 import { KIND_LABELS, minutesFromSeconds, openHtmlInNewTab, perMinute, rupees } from '@/components/yvos/format';
 import { detailFromError } from '@/lib/apiError';
 
@@ -237,6 +238,8 @@ export default function AdminWorkspacePage() {
                             </CardContent>
                         )}
                     </Card>
+
+                    <PlatformKeysCard orgId={orgId} />
 
                     <div className="grid gap-6 lg:grid-cols-2">
                         <Card>

@@ -5232,6 +5232,72 @@ export type PlanOut = {
 };
 
 /**
+ * PlatformKeySharedOut
+ */
+export type PlatformKeySharedOut = {
+    /**
+     * Source Connection Uuid
+     */
+    source_connection_uuid: string;
+    /**
+     * Connection Uuid
+     */
+    connection_uuid: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Provider
+     */
+    provider: string;
+    /**
+     * Is Active
+     */
+    is_active: boolean;
+    /**
+     * Created At
+     */
+    created_at?: string | null;
+};
+
+/**
+ * PlatformKeySourceOut
+ */
+export type PlatformKeySourceOut = {
+    /**
+     * Uuid
+     */
+    uuid: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Provider
+     */
+    provider: string;
+    /**
+     * Configured Credentials
+     */
+    configured_credentials: Array<string>;
+};
+
+/**
+ * PlatformKeysOut
+ */
+export type PlatformKeysOut = {
+    /**
+     * Platform Pays Providers
+     */
+    platform_pays_providers?: boolean | null;
+    /**
+     * Shared
+     */
+    shared: Array<PlatformKeySharedOut>;
+};
+
+/**
  * PlatformOverviewOut
  */
 export type PlatformOverviewOut = {
@@ -5294,6 +5360,16 @@ export type PlatformOverviewOut = {
      * Invoiced This Month Paise
      */
     invoiced_this_month_paise: number;
+};
+
+/**
+ * PlatformPaysIn
+ */
+export type PlatformPaysIn = {
+    /**
+     * Platform Pays Providers
+     */
+    platform_pays_providers: boolean;
 };
 
 /**
@@ -5482,6 +5558,164 @@ export type ProcessDocumentRequestSchema = {
      * Retrieval mode: 'chunked' for vector search or 'full_document' for full text retrieval
      */
     retrieval_mode?: string;
+};
+
+/**
+ * ProfitCustomer
+ */
+export type ProfitCustomer = {
+    /**
+     * Calls
+     */
+    calls: number;
+    /**
+     * Seconds
+     */
+    seconds: number;
+    /**
+     * Revenue Paise
+     */
+    revenue_paise: number;
+    /**
+     * Cost Paise
+     */
+    cost_paise: number;
+    /**
+     * Margin Paise
+     */
+    margin_paise: number;
+    /**
+     * Organization Id
+     */
+    organization_id: number;
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
+ * ProfitDay
+ */
+export type ProfitDay = {
+    /**
+     * Calls
+     */
+    calls: number;
+    /**
+     * Seconds
+     */
+    seconds: number;
+    /**
+     * Revenue Paise
+     */
+    revenue_paise: number;
+    /**
+     * Cost Paise
+     */
+    cost_paise: number;
+    /**
+     * Margin Paise
+     */
+    margin_paise: number;
+    /**
+     * Day
+     */
+    day: string;
+};
+
+/**
+ * ProfitReportOut
+ */
+export type ProfitReportOut = {
+    /**
+     * Since
+     */
+    since: string;
+    /**
+     * Until
+     */
+    until: string;
+    totals: ProfitTotals;
+    /**
+     * Daily
+     */
+    daily: Array<ProfitDay>;
+    /**
+     * Customers
+     */
+    customers: Array<ProfitCustomer>;
+    topups: ProfitTopups;
+    /**
+     * Cost By Service Paise
+     */
+    cost_by_service_paise: {
+        [key: string]: number;
+    };
+    /**
+     * Unpriced
+     */
+    unpriced: Array<UnpricedService>;
+    /**
+     * Gateway Fee Bps
+     */
+    gateway_fee_bps: number;
+};
+
+/**
+ * ProfitTopups
+ */
+export type ProfitTopups = {
+    /**
+     * Count
+     */
+    count: number;
+    /**
+     * Wallet Paise
+     */
+    wallet_paise: number;
+    /**
+     * Gst Paise
+     */
+    gst_paise: number;
+    /**
+     * Collected Paise
+     */
+    collected_paise: number;
+    /**
+     * Est Gateway Fee Paise
+     */
+    est_gateway_fee_paise: number;
+};
+
+/**
+ * ProfitTotals
+ */
+export type ProfitTotals = {
+    /**
+     * Calls
+     */
+    calls: number;
+    /**
+     * Seconds
+     */
+    seconds: number;
+    /**
+     * Revenue Paise
+     */
+    revenue_paise: number;
+    /**
+     * Cost Paise
+     */
+    cost_paise: number;
+    /**
+     * Margin Paise
+     */
+    margin_paise: number;
+    /**
+     * Calls Without Cost
+     */
+    calls_without_cost?: number;
 };
 
 /**
@@ -5858,6 +6092,74 @@ export type ProviderConnectionUpdate = {
      * Revision
      */
     revision?: number | null;
+};
+
+/**
+ * ProviderRateIn
+ */
+export type ProviderRateIn = {
+    /**
+     * Kind
+     */
+    kind: string;
+    /**
+     * Match
+     */
+    match: string;
+    /**
+     * Label
+     */
+    label: string;
+    /**
+     * Price In Paise
+     */
+    price_in_paise: number;
+    /**
+     * Price Out Paise
+     */
+    price_out_paise?: number | null;
+    /**
+     * Is Active
+     */
+    is_active?: boolean;
+};
+
+/**
+ * ProviderRateOut
+ */
+export type ProviderRateOut = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Kind
+     */
+    kind: string;
+    /**
+     * Match
+     */
+    match: string;
+    /**
+     * Label
+     */
+    label: string;
+    /**
+     * Unit
+     */
+    unit: string;
+    /**
+     * Price In Paise
+     */
+    price_in_paise: number;
+    /**
+     * Price Out Paise
+     */
+    price_out_paise?: number | null;
+    /**
+     * Is Active
+     */
+    is_active: boolean;
 };
 
 /**
@@ -6562,6 +6864,34 @@ export type SetupStep = {
      * Blocks Outbound
      */
     blocks_outbound?: boolean;
+};
+
+/**
+ * ShareKeysIn
+ */
+export type ShareKeysIn = {
+    /**
+     * Connection Uuids
+     */
+    connection_uuids: Array<string>;
+    /**
+     * Copy Default Setup
+     */
+    copy_default_setup?: boolean;
+};
+
+/**
+ * ShareKeysOut
+ */
+export type ShareKeysOut = {
+    /**
+     * Shared
+     */
+    shared: number;
+    /**
+     * Default Setup Uuid
+     */
+    default_setup_uuid?: string | null;
 };
 
 /**
@@ -8150,6 +8480,20 @@ export type TwilioConfigurationRequest = {
      * Twilio Auth Token
      */
     auth_token: string;
+};
+
+/**
+ * UnpricedService
+ */
+export type UnpricedService = {
+    /**
+     * Service
+     */
+    service: string;
+    /**
+     * Calls
+     */
+    calls: number;
 };
 
 /**
@@ -21700,6 +22044,447 @@ export type AdminSystemApiV1YvosAdminSystemGetResponses = {
 };
 
 export type AdminSystemApiV1YvosAdminSystemGetResponse = AdminSystemApiV1YvosAdminSystemGetResponses[keyof AdminSystemApiV1YvosAdminSystemGetResponses];
+
+export type AdminListRatesApiV1YvosAdminRatesGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/yvos/admin/rates';
+};
+
+export type AdminListRatesApiV1YvosAdminRatesGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AdminListRatesApiV1YvosAdminRatesGetError = AdminListRatesApiV1YvosAdminRatesGetErrors[keyof AdminListRatesApiV1YvosAdminRatesGetErrors];
+
+export type AdminListRatesApiV1YvosAdminRatesGetResponses = {
+    /**
+     * Response Admin List Rates Api V1 Yvos Admin Rates Get
+     *
+     * Successful Response
+     */
+    200: Array<ProviderRateOut>;
+};
+
+export type AdminListRatesApiV1YvosAdminRatesGetResponse = AdminListRatesApiV1YvosAdminRatesGetResponses[keyof AdminListRatesApiV1YvosAdminRatesGetResponses];
+
+export type AdminCreateRateApiV1YvosAdminRatesPostData = {
+    body: ProviderRateIn;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/yvos/admin/rates';
+};
+
+export type AdminCreateRateApiV1YvosAdminRatesPostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AdminCreateRateApiV1YvosAdminRatesPostError = AdminCreateRateApiV1YvosAdminRatesPostErrors[keyof AdminCreateRateApiV1YvosAdminRatesPostErrors];
+
+export type AdminCreateRateApiV1YvosAdminRatesPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: ProviderRateOut;
+};
+
+export type AdminCreateRateApiV1YvosAdminRatesPostResponse = AdminCreateRateApiV1YvosAdminRatesPostResponses[keyof AdminCreateRateApiV1YvosAdminRatesPostResponses];
+
+export type AdminDeleteRateApiV1YvosAdminRatesRateIdDeleteData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Rate Id
+         */
+        rate_id: number;
+    };
+    query?: never;
+    url: '/api/v1/yvos/admin/rates/{rate_id}';
+};
+
+export type AdminDeleteRateApiV1YvosAdminRatesRateIdDeleteErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AdminDeleteRateApiV1YvosAdminRatesRateIdDeleteError = AdminDeleteRateApiV1YvosAdminRatesRateIdDeleteErrors[keyof AdminDeleteRateApiV1YvosAdminRatesRateIdDeleteErrors];
+
+export type AdminDeleteRateApiV1YvosAdminRatesRateIdDeleteResponses = {
+    /**
+     * Response Admin Delete Rate Api V1 Yvos Admin Rates  Rate Id  Delete
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type AdminDeleteRateApiV1YvosAdminRatesRateIdDeleteResponse = AdminDeleteRateApiV1YvosAdminRatesRateIdDeleteResponses[keyof AdminDeleteRateApiV1YvosAdminRatesRateIdDeleteResponses];
+
+export type AdminUpdateRateApiV1YvosAdminRatesRateIdPutData = {
+    body: ProviderRateIn;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Rate Id
+         */
+        rate_id: number;
+    };
+    query?: never;
+    url: '/api/v1/yvos/admin/rates/{rate_id}';
+};
+
+export type AdminUpdateRateApiV1YvosAdminRatesRateIdPutErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AdminUpdateRateApiV1YvosAdminRatesRateIdPutError = AdminUpdateRateApiV1YvosAdminRatesRateIdPutErrors[keyof AdminUpdateRateApiV1YvosAdminRatesRateIdPutErrors];
+
+export type AdminUpdateRateApiV1YvosAdminRatesRateIdPutResponses = {
+    /**
+     * Successful Response
+     */
+    200: ProviderRateOut;
+};
+
+export type AdminUpdateRateApiV1YvosAdminRatesRateIdPutResponse = AdminUpdateRateApiV1YvosAdminRatesRateIdPutResponses[keyof AdminUpdateRateApiV1YvosAdminRatesRateIdPutResponses];
+
+export type AdminProfitApiV1YvosAdminProfitGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: {
+        /**
+         * Days
+         */
+        days?: number;
+    };
+    url: '/api/v1/yvos/admin/profit';
+};
+
+export type AdminProfitApiV1YvosAdminProfitGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AdminProfitApiV1YvosAdminProfitGetError = AdminProfitApiV1YvosAdminProfitGetErrors[keyof AdminProfitApiV1YvosAdminProfitGetErrors];
+
+export type AdminProfitApiV1YvosAdminProfitGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: ProfitReportOut;
+};
+
+export type AdminProfitApiV1YvosAdminProfitGetResponse = AdminProfitApiV1YvosAdminProfitGetResponses[keyof AdminProfitApiV1YvosAdminProfitGetResponses];
+
+export type AdminPlatformKeySourcesApiV1YvosAdminPlatformKeysSourcesGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/yvos/admin/platform-keys/sources';
+};
+
+export type AdminPlatformKeySourcesApiV1YvosAdminPlatformKeysSourcesGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AdminPlatformKeySourcesApiV1YvosAdminPlatformKeysSourcesGetError = AdminPlatformKeySourcesApiV1YvosAdminPlatformKeysSourcesGetErrors[keyof AdminPlatformKeySourcesApiV1YvosAdminPlatformKeysSourcesGetErrors];
+
+export type AdminPlatformKeySourcesApiV1YvosAdminPlatformKeysSourcesGetResponses = {
+    /**
+     * Response Admin Platform Key Sources Api V1 Yvos Admin Platform Keys Sources Get
+     *
+     * Successful Response
+     */
+    200: Array<PlatformKeySourceOut>;
+};
+
+export type AdminPlatformKeySourcesApiV1YvosAdminPlatformKeysSourcesGetResponse = AdminPlatformKeySourcesApiV1YvosAdminPlatformKeysSourcesGetResponses[keyof AdminPlatformKeySourcesApiV1YvosAdminPlatformKeysSourcesGetResponses];
+
+export type AdminCustomerPlatformKeysApiV1YvosAdminCustomersOrganizationIdPlatformKeysGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Organization Id
+         */
+        organization_id: number;
+    };
+    query?: never;
+    url: '/api/v1/yvos/admin/customers/{organization_id}/platform-keys';
+};
+
+export type AdminCustomerPlatformKeysApiV1YvosAdminCustomersOrganizationIdPlatformKeysGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AdminCustomerPlatformKeysApiV1YvosAdminCustomersOrganizationIdPlatformKeysGetError = AdminCustomerPlatformKeysApiV1YvosAdminCustomersOrganizationIdPlatformKeysGetErrors[keyof AdminCustomerPlatformKeysApiV1YvosAdminCustomersOrganizationIdPlatformKeysGetErrors];
+
+export type AdminCustomerPlatformKeysApiV1YvosAdminCustomersOrganizationIdPlatformKeysGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: PlatformKeysOut;
+};
+
+export type AdminCustomerPlatformKeysApiV1YvosAdminCustomersOrganizationIdPlatformKeysGetResponse = AdminCustomerPlatformKeysApiV1YvosAdminCustomersOrganizationIdPlatformKeysGetResponses[keyof AdminCustomerPlatformKeysApiV1YvosAdminCustomersOrganizationIdPlatformKeysGetResponses];
+
+export type AdminSharePlatformKeysApiV1YvosAdminCustomersOrganizationIdPlatformKeysPostData = {
+    body: ShareKeysIn;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Organization Id
+         */
+        organization_id: number;
+    };
+    query?: never;
+    url: '/api/v1/yvos/admin/customers/{organization_id}/platform-keys';
+};
+
+export type AdminSharePlatformKeysApiV1YvosAdminCustomersOrganizationIdPlatformKeysPostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AdminSharePlatformKeysApiV1YvosAdminCustomersOrganizationIdPlatformKeysPostError = AdminSharePlatformKeysApiV1YvosAdminCustomersOrganizationIdPlatformKeysPostErrors[keyof AdminSharePlatformKeysApiV1YvosAdminCustomersOrganizationIdPlatformKeysPostErrors];
+
+export type AdminSharePlatformKeysApiV1YvosAdminCustomersOrganizationIdPlatformKeysPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: ShareKeysOut;
+};
+
+export type AdminSharePlatformKeysApiV1YvosAdminCustomersOrganizationIdPlatformKeysPostResponse = AdminSharePlatformKeysApiV1YvosAdminCustomersOrganizationIdPlatformKeysPostResponses[keyof AdminSharePlatformKeysApiV1YvosAdminCustomersOrganizationIdPlatformKeysPostResponses];
+
+export type AdminUnsharePlatformKeyApiV1YvosAdminCustomersOrganizationIdPlatformKeysSourceUuidDeleteData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Organization Id
+         */
+        organization_id: number;
+        /**
+         * Source Uuid
+         */
+        source_uuid: string;
+    };
+    query?: never;
+    url: '/api/v1/yvos/admin/customers/{organization_id}/platform-keys/{source_uuid}';
+};
+
+export type AdminUnsharePlatformKeyApiV1YvosAdminCustomersOrganizationIdPlatformKeysSourceUuidDeleteErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AdminUnsharePlatformKeyApiV1YvosAdminCustomersOrganizationIdPlatformKeysSourceUuidDeleteError = AdminUnsharePlatformKeyApiV1YvosAdminCustomersOrganizationIdPlatformKeysSourceUuidDeleteErrors[keyof AdminUnsharePlatformKeyApiV1YvosAdminCustomersOrganizationIdPlatformKeysSourceUuidDeleteErrors];
+
+export type AdminUnsharePlatformKeyApiV1YvosAdminCustomersOrganizationIdPlatformKeysSourceUuidDeleteResponses = {
+    /**
+     * Response Admin Unshare Platform Key Api V1 Yvos Admin Customers  Organization Id  Platform Keys  Source Uuid  Delete
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type AdminUnsharePlatformKeyApiV1YvosAdminCustomersOrganizationIdPlatformKeysSourceUuidDeleteResponse = AdminUnsharePlatformKeyApiV1YvosAdminCustomersOrganizationIdPlatformKeysSourceUuidDeleteResponses[keyof AdminUnsharePlatformKeyApiV1YvosAdminCustomersOrganizationIdPlatformKeysSourceUuidDeleteResponses];
+
+export type AdminSetPlatformPaysApiV1YvosAdminCustomersOrganizationIdProviderCostsPutData = {
+    body: PlatformPaysIn;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Organization Id
+         */
+        organization_id: number;
+    };
+    query?: never;
+    url: '/api/v1/yvos/admin/customers/{organization_id}/provider-costs';
+};
+
+export type AdminSetPlatformPaysApiV1YvosAdminCustomersOrganizationIdProviderCostsPutErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AdminSetPlatformPaysApiV1YvosAdminCustomersOrganizationIdProviderCostsPutError = AdminSetPlatformPaysApiV1YvosAdminCustomersOrganizationIdProviderCostsPutErrors[keyof AdminSetPlatformPaysApiV1YvosAdminCustomersOrganizationIdProviderCostsPutErrors];
+
+export type AdminSetPlatformPaysApiV1YvosAdminCustomersOrganizationIdProviderCostsPutResponses = {
+    /**
+     * Successful Response
+     */
+    200: PlatformKeysOut;
+};
+
+export type AdminSetPlatformPaysApiV1YvosAdminCustomersOrganizationIdProviderCostsPutResponse = AdminSetPlatformPaysApiV1YvosAdminCustomersOrganizationIdProviderCostsPutResponses[keyof AdminSetPlatformPaysApiV1YvosAdminCustomersOrganizationIdProviderCostsPutResponses];
 
 export type PublicBrandingApiV1PublicYvosBrandingGetData = {
     body?: never;

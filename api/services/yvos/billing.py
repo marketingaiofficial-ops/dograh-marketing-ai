@@ -32,7 +32,7 @@ from loguru import logger
 from api.db import db_client
 from api.db.yvos_client import yvos_db
 from api.enums import OrganizationConfigurationKey, WorkflowRunMode
-from api.services.yvos import config, suspension
+from api.services.yvos import config, costs, suspension
 
 CALL_LIMIT_KEY = OrganizationConfigurationKey.CONCURRENT_CALL_LIMIT.value
 UNBILLED_MODES = (WorkflowRunMode.TEXTCHAT.value,)
@@ -222,16 +222,49 @@ async def adjust_balance(
 # ---------------------------------------------------------------------- #
 # Charging finished calls
 # ---------------------------------------------------------------------- #
-async def charge_run(run: dict[str, Any], plans_by_org: dict[int, Any]) -> bool:
+def provider_cost(
+    run: dict[str, Any], account, rates: list[costs.Rate] | None
+) -> tuple[int | None, dict | None]:
+    """What the platform paid its providers for this call.
+
+    Zero when the customer brings all their own keys; None (unknown) if the
+    rate card could not be read, so a bad rate never blocks charging.
+    """
+    if account is not None and not getattr(account, "platform_pays_providers", True):
+        return 0, {"lines": [], "own_keys": True}
+    if rates is None:
+        return None, None
+    return costs.run_cost(run.get("usage_info"), run.get("mode"), rates)
+
+
+async def _load_rates() -> list[costs.Rate] | None:
+    try:
+        return [costs.Rate.from_row(r) for r in await yvos_db.list_rates(True)]
+    except Exception as exc:  # costs are reporting only: never block charging
+        logger.error(f"[yvos billing] could not read provider rates: {exc}")
+        return None
+
+
+async def charge_run(
+    run: dict[str, Any],
+    plans_by_org: dict[int, Any],
+    rates: list[costs.Rate] | None = None,
+    accounts_by_org: dict[int, Any] | None = None,
+) -> bool:
     org_id = run["organization_id"]
+    accounts_by_org = {} if accounts_by_org is None else accounts_by_org
     plan = plans_by_org.get(org_id)
-    if plan is None:
+    account = accounts_by_org.get(org_id)
+    if plan is None or account is None:
         account = await yvos_db.get_billing_account(org_id)
         if account is None:
             return False
-        plan = await yvos_db.get_plan(account.plan_id)
-        plans_by_org[org_id] = plan
+        accounts_by_org[org_id] = account
+        if plan is None:
+            plan = await yvos_db.get_plan(account.plan_id)
+            plans_by_org[org_id] = plan
     billed, amount = compute_charge(_duration_seconds(run["usage_info"]), plan)
+    cost_paise, cost_detail = provider_cost(run, account, rates)
     result = await yvos_db.apply_ledger_entry(
         org_id,
         "call",
@@ -239,6 +272,8 @@ async def charge_run(run: dict[str, Any], plans_by_org: dict[int, Any]) -> bool:
         workflow_run_id=run["workflow_run_id"],
         billed_seconds=billed,
         description=f"Call #{run['workflow_run_id']} ({_format_duration(billed)})",
+        cost_paise=cost_paise,
+        cost_detail=cost_detail,
     )
     return result is not None
 
@@ -248,11 +283,13 @@ async def sweep(_ctx=None, limit: int = 500) -> dict[str, int]:
     created = await auto_enable_new_workspaces()
     runs = await yvos_db.find_unbilled_runs(limit=limit, exclude_modes=UNBILLED_MODES)
     plans: dict[int, Any] = {}
+    accounts: dict[int, Any] = {}
+    rates = await _load_rates() if runs else None
     touched: set[int] = set()
     charged = 0
     for run in runs:
         try:
-            if await charge_run(run, plans):
+            if await charge_run(run, plans, rates, accounts):
                 charged += 1
                 touched.add(run["organization_id"])
         except Exception as exc:  # one bad row must not block the rest
@@ -263,7 +300,18 @@ async def sweep(_ctx=None, limit: int = 500) -> dict[str, int]:
         await enforce_balance(org_id)
     if created or charged:
         logger.info(f"[yvos billing] sweep: {created} wallets, {charged} calls charged")
-    return {"accounts_created": created, "calls_charged": charged}
+    try:
+        from api.services.yvos import platform_keys
+
+        synced = await platform_keys.sync_all()
+    except Exception as exc:  # a key refresh must never stop billing
+        logger.error(f"[yvos billing] platform key sync failed: {exc}")
+        synced = 0
+    return {
+        "accounts_created": created,
+        "calls_charged": charged,
+        "keys_synced": synced,
+    }
 
 
 # ---------------------------------------------------------------------- #

@@ -37,9 +37,18 @@ from api.schemas.yvos import (
     PeriodCalls,
     PlanIn,
     PlanOut,
+    PlatformKeySharedOut,
+    PlatformKeySourceOut,
+    PlatformKeysOut,
     PlatformOverviewOut,
+    PlatformPaysIn,
     PlatformUserOut,
     PlatformUserPage,
+    ProfitReportOut,
+    ProviderRateIn,
+    ProviderRateOut,
+    ShareKeysIn,
+    ShareKeysOut,
     SuspendIn,
     SystemCheck,
     SystemStatusOut,
@@ -59,8 +68,10 @@ from api.services.yvos import (
     billing,
     branding,
     config,
+    costs,
     data_deletion,
     login_as,
+    platform_keys,
     suspension,
 )
 from api.services.yvos.invoices import render_invoice_html
@@ -669,3 +680,161 @@ async def admin_system(_user: UserModel = Depends(get_superuser)) -> SystemStatu
         online_payments=config.razorpay_configured(),
         billing_seller_configured=bool(config.seller().get("gstin")),
     )
+
+
+# ====================================================================== #
+# Provider costs, profit and platform keys (superusers)
+# ====================================================================== #
+def _rate_out(row) -> ProviderRateOut:
+    return ProviderRateOut(
+        id=row.id,
+        kind=row.kind,
+        match=row.match,
+        label=row.label,
+        unit=costs.UNITS.get(row.kind, ""),
+        price_in_paise=float(row.price_in_paise or 0),
+        price_out_paise=(
+            float(row.price_out_paise) if row.price_out_paise is not None else None
+        ),
+        is_active=bool(row.is_active),
+    )
+
+
+@admin_router.get("/rates", response_model=list[ProviderRateOut])
+async def admin_list_rates(
+    _user: UserModel = Depends(get_superuser),
+) -> list[ProviderRateOut]:
+    return [_rate_out(r) for r in await yvos_db.list_rates()]
+
+
+@admin_router.post("/rates", response_model=ProviderRateOut)
+async def admin_create_rate(
+    body: ProviderRateIn, _user: UserModel = Depends(get_superuser)
+) -> ProviderRateOut:
+    try:
+        return _rate_out(await yvos_db.save_rate(None, **body.model_dump()))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@admin_router.put("/rates/{rate_id}", response_model=ProviderRateOut)
+async def admin_update_rate(
+    rate_id: int, body: ProviderRateIn, _user: UserModel = Depends(get_superuser)
+) -> ProviderRateOut:
+    try:
+        return _rate_out(await yvos_db.save_rate(rate_id, **body.model_dump()))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@admin_router.delete("/rates/{rate_id}")
+async def admin_delete_rate(
+    rate_id: int, _user: UserModel = Depends(get_superuser)
+) -> dict:
+    if not await yvos_db.delete_rate(rate_id):
+        raise HTTPException(status_code=404, detail="Rate not found.")
+    return {"deleted": True}
+
+
+@admin_router.get("/profit", response_model=ProfitReportOut)
+async def admin_profit(
+    days: int = Query(30, ge=1, le=366),
+    _user: UserModel = Depends(get_superuser),
+) -> ProfitReportOut:
+    until = datetime.now(UTC)
+    since = (until - timedelta(days=days - 1)).replace(
+        hour=0, minute=0, second=0, microsecond=0
+    )
+    report = await yvos_db.profit_report(since, until + timedelta(seconds=1))
+    fee_bps = config.gateway_fee_bps()
+    report["topups"]["est_gateway_fee_paise"] = int(
+        round(report["topups"]["collected_paise"] * fee_bps / 10000)
+    )
+    return ProfitReportOut(since=since, until=until, gateway_fee_bps=fee_bps, **report)
+
+
+@admin_router.get("/platform-keys/sources", response_model=list[PlatformKeySourceOut])
+async def admin_platform_key_sources(
+    user: UserModel = Depends(get_superuser),
+) -> list[PlatformKeySourceOut]:
+    """Provider connections in the admin's own selected workspace."""
+    if not user.selected_organization_id:
+        return []
+    return [
+        PlatformKeySourceOut(**s)
+        for s in await platform_keys.list_sources(user.selected_organization_id)
+    ]
+
+
+async def _platform_keys_out(organization_id: int) -> PlatformKeysOut:
+    account = await yvos_db.get_billing_account(organization_id)
+    return PlatformKeysOut(
+        platform_pays_providers=(
+            bool(account.platform_pays_providers) if account is not None else None
+        ),
+        shared=[
+            PlatformKeySharedOut(**s)
+            for s in await platform_keys.list_shared(organization_id)
+        ],
+    )
+
+
+@admin_router.get(
+    "/customers/{organization_id}/platform-keys", response_model=PlatformKeysOut
+)
+async def admin_customer_platform_keys(
+    organization_id: int, _user: UserModel = Depends(get_superuser)
+) -> PlatformKeysOut:
+    return await _platform_keys_out(organization_id)
+
+
+@admin_router.post(
+    "/customers/{organization_id}/platform-keys", response_model=ShareKeysOut
+)
+async def admin_share_platform_keys(
+    organization_id: int, body: ShareKeysIn, user: UserModel = Depends(get_superuser)
+) -> ShareKeysOut:
+    if not user.selected_organization_id:
+        raise HTTPException(status_code=400, detail="Select your own workspace first.")
+    try:
+        result = await platform_keys.share(
+            user.selected_organization_id,
+            organization_id,
+            body.connection_uuids,
+            copy_default_setup=body.copy_default_setup,
+            actor_user_id=user.id,
+        )
+    except platform_keys.PlatformKeyError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return ShareKeysOut(**result)
+
+
+@admin_router.delete("/customers/{organization_id}/platform-keys/{source_uuid}")
+async def admin_unshare_platform_key(
+    organization_id: int, source_uuid: str, _user: UserModel = Depends(get_superuser)
+) -> dict:
+    try:
+        await platform_keys.unshare(organization_id, source_uuid)
+    except platform_keys.PlatformKeyError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return {"removed": True}
+
+
+@admin_router.put(
+    "/customers/{organization_id}/provider-costs", response_model=PlatformKeysOut
+)
+async def admin_set_platform_pays(
+    organization_id: int,
+    body: PlatformPaysIn,
+    _user: UserModel = Depends(get_superuser),
+) -> PlatformKeysOut:
+    if (
+        await yvos_db.update_billing_account(
+            organization_id, platform_pays_providers=body.platform_pays_providers
+        )
+        is None
+    ):
+        raise HTTPException(
+            status_code=404, detail="Billing is not on for this workspace."
+        )
+    return await _platform_keys_out(organization_id)
