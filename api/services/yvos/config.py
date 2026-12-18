@@ -82,3 +82,9 @@ def razorpay_webhook_secret() -> str:
 
 def razorpay_configured() -> bool:
     return bool(razorpay_key_id() and razorpay_key_secret())
+
+
+def gateway_fee_bps() -> int:
+    """Payment gateway fee on what a customer pays, for the profit page only.
+    Razorpay standard: 2% plus 18% GST on the fee = 2.36% (236)."""
+    return max(0, _int("YVOS_GATEWAY_FEE_BPS", 236))
