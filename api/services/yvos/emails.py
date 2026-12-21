@@ -28,8 +28,8 @@ PRODUCT = "YourVoiceOS"
 BRAND_COLOR = "#0f766e"
 
 ROLE_HELP = {
-    "owner": "do everything, including billing, managing members and the workspace's settings",
-    "admin": "do everything, including billing, managing members and the workspace's settings",
+    "owner": "do everything: manage billing, members and the workspace's settings",
+    "admin": "do everything: manage billing, members and the workspace's settings",
     "editor": "build and test agents, see full call details and analytics, and work with campaigns. You can't manage billing or members",
     "analyst": "see everything, including transcripts and recordings, without changing anything",
     "viewer": "see agents, calls, analytics and phone numbers without changing anything or opening transcripts and recordings",
