@@ -435,4 +435,6 @@ async def test_only_admin_developer_and_member_can_be_given(client, db_session):
             f"/team/members/{analyst.id}", headers=headers(owner), json={"role": role}
         )
         assert res.status_code == 200, res.text
-        assert (await invite(client, owner, f"new-{role}@example.com", role)).status_code == 200
+        assert (
+            await invite(client, owner, f"new-{role}@example.com", role)
+        ).status_code == 200
