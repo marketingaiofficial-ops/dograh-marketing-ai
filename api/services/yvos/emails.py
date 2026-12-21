@@ -17,6 +17,7 @@ import html
 import os
 from dataclasses import dataclass
 from email.message import EmailMessage
+from email.utils import formatdate, make_msgid, parseaddr
 
 from loguru import logger
 
@@ -27,11 +28,19 @@ PRODUCT = "YourVoiceOS"
 BRAND_COLOR = "#0f766e"
 
 ROLE_HELP = {
-    "owner": "do everything, including billing and transferring ownership",
-    "admin": "manage everything: members, credentials, phone numbers and billing",
-    "editor": "build, publish and run agents and campaigns, and read calls and transcripts",
+    "owner": "do everything, including billing, managing members and the workspace's settings",
+    "admin": "do everything, including billing, managing members and the workspace's settings",
+    "editor": "build and test agents, see full call details and analytics, and work with campaigns. You can't manage billing or members",
     "analyst": "see everything, including transcripts and recordings, without changing anything",
-    "viewer": "see agents, calls and reports, without opening transcripts or recordings",
+    "viewer": "see agents, calls, analytics and phone numbers without changing anything or opening transcripts and recordings",
+}
+
+ROLE_LABELS = {
+    "owner": "Admin",
+    "admin": "Admin",
+    "editor": "Developer",
+    "analyst": "Analyst",
+    "viewer": "Member",
 }
 
 
@@ -40,7 +49,8 @@ def app_url(path: str = "") -> str:
 
 
 def role_label(role: str | None) -> str:
-    return (role or "member").replace("_", " ").capitalize()
+    key = (role or "").lower()
+    return ROLE_LABELS.get(key) or (role or "member").replace("_", " ").capitalize()
 
 
 def role_help(role: str | None) -> str:
@@ -105,8 +115,17 @@ class Email:
     def message(self, to: str) -> EmailMessage:
         message = EmailMessage()
         message["Subject"] = self.subject
-        message["From"] = os.environ["SMTP_FROM"]
+        sender = os.environ["SMTP_FROM"]
+        message["From"] = sender
         message["To"] = to
+        # Headers mail providers expect from a well-behaved sender. Missing
+        # Date/Message-ID is a common spam signal.
+        message["Date"] = formatdate(localtime=False, usegmt=True)
+        domain = parseaddr(sender)[1].rpartition("@")[2] or None
+        message["Message-ID"] = make_msgid(domain=domain)
+        reply_to = os.getenv("SMTP_REPLY_TO")
+        if reply_to:
+            message["Reply-To"] = reply_to
         message.set_content(self.text())
         message.add_alternative(self.html(), subtype="html")
         return message

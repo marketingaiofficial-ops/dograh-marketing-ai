@@ -37,7 +37,7 @@ import {
     TableRow,
 } from "@/components/ui/table";
 import { useAccess } from "@/context/AccessContext";
-import { changeMemberRole, CreateWorkspaceDialog, EnterpriseNotice, InvitationsSection, MemberRoleSelect, teamFeaturesEnabled } from "@/ee";
+import { changeMemberRole, CreateWorkspaceDialog, EnterpriseNotice, InvitationsSection, MemberRoleSelect, RolesSection, teamFeaturesEnabled } from "@/ee";
 import { Feature, Perm, roleLabel } from "@/lib/access/permissions";
 import { detailFromError } from "@/lib/apiError";
 import { useAuth } from "@/lib/auth";
@@ -337,6 +337,9 @@ export default function WorkspacePage() {
                     </Table>
                 </PageSection>
             )}
+
+            {/* YourVoiceOS: the three roles and what each can do. */}
+            {canReadMembers && <RolesSection />}
 
             {can(Perm.ORG_OWNERSHIP) && (
                 <DeleteWorkspaceSection key={workspace.id} workspace={workspace} />

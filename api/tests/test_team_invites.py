@@ -127,7 +127,7 @@ async def test_existing_account_accepts_only_with_matching_email(client, db_sess
     stranger = await make_user(db, "stranger@example.com")
     await workspace(db, stranger, "Stranger's")
 
-    token = (await invite(client, owner, "invitee@example.com", "analyst")).json()[
+    token = (await invite(client, owner, "invitee@example.com", "viewer")).json()[
         "token"
     ]
     lookup = await client.get("/team/invitations/lookup", params={"token": token})
@@ -154,13 +154,13 @@ async def test_existing_account_accepts_only_with_matching_email(client, db_sess
         "id": org.id,
         "stack_team_id": None,
         "name": "Acme",
-        "role": "analyst",
+        "role": "viewer",
     }
     # Keeps their own workspace and can switch back.
     roles = {
         m.organization_id: m.role for m in await db.list_user_memberships(invitee.id)
     }
-    assert roles == {own.id: "owner", org.id: "analyst"}
+    assert roles == {own.id: "owner", org.id: "viewer"}
     access = await client.get("/user/access", headers=headers(invitee))
     assert access.json()["workspace"]["id"] == org.id
     assert len(access.json()["workspaces"]) == 2
@@ -173,9 +173,10 @@ async def test_cannot_invite_above_own_role_or_existing_member(client, db_sessio
     admin = await member(db, org, "admin@example.com", "admin")
     editor = await member(db, org, "editor@example.com", "editor")
 
-    assert (await invite(client, admin, "x@example.com", "owner")).status_code == 403
+    # "owner" is never offered: only Admin, Developer and Member.
+    assert (await invite(client, admin, "x@example.com", "owner")).status_code == 422
     assert (await invite(client, admin, "x@example.com", "admin")).status_code == 200
-    assert (await invite(client, owner, "y@example.com", "owner")).status_code == 200
+    assert (await invite(client, owner, "y@example.com", "owner")).status_code == 422
     assert (await invite(client, editor, "z@example.com", "viewer")).status_code == 403
     assert (await invite(client, owner, "z@example.com", "boss")).status_code == 422
     dup = await invite(client, owner, "EDITOR@example.com", "viewer")
@@ -238,11 +239,12 @@ async def test_change_member_role(client, db_session):
     assert res.json()["role"] == "editor"
     assert await db.get_membership_role(viewer.id, org.id) == "editor"
 
-    # An admin can neither make owners nor touch an owner.
+    # Nobody hands out "owner" here (only Admin, Developer, Member), and an
+    # admin cannot touch an owner.
     res = await client.patch(
         f"/team/members/{viewer.id}", headers=headers(admin), json={"role": "owner"}
     )
-    assert res.status_code == 403
+    assert res.status_code == 422
     res = await client.patch(
         f"/team/members/{co_owner.id}", headers=headers(admin), json={"role": "viewer"}
     )
@@ -296,7 +298,7 @@ async def test_email_delivery_sends_and_hides_the_token(
     monkeypatch.setattr(team_invites, "send_invitation_email", fake_send)
 
     res = await client.get("/team/invitations/delivery", headers=headers(owner))
-    assert res.json() == {"delivery": "email"}
+    assert res.json()["delivery"] == "email"
     res = await invite(client, owner, "mail@example.com", "viewer")
     assert res.status_code == 200, res.text
     assert res.json()["delivery"] == "email"
@@ -325,7 +327,7 @@ async def test_link_delivery_without_smtp(client, db_session, monkeypatch):
     await workspace(db, owner)
     monkeypatch.delenv("SMTP_HOST", raising=False)
     res = await client.get("/team/invitations/delivery", headers=headers(owner))
-    assert res.json() == {"delivery": "link"}
+    assert res.json()["delivery"] == "link"
 
 
 async def test_create_more_workspaces(client, db_session, monkeypatch):
@@ -405,9 +407,32 @@ async def test_member_hears_when_their_role_changes(client, db_session, notices)
         f"/team/members/{viewer.id}", headers=headers(owner), json={"role": "editor"}
     )
     assert res.status_code == 200, res.text
-    assert notices == [("v@example.com", "Your role in Acme is now Editor")]
+    assert notices == [("v@example.com", "Your role in Acme is now Developer")]
     # Same role again: no email.
     await client.patch(
         f"/team/members/{viewer.id}", headers=headers(owner), json={"role": "editor"}
     )
     assert len(notices) == 1
+
+
+async def test_only_admin_developer_and_member_can_be_given(client, db_session):
+    db = db_session
+    owner = await make_user(db, "owner@example.com")
+    org = await workspace(db, owner)
+    analyst = await member(db, org, "an@example.com", "analyst")
+    for role in ("owner", "analyst"):
+        res = await invite(client, owner, f"{role}@example.com", role)
+        assert res.status_code == 422, res.text
+        assert res.json()["detail"] == "Choose Admin, Developer or Member."
+        res = await client.patch(
+            f"/team/members/{analyst.id}", headers=headers(owner), json={"role": role}
+        )
+        assert res.status_code == 422
+    # An existing analyst keeps working and can be moved to one of the three.
+    assert await db.get_membership_role(analyst.id, org.id) == "analyst"
+    for role in ("admin", "editor", "viewer"):
+        res = await client.patch(
+            f"/team/members/{analyst.id}", headers=headers(owner), json={"role": role}
+        )
+        assert res.status_code == 200, res.text
+        assert (await invite(client, owner, f"new-{role}@example.com", role)).status_code == 200

@@ -76,7 +76,7 @@ describe("WorkspaceSwitcher", () => {
     ]);
     expect(options[0].getAttribute("aria-current")).toBe("true");
     expect(options[1].getAttribute("aria-current")).toBeNull();
-    expect(options[1].textContent).toContain("Viewer");
+    expect(options[1].textContent).toContain("Member");
   });
 
   it("switches workspace and restarts the app", async () => {

@@ -8,7 +8,7 @@
 // replaces those surfaces and hides the "Upgrade to Dograh Enterprise" notes.
 // ./community.tsx is left untouched; ./index.ts picks which file is used.
 
-import { Copy, Trash2 } from "lucide-react";
+import { Copy, Eye, EyeOff, Trash2 } from "lucide-react";
 import { type FC, type ReactNode, useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -147,10 +147,64 @@ async function copyText(text: string): Promise<boolean> {
     }
 }
 
+/**
+ * The three roles YourVoiceOS offers, named like Retell's. Each is one of
+ * Dograh's own roles (the API keeps them as admin, editor and viewer); the
+ * workspace owner is an Admin who also owns the workspace.
+ */
+export const TEAM_ROLES = [
+    {
+        role: "admin",
+        description: "Full control over workspace resources and members. Complete access to all features including billing, user management, and workspace settings.",
+    },
+    {
+        role: "editor",
+        description: "Can build, test and publish agents, run campaigns, and see full call details, transcripts and analytics. Cannot manage billing, members, phone numbers or credentials.",
+    },
+    {
+        role: "viewer",
+        description: "Read-only access to agents, call history, analytics and phone numbers. Cannot create, edit or delete anything, or open transcripts and recordings.",
+    },
+] as const;
+
+const TEAM_ROLE_IDS: readonly string[] = TEAM_ROLES.map((r) => r.role);
+
+export function roleDescription(role: string): string | undefined {
+    if (role === "owner") return "Admin who created the workspace. Full control, including billing and members.";
+    return TEAM_ROLES.find((r) => r.role === role)?.description;
+}
+
+/** Only Admin, Developer and Member can be given, plus the member's current role. */
+function offeredRoles(roles: RoleInfo[], current?: string): RoleInfo[] {
+    return roles.filter((r) => TEAM_ROLE_IDS.includes(r.role) || r.role === current);
+}
+
+/** The roles table, like Retell's Workspace > Roles. */
+export const RolesSection: FC = () => (
+    <PageSection title="Roles" description="What each role can do in this workspace.">
+        <Table>
+            <TableHeader>
+                <TableRow>
+                    <TableHead className="w-36">Role</TableHead>
+                    <TableHead>Description</TableHead>
+                </TableRow>
+            </TableHeader>
+            <TableBody>
+                {TEAM_ROLES.map((r) => (
+                    <TableRow key={r.role}>
+                        <TableCell className="font-medium">{roleLabel(r.role)}</TableCell>
+                        <TableCell className="whitespace-normal text-muted-foreground">{r.description}</TableCell>
+                    </TableRow>
+                ))}
+            </TableBody>
+        </Table>
+    </PageSection>
+);
+
 export function MemberRoleSelect(props: {
     value: string; roles: RoleInfo[]; onChange: (value: string) => void; disabled?: boolean; ariaLabel?: string;
 }) {
-    const options = props.roles.filter((r) => r.assignable || r.role === props.value);
+    const options = offeredRoles(props.roles, props.value).filter((r) => r.assignable || r.role === props.value);
     return (
         <Select value={props.value} onValueChange={props.onChange} disabled={props.disabled}>
             <SelectTrigger className="h-8 w-36" aria-label={props.ariaLabel}>
@@ -183,7 +237,7 @@ export const InvitationsSection: FC<{ roles: RoleInfo[] | null }> = ({ roles }) 
 };
 
 const YourVoiceInvitations: FC<{ roles: RoleInfo[] | null }> = ({ roles }) => {
-    const assignable = (roles ?? []).filter((r) => r.assignable);
+    const assignable = offeredRoles(roles ?? []).filter((r) => r.assignable);
     // Dograh's default: the least access, raised later if needed.
     const defaultRole = assignable.find((r) => r.role === "viewer")?.role ?? assignable.at(-1)?.role ?? "";
     const [email, setEmail] = useState("");
@@ -194,6 +248,7 @@ const YourVoiceInvitations: FC<{ roles: RoleInfo[] | null }> = ({ roles }) => {
     const [lastLink, setLastLink] = useState<{ email: string; link: string } | null>(null);
     const [busyId, setBusyId] = useState<number | null>(null);
     const [delivery, setDelivery] = useState<"email" | "link">("link");
+    const [publicLinks, setPublicLinks] = useState(true);
 
     const load = useCallback(async () => {
         const res = await listInvitationsApiV1TeamInvitationsGet().catch(() => null);
@@ -208,7 +263,10 @@ const YourVoiceInvitations: FC<{ roles: RoleInfo[] | null }> = ({ roles }) => {
     useEffect(() => { void load(); }, [load]);
     useEffect(() => {
         invitationDeliveryApiV1TeamInvitationsDeliveryGet()
-            .then((res) => { if (res.data?.delivery === "email") setDelivery("email"); })
+            .then((res) => {
+                if (res.data?.delivery === "email") setDelivery("email");
+                if (res.data?.public_links === false) setPublicLinks(false);
+            })
             .catch(() => undefined);
     }, []);
 
@@ -295,6 +353,13 @@ const YourVoiceInvitations: FC<{ roles: RoleInfo[] | null }> = ({ roles }) => {
                 </Button>
             </form>
 
+            {delivery === "email" && !publicLinks && (
+                <p role="status" className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+                    Invitation emails link to this computer&apos;s address (localhost), so they only open here.
+                    Give the dashboard a public address to invite people elsewhere.
+                </p>
+            )}
+
             {lastLink && (
                 <div className="space-y-2 rounded-lg border border-border bg-muted/40 p-3">
                     <p className="text-sm">Invitation link for <span className="font-medium">{lastLink.email}</span>. It is shown only once.</p>
@@ -366,25 +431,74 @@ async function startSession(token: string, user: unknown) {
     });
 }
 
-function Heading({ invitation }: { invitation: InvitationLookupResponse }) {
+function Heading({ invitation, title }: { invitation: InvitationLookupResponse; title?: string }) {
+    const description = roleDescription(invitation.role);
     return (
         <div className="space-y-2 text-center">
-            <h1 className="text-2xl font-semibold tracking-tight">Join {invitation.workspace_name}</h1>
+            <h1 className="text-2xl font-semibold tracking-tight">{title ?? `Join ${invitation.workspace_name}`}</h1>
             <p className="text-sm leading-6 text-muted-foreground">
-                {invitation.invited_by_email ?? "A workspace admin"} invited{" "}
-                <span className="font-medium text-foreground">{invitation.email}</span> to join as{" "}
-                {roleLabel(invitation.role)}.
+                {invitation.invited_by_email ?? "A workspace admin"} invited you to join{" "}
+                <span className="font-medium text-foreground">{invitation.workspace_name}</span> as{" "}
+                <span className="font-medium text-foreground">{roleLabel(invitation.role)}</span>.
             </p>
+            {description && <p className="text-xs leading-5 text-muted-foreground">{description}</p>}
         </div>
     );
 }
 
+function LockedEmail({ email }: { email: string }) {
+    return (
+        <div className="space-y-2">
+            <Label htmlFor="invite-email-locked">Email</Label>
+            <Input id="invite-email-locked" type="email" value={email} readOnly disabled autoComplete="username" />
+        </div>
+    );
+}
+
+function PasswordInput(props: {
+    id: string; value: string; onChange: (v: string) => void; autoComplete: string; placeholder?: string; minLength?: number;
+}) {
+    const [shown, setShown] = useState(false);
+    return (
+        <div className="relative">
+            <Input
+                id={props.id}
+                type={shown ? "text" : "password"}
+                autoComplete={props.autoComplete}
+                placeholder={props.placeholder}
+                minLength={props.minLength}
+                value={props.value}
+                onChange={(e) => props.onChange(e.target.value)}
+                className="pr-10"
+                required
+            />
+            <button
+                type="button"
+                onClick={() => setShown((v) => !v)}
+                className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-muted-foreground hover:text-foreground"
+                aria-label={shown ? "Hide password" : "Show password"}
+            >
+                {shown ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
+            </button>
+        </div>
+    );
+}
+
+const MIN_PASSWORD = 8;
+
+/**
+ * The page an invitation link opens. Nobody enters the workspace without a
+ * password: a new person sets one (sign up), someone with an account signs
+ * in with theirs, then they join and land in the dashboard.
+ */
 export const AcceptInvitation: FC<{ token: string }> = ({ token }) => {
     const { user, loading: authLoading, logout } = useAuth();
     const [invitation, setInvitation] = useState<InvitationLookupResponse | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [name, setName] = useState("");
     const [password, setPassword] = useState("");
+    const [confirm, setConfirm] = useState("");
+    const [formError, setFormError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
 
     useEffect(() => {
@@ -418,11 +532,12 @@ export const AcceptInvitation: FC<{ token: string }> = ({ token }) => {
     const signInAndAccept = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!invitation) return;
+        setFormError(null);
         setBusy(true);
         const res = await loginApiV1AuthLoginPost({ body: { email: invitation.email, password } }).catch(() => null);
         if (!res || res.error || !res.data) {
             setBusy(false);
-            toast.error(detailFromError(res?.error, "Wrong email or password"));
+            setFormError(detailFromError(res?.error, "Wrong email or password"));
             return;
         }
         await startSession(res.data.token, res.data.user);
@@ -432,13 +547,22 @@ export const AcceptInvitation: FC<{ token: string }> = ({ token }) => {
     const createAccount = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!invitation) return;
+        setFormError(null);
+        if (password.length < MIN_PASSWORD) {
+            setFormError(`Use at least ${MIN_PASSWORD} characters.`);
+            return;
+        }
+        if (password !== confirm) {
+            setFormError("The two passwords don't match.");
+            return;
+        }
         setBusy(true);
         const res = await signupWithInvitationApiV1TeamInvitationsSignupPost({
             body: { token, password, name: name.trim() || null },
         }).catch(() => null);
         if (!res || res.error || !res.data) {
             setBusy(false);
-            toast.error(detailFromError(res?.error, "Could not create your account"));
+            setFormError(detailFromError(res?.error, "Could not create your account"));
             return;
         }
         await startSession(res.data.token, res.data.user);
@@ -486,38 +610,56 @@ export const AcceptInvitation: FC<{ token: string }> = ({ token }) => {
         );
     }
 
+    const errorLine = formError && <p role="alert" className="text-sm text-destructive">{formError}</p>;
+
     if (invitation.account_exists) {
         return (
-            <form onSubmit={signInAndAccept} className="space-y-6">
-                <Heading invitation={invitation} />
+            <form onSubmit={signInAndAccept} className="space-y-5">
+                <Heading invitation={invitation} title="Sign in to join" />
+                <LockedEmail email={invitation.email} />
                 <div className="space-y-2">
-                    <Label htmlFor="invite-password">Password for {invitation.email}</Label>
-                    <Input id="invite-password" type="password" autoComplete="current-password"
-                        value={password} onChange={(e) => setPassword(e.target.value)} required />
+                    <div className="flex items-center justify-between">
+                        <Label htmlFor="invite-password">Password</Label>
+                        <a href="/auth/forgot-password" className="text-xs text-primary underline-offset-4 hover:underline">
+                            Forgot password?
+                        </a>
+                    </div>
+                    <PasswordInput id="invite-password" autoComplete="current-password"
+                        placeholder="Enter your password" value={password} onChange={setPassword} />
                 </div>
+                {errorLine}
                 <Button type="submit" className="w-full" disabled={busy || !password}>
-                    {busy ? "Joining..." : "Sign in and join"}
+                    {busy ? "Signing in..." : "Sign in and join"}
                 </Button>
             </form>
         );
     }
 
     return (
-        <form onSubmit={createAccount} className="space-y-6">
-            <Heading invitation={invitation} />
+        <form onSubmit={createAccount} className="space-y-5">
+            <Heading invitation={invitation} title="Create your account" />
+            <LockedEmail email={invitation.email} />
             <div className="space-y-2">
                 <Label htmlFor="invite-name">Your name</Label>
-                <Input id="invite-name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />
+                <Input id="invite-name" autoComplete="name" placeholder="Full name" value={name} onChange={(e) => setName(e.target.value)} />
             </div>
             <div className="space-y-2">
-                <Label htmlFor="invite-new-password">Choose a password</Label>
-                <Input id="invite-new-password" type="password" autoComplete="new-password" minLength={8}
-                    value={password} onChange={(e) => setPassword(e.target.value)} required />
-                <p className="text-xs text-muted-foreground">At least 8 characters.</p>
+                <Label htmlFor="invite-new-password">Set a password</Label>
+                <PasswordInput id="invite-new-password" autoComplete="new-password" minLength={MIN_PASSWORD}
+                    placeholder={`At least ${MIN_PASSWORD} characters`} value={password} onChange={setPassword} />
             </div>
-            <Button type="submit" className="w-full" disabled={busy || password.length < 8}>
+            <div className="space-y-2">
+                <Label htmlFor="invite-confirm-password">Confirm password</Label>
+                <PasswordInput id="invite-confirm-password" autoComplete="new-password"
+                    placeholder="Type it again" value={confirm} onChange={setConfirm} />
+            </div>
+            {errorLine}
+            <Button type="submit" className="w-full" disabled={busy || !password || !confirm}>
                 {busy ? "Creating account..." : "Create account and join"}
             </Button>
+            <p className="text-center text-xs text-muted-foreground">
+                You&apos;ll sign in with {invitation.email} and this password from now on.
+            </p>
         </form>
     );
 };
