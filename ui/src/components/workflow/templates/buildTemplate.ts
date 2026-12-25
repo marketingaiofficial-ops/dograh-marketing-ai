@@ -95,11 +95,23 @@ const EARLY_GOODBYE: TemplateEnding = {
 const EARLY_GOODBYE_ROUTE: TemplateRoute = {
     to: EARLY_GOODBYE.id,
     label: 'Wants to end the call',
-    when: 'The person says goodbye, says it is a wrong number, asks not to be called, or clearly does not want to continue. Do not use this when they only hesitate or ask a question.',
+    when: 'The person wants to stop before you are finished: they say it is a wrong number, ask not to be called, or clearly do not want to continue. Do not use this when they only hesitate, ask a question, or have already agreed to something such as a time or a callback.',
 };
 
 const COLUMN_WIDTH = 460;
 const ROW_HEIGHT = 340;
+
+/**
+ * Says in the step itself when to leave it. The same words on the transition
+ * alone were not enough: models stayed on a step and improvised the rest of the
+ * call, or left it with details missing.
+ */
+function movingOn(step: TemplateStep): string {
+    return [
+        'Stay with this until one of the following is true. Then move on at once, without saying that you are moving on. Do not start on anything that is not listed above.',
+        ...step.routes.map(route => `- ${route.when}`),
+    ].join('\n');
+}
 
 /** Text typed by the user must never be read as a `{{variable}}` or `{% tag %}`. */
 function plainText(value: string): string {
@@ -226,7 +238,7 @@ function buildFlow(template: AgentTemplate, timezone: string): WorkflowDefinitio
         const row = rows[index];
         const before = rows.slice(0, index).filter(other => other === row).length;
         const inRow = rows.filter(other => other === row).length;
-        const prompt = isStart ? `${openingNote(template)}\n\n${step.prompt}` : step.prompt;
+        const prompt = [...(isStart ? [openingNote(template)] : []), step.prompt, movingOn(step)].join('\n\n');
         nodes.push({
             id: step.id,
             type: isStart ? 'startCall' : 'agentNode',

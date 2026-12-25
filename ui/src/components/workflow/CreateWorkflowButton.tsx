@@ -1,22 +1,64 @@
 'use client';
 
-import { PlusIcon } from 'lucide-react';
+import { Bot, ChevronDown, LayoutGrid, LayoutTemplate, Loader2, PlusIcon } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
 import { Button } from "@/components/ui/button";
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 import { CreateAgentDialog } from './templates/CreateAgentDialog';
+import { useCreateBlankWorkflow } from './useCreateBlankWorkflow';
 
 export function CreateWorkflowButton() {
-    const [isOpen, setIsOpen] = useState(false);
+    const router = useRouter();
+    const { createBlankWorkflow, pendingLabel, ready } = useCreateBlankWorkflow();
+    const [showTemplates, setShowTemplates] = useState(false);
+
+    const handleAgentBuilder = () => {
+        router.push('/workflow/create');
+    };
 
     return (
         <>
-            <Button onClick={() => setIsOpen(true)}>
-                <PlusIcon className="w-4 h-4" />
-                Create Agent
-            </Button>
-            <CreateAgentDialog open={isOpen} onOpenChange={setIsOpen} />
+            <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                    <Button disabled={Boolean(pendingLabel)}>
+                        {pendingLabel ? <Loader2 className="w-4 h-4 motion-safe:animate-spin" /> : <PlusIcon className="w-4 h-4" />}
+                        <span aria-live="polite">{pendingLabel ?? 'Create Agent'}</span>
+                        {!pendingLabel && <ChevronDown className="w-4 h-4" />}
+                    </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                    <DropdownMenuItem onClick={handleAgentBuilder} className="cursor-pointer">
+                        <Bot className="w-4 h-4 mr-2" />
+                        <div>
+                            <div className="font-medium">Use Agent Builder</div>
+                            <div className="text-xs text-muted-foreground">AI generates a workflow from your description</div>
+                        </div>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => void createBlankWorkflow()} disabled={Boolean(pendingLabel) || !ready} className="cursor-pointer">
+                        <LayoutTemplate className="w-4 h-4 mr-2" />
+                        <div>
+                            <div className="font-medium">Blank Canvas</div>
+                            <div className="text-xs text-muted-foreground">Start from scratch with an empty workflow</div>
+                        </div>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => setShowTemplates(true)} className="cursor-pointer">
+                        <LayoutGrid className="w-4 h-4 mr-2" />
+                        <div>
+                            <div className="font-medium">Templates</div>
+                            <div className="text-xs text-muted-foreground">Pick a ready-made agent for your business</div>
+                        </div>
+                    </DropdownMenuItem>
+                </DropdownMenuContent>
+            </DropdownMenu>
+            <CreateAgentDialog open={showTemplates} onOpenChange={setShowTemplates} />
         </>
     );
 }

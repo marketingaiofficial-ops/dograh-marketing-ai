@@ -28,7 +28,10 @@ describe('create agent dialog', () => {
         vi.clearAllMocks();
         respond({ data: { id: 42 } });
         render(<CreateWorkflowButton />);
-        fireEvent.click(screen.getByRole('button', { name: 'Create Agent' }));
+        fireEvent.keyDown(screen.getByRole('button', { name: 'Create Agent' }), { key: 'Enter' });
+        expect(screen.getAllByRole('menuitem').map(item => item.querySelector('.font-medium')!.textContent))
+            .toEqual(['Use Agent Builder', 'Blank Canvas', 'Templates']);
+        fireEvent.click(screen.getByRole('menuitem', { name: /Templates/ }));
     });
 
     it('creates a conversational flow from a template and opens it', async () => {

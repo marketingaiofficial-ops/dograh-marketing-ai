@@ -5,7 +5,8 @@
  *
  * A second agent plays the person on the phone, so no model key is needed here.
  * No phone calls are made, but the workspace's model provider bills the chats.
- * The agents this script creates are archived at the end; no other agent is touched.
+ * It reuses its own few "[template check]" agents and archives them at the end;
+ * no other agent is touched.
  *
  *   DOGRAH_TOKEN=<login token> node scripts/check-agent-templates.mjs \
  *       [--api http://localhost:8000] [--out transcripts.json] [--only id,id] [--single]
@@ -100,7 +101,16 @@ async function api(method, path, body) {
     return response.json();
 }
 
-const createAgent = (name, definition) => api('POST', '/workflow/create/definition', { name, workflow_definition: definition });
+/** Loads a definition into one of this script's own agents, and creates that agent only the first time. */
+async function loadAgent(name, definition) {
+    const known = (await api('GET', '/workflow/fetch?status=active,archived')).find(agent => agent.name === name);
+    if (!known) return (await api('POST', '/workflow/create/definition', { name, workflow_definition: definition })).id;
+    await api('PUT', `/workflow/${known.id}/status`, { status: 'active' });
+    await api('PUT', `/workflow/${known.id}`, { name, workflow_definition: definition });
+    await api('POST', `/workflow/${known.id}/publish`, {});
+    return known.id;
+}
+
 const startChat = (agentId, initial_context) => api('POST', `/workflow/${agentId}/text-chat/sessions`, { initial_context });
 const say = (agentId, chat, text) => api('POST', `/workflow/${agentId}/text-chat/sessions/${chat.workflow_run_id}/messages`, { text });
 
@@ -148,18 +158,18 @@ const missing = queue.filter(template => !PEOPLE[template.id]).map(template => t
 if (missing.length) throw new Error(`Add a person for: ${missing.join(', ')}`);
 
 const results = [];
-const created = [];
-const caller = await createAgent('[template check] caller', CALLER);
-created.push(caller.id);
+const used = new Set();
+const callerId = await loadAgent('[template check] caller', CALLER);
+used.add(callerId);
 try {
-    await Promise.all(Array.from({ length: Number(options.parallel) }, async () => {
+    await Promise.all(Array.from({ length: Number(options.parallel) }, async (_, slot) => {
         for (let template = queue.shift(); template; template = queue.shift()) {
             const result = { id: template.id, type };
             try {
                 const definition = buildTemplate(template, type, { business: 'Sunrise', agent: 'Maya', timezone: 'Asia/Kolkata' });
-                const agent = await createAgent(`[template check] ${template.name}`, definition);
-                created.push(agent.id);
-                Object.assign(result, await converse(agent.id, caller.id, template));
+                const agentId = await loadAgent(`[template check] agent ${slot + 1}`, definition);
+                used.add(agentId);
+                Object.assign(result, await converse(agentId, callerId, template));
             } catch (error) {
                 result.error = String(error);
             }
@@ -169,7 +179,7 @@ try {
         }
     }));
 } finally {
-    for (const id of created) {
+    for (const id of used) {
         await api('PUT', `/workflow/${id}/status`, { status: 'archived' })
             .catch(error => console.error(`Could not archive agent ${id}: ${error}`));
     }
