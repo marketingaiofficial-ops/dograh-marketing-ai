@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { type ReactNode, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -12,7 +13,7 @@ import { useOrganizationTimezone } from '@/hooks/useOrganizationTimezone';
 import { cn } from '@/lib/utils';
 
 import { useCreateBlankWorkflow } from '../useCreateBlankWorkflow';
-import { type AgentTemplate, type AgentType, TEMPLATE_CATEGORIES, type TemplateCategory, templateVariables } from './buildTemplate';
+import { type AgentTemplate, type AgentType, TEMPLATE_CATEGORIES, type TemplateCategory, type TemplateTool, templateTools, templateVariables } from './buildTemplate';
 import { AGENT_TEMPLATES } from './catalog';
 import { useCreateFromTemplate } from './useCreateFromTemplate';
 
@@ -20,6 +21,11 @@ const AGENT_TYPES: { value: AgentType; label: string; description: string; icon:
     { value: 'single', label: 'Single prompt', description: 'Easy to start. One prompt holds the whole conversation.', icon: Braces },
     { value: 'flow', label: 'Conversational flow', description: 'Step by step. Best for real calls that must follow a process.', icon: Workflow },
 ];
+
+const TOOL_LABELS: Record<TemplateTool, string> = {
+    calendar: 'I will connect a calendar, so it can book during the call',
+    transfer: 'I will connect call transfer, so it can pass the call to my team',
+};
 
 type Selection = 'blank' | 'generate' | AgentTemplate;
 
@@ -74,6 +80,7 @@ export function CreateAgentDialog({ open, onOpenChange }: { open: boolean; onOpe
     const [selection, setSelection] = useState<Selection | null>(null);
     const [business, setBusiness] = useState('');
     const [agent, setAgent] = useState('Maya');
+    const [tools, setTools] = useState<TemplateTool[]>([]);
     const [showMissing, setShowMissing] = useState(false);
 
     const template = typeof selection === 'object' ? selection : null;
@@ -87,7 +94,7 @@ export function CreateAgentDialog({ open, onOpenChange }: { open: boolean; onOpe
         && (!query || `${item.name} ${item.description} ${item.category}`.toLowerCase().includes(query)));
 
     // A selection that is filtered out of view must not be what gets created.
-    const filterBy = (change: () => void) => { setSelection(null); change(); };
+    const filterBy = (change: () => void) => { setSelection(null); setTools([]); change(); };
 
     const create = () => {
         if (selection === 'generate') {
@@ -97,7 +104,7 @@ export function CreateAgentDialog({ open, onOpenChange }: { open: boolean; onOpe
             void blank.createBlankWorkflow();
         } else if (selection) {
             if (!business.trim() || !agent.trim()) { setShowMissing(true); return; }
-            void fromTemplate.createFromTemplate(selection, type, { business, agent, timezone });
+            void fromTemplate.createFromTemplate(selection, type, { business, agent, timezone, tools });
         }
     };
 
@@ -150,7 +157,7 @@ export function CreateAgentDialog({ open, onOpenChange }: { open: boolean; onOpe
                                 <span className="text-xs text-muted-foreground">Describe it, AI builds your agent</span>
                             </OptionCard>
                         </>}
-                        {templates.map(item => <OptionCard key={item.id} selected={selection === item} onSelect={() => setSelection(item)}>
+                        {templates.map(item => <OptionCard key={item.id} selected={selection === item} onSelect={() => { setSelection(item); setTools([]); }}>
                             <DirectionLabel direction={item.direction} />
                             <span className="text-sm font-medium">{item.name}</span>
                             <span className="text-xs leading-5 text-muted-foreground">{item.description}</span>
@@ -177,6 +184,13 @@ export function CreateAgentDialog({ open, onOpenChange }: { open: boolean; onOpe
                             {missingAgent && <p id="template-agent-error" role="alert" className="text-xs text-destructive">Enter a name for the agent.</p>}
                         </div>
                     </div>
+                    {templateTools(template).length > 0 && <div role="group" aria-label="Tools for this agent" className="space-y-2">
+                        {templateTools(template).map(tool => <div key={tool} className="flex items-center gap-2">
+                            <Checkbox id={`template-tool-${tool}`} checked={tools.includes(tool)}
+                                onCheckedChange={checked => setTools(current => checked === true ? [...current, tool] : current.filter(item => item !== tool))} />
+                            <Label htmlFor={`template-tool-${tool}`} className="text-xs font-normal">{TOOL_LABELS[tool]}</Label>
+                        </div>)}
+                    </div>}
                 </>}
                 <div className="flex justify-end">
                     <Button type="submit" disabled={!selection || Boolean(pendingLabel) || !fromTemplate.ready}>

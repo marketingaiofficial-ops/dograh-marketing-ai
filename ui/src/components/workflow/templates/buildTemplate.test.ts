@@ -79,6 +79,38 @@ describe('buildTemplate', () => {
         expect(templateVariables(byId('payment-reminder'))).toEqual(['first_name', 'amount_due', 'due_date']);
     });
 
+    describe.each(['flow', 'single'] as const)('what the agent may promise (%s)', type => {
+        const prompts = (id: string, tools?: ('calendar' | 'transfer')[]) =>
+            buildTemplate(byId(id), type, { ...answers, tools }).nodes.map(node => node.data.prompt ?? '').join('\n');
+
+        it('settles every choice of wording and leaves no ending without a way in', () => {
+            for (const template of AGENT_TEMPLATES) {
+                for (const tools of [[], ['calendar'], ['transfer'], ['calendar', 'transfer']] as const) {
+                    const { nodes, edges } = buildTemplate(template, type, { ...answers, tools: [...tools] });
+                    expect(JSON.stringify(nodes), template.id).not.toContain('[[');
+                    for (const node of nodes.filter(item => item.type === 'endCall')) {
+                        expect(edges.some(edge => edge.target === node.id), `${template.id} ${node.id}`).toBe(true);
+                    }
+                }
+            }
+        });
+
+        it('never tells an agent without tools how to book or transfer', () => {
+            for (const template of AGENT_TEMPLATES) {
+                expect(prompts(template.id), template.id).not.toMatch(/booking tool|calendar tool|transfer tool/);
+            }
+            expect(prompts('restaurant-reservation')).toContain('You cannot see what is free');
+            expect(prompts('restaurant-reservation', ['calendar'])).toContain('Check the calendar tool');
+            expect(prompts('department-router', ['transfer'])).toContain('use the transfer tool');
+        });
+    });
+
+    it('only offers a way out for "no free time" to an agent that can see free times', () => {
+        const labels = (tools: 'calendar'[]) => buildTemplate(byId('restaurant-reservation'), 'flow', { ...answers, tools }).edges.map(edge => edge.data.label);
+        expect(labels([])).not.toContain('No free table');
+        expect(labels(['calendar'])).toContain('No free table');
+    });
+
     it('uses the number on the call only when the person is the caller, and never asks the user for it', () => {
         const readers = AGENT_TEMPLATES.filter(item => JSON.stringify(item).includes('caller_number'));
         expect(readers.length).toBeGreaterThan(0);

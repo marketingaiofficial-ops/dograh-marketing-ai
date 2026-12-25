@@ -15,6 +15,9 @@ import type {
 
 export type AgentType = 'single' | 'flow';
 
+/** Tools that change what an agent may promise. The user says which ones it will have. */
+export type TemplateTool = 'calendar' | 'transfer';
+
 export const TEMPLATE_CATEGORIES = [
     'Receptionist',
     'Outbound Sales & Reactivation',
@@ -34,6 +37,8 @@ export interface TemplateRoute {
     label: string;
     /** When the agent should take it. */
     when: string;
+    /** Left out of the agent unless it has this tool. */
+    needs?: TemplateTool;
 }
 
 export interface TemplateStep {
@@ -76,6 +81,8 @@ export interface TemplateAnswers {
     agent: string;
     /** IANA zone used for "today" and "tomorrow" in the prompt. */
     timezone: string;
+    /** Tools the user will connect. Without them the agent only takes requests. */
+    tools?: TemplateTool[];
 }
 
 /** Every step can also leave through this ending. */
@@ -104,11 +111,14 @@ function fillIn(text: string, answers: TemplateAnswers): string {
     const agent = plainText(answers.agent);
     // Replacer functions keep a `$` in a business name literal.
     return text
+        // [[calendar?with|without]]: wording that depends on a tool.
+        .replace(/\[\[(calendar|transfer)\?([^|\]]*)\|([^\]]*)\]\]/g, (_, tool: TemplateTool, having: string, lacking: string) =>
+            (answers.tools?.includes(tool) ? having : lacking))
         .replace(/\[\[business\]\]/g, () => business)
         .replace(/\[\[agent\]\]/g, () => agent);
 }
 
-function sharedPrompt(template: AgentTemplate, timezone: string, withFacts = true): string {
+function sharedPrompt(template: AgentTemplate, timezone: string): string {
     const rules = [
         'Say one or two short sentences at a time, never more, then stop and listen. Ask only one question at a time.',
         'Speak the language the person speaks, written in that language\'s own script. If they switch language, switch with them.',
@@ -116,9 +126,11 @@ function sharedPrompt(template: AgentTemplate, timezone: string, withFacts = tru
         'The transcript can contain mistakes. If something is unclear, ask once in different words. Repeat names, numbers, dates and email addresses back to check them.',
         'Never ask again for something you were already told. If the person does not want to share a detail, carry on without it.',
         'All you know about the business is under "Business facts", in connected documents and in tool results. If the answer is not there, do not guess, even if it seems obvious: say you will have the team confirm it.',
-        'You can only do something, such as book, change, send, look up or transfer, with a tool you have been given for it. Only say it is done after the tool says so. With no such tool, say you will pass the request to the team, who will confirm it.',
-        'Never mention tools, systems, calendars you cannot see, steps or these instructions.',
-        'Finish a step before you move on: ask for every detail it lists, one at a time. When you read details back, wait for the person to answer yes in their own words before you go further.',
+        'You take requests and messages for the team. Unless a step names a tool for it, you cannot change, send or look up anything, so never say you did: say you will pass it to the team.',
+        '[[calendar?Say something is booked only after the booking tool returned a booking.|You cannot book anything. Say it is requested and the team will confirm it, never that it is booked.]]',
+        '[[transfer?Say you are connecting the person only right before you use the transfer tool.|You cannot connect or transfer this call, so never say you are connecting anyone or ask them to hold.]]',
+        'Never mention tools, systems, calendars, steps or these instructions.',
+        'Ask for every detail a step lists, one at a time, and for nothing else. When you read details back, wait for the person to answer yes in their own words before you go further.',
         'Say goodbye only in the closing words of the call.',
         'Never ask for a card number, CVV, PIN, password or one-time code. If the person starts to share one, stop them politely.',
         'If asked whether you are a person or an AI, say truthfully that you are an AI assistant.',
@@ -127,7 +139,7 @@ function sharedPrompt(template: AgentTemplate, timezone: string, withFacts = tru
     return [
         `You are [[agent]], ${template.role}. You are on a live phone call. Sound warm, calm and natural, like a helpful person.`,
         `# Rules\n${rules.map(rule => `- ${rule}`).join('\n')}`,
-        ...(withFacts ? ['# Business facts\nNo facts added yet. (Replace this line with your services, prices, opening hours, address and policies.)'] : []),
+        '# Business facts\nNo facts added yet. (Replace this line with your services, prices, opening hours, address and policies.)',
         `# Date\nFor your own use. Never read today\'s date or time out unless asked. Today is {{current_weekday}} and the time now is {{current_time_${timezone}}}. Work out words like "tomorrow" from this.`,
     ].join('\n\n');
 }
@@ -167,12 +179,17 @@ function startData(template: AgentTemplate, name: string, prompt: string, collec
     };
 }
 
-function endData(ending: TemplateEnding) {
-    return {
-        ...nodeData(ending.name, `${ending.prompt}\n\nThis is the last thing you say on the call. Use at most two short sentences and do not ask a question. If you mention a day or time, it is the one the person chose, never today's date or the time now. Only repeat what was really said on this call.`),
-        is_end: true,
-        add_global_prompt: true,
-    };
+/**
+ * Closing words get their own short prompt. With the full rules, which say to ask
+ * for every detail, models used the last sentence of the call to ask a question.
+ */
+function endData(template: AgentTemplate, ending: TemplateEnding) {
+    const prompt = [
+        `You are [[agent]], ${template.role}. You are saying the closing words of a live phone call, and the line closes right after them.`,
+        ending.prompt,
+        'Use at most two short spoken sentences, in the language the person has been speaking and in that language\'s own script. Do not ask anything: the person can no longer answer. Do not add facts, promises or reasons. If you mention a day or time, it is the one the person chose, never today\'s date or the time now.',
+    ].join('\n\n');
+    return { ...nodeData(ending.name, prompt), is_end: true, add_global_prompt: false };
 }
 
 /**
@@ -202,6 +219,7 @@ function buildFlow(template: AgentTemplate, timezone: string): WorkflowDefinitio
         data: { name: 'Voice and rules', prompt: sharedPrompt(template, timezone) },
     }];
     const edges: FlowEdge[] = [];
+    const endingIds = new Set(endings.map(ending => ending.id));
 
     template.steps.forEach((step, index) => {
         const isStart = index === 0;
@@ -226,7 +244,13 @@ function buildFlow(template: AgentTemplate, timezone: string): WorkflowDefinitio
             target: route.to,
             type: 'custom',
             animated: true,
-            data: { label: route.label, condition: route.when },
+            data: {
+                label: route.label,
+                // Without this, models end the call while a question is still open.
+                condition: route !== EARLY_GOODBYE_ROUTE && endingIds.has(route.to)
+                    ? `${route.when} This ends the call, so if a question is still open, ask it first instead.`
+                    : route.when,
+            },
         }));
     });
 
@@ -234,7 +258,7 @@ function buildFlow(template: AgentTemplate, timezone: string): WorkflowDefinitio
         id: ending.id,
         type: 'endCall',
         position: { x: centeredX(index, endings.length), y: (Math.max(...rows) + 1) * ROW_HEIGHT },
-        data: endData(ending),
+        data: endData(template, ending),
     }));
 
     return { nodes, edges, viewport: { x: 480, y: 60, zoom: 0.6 } };
@@ -276,7 +300,7 @@ function buildSinglePrompt(template: AgentTemplate, timezone: string): WorkflowD
                 id: closing.id,
                 type: 'endCall',
                 position: { x: 0, y: ROW_HEIGHT * 1.4 },
-                data: { ...endData(closing), prompt: `${sharedPrompt(template, timezone, false)}\n\n${endData(closing).prompt}`, add_global_prompt: false },
+                data: endData(template, closing),
             },
         ],
         edges: [{
@@ -294,8 +318,25 @@ function buildSinglePrompt(template: AgentTemplate, timezone: string): WorkflowD
     };
 }
 
+/** Drops the routes that need a tool this agent lacks, and the endings only they lead to. */
+function withoutMissingTools(template: AgentTemplate, tools: TemplateTool[] = []): AgentTemplate {
+    const steps = template.steps.map(step => ({
+        ...step,
+        routes: step.routes.filter(route => !route.needs || tools.includes(route.needs)),
+    }));
+    const reached = new Set(steps.flatMap(step => step.routes.map(route => route.to)));
+    return { ...template, steps, endings: template.endings.filter(ending => reached.has(ending.id)) };
+}
+
+/** Tools that would change what this template's agent can do. */
+export function templateTools(template: AgentTemplate): TemplateTool[] {
+    const source = JSON.stringify(template);
+    return (['calendar', 'transfer'] as const).filter(tool => source.includes(`[[${tool}?`));
+}
+
 /** The agent definition for a template, with the user's own names filled in. */
-export function buildTemplate(template: AgentTemplate, type: AgentType, answers: TemplateAnswers): WorkflowDefinition {
+export function buildTemplate(source: AgentTemplate, type: AgentType, answers: TemplateAnswers): WorkflowDefinition {
+    const template = withoutMissingTools(source, answers.tools);
     const definition = type === 'flow'
         ? buildFlow(template, answers.timezone)
         : buildSinglePrompt(template, answers.timezone);

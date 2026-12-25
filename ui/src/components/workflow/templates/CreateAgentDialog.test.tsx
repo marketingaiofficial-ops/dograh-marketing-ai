@@ -14,6 +14,9 @@ vi.mock('@/lib/auth', () => ({
 vi.mock('@/hooks/useOrganizationTimezone', () => ({ useOrganizationTimezone: () => 'Asia/Kolkata' }));
 vi.mock('@/client/sdk.gen', () => ({ createWorkflowApiV1WorkflowCreateDefinitionPost: vi.fn() }));
 
+// The checkbox measures itself, which jsdom cannot do.
+vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+
 const createApi = vi.mocked(createWorkflowApiV1WorkflowCreateDefinitionPost);
 const respond = (value: object) => createApi.mockResolvedValue(value as Awaited<ReturnType<typeof createWorkflowApiV1WorkflowCreateDefinitionPost>>);
 const card = (name: RegExp) => screen.getByRole('button', { name });
@@ -37,6 +40,17 @@ describe('create agent dialog', () => {
         const start = sentBody().workflow_definition.nodes.find(node => node.type === 'startCall')!;
         expect(start.data.greeting).toContain('Spice Garden');
         expect(sentBody().workflow_definition.nodes.length).toBeGreaterThan(4);
+    });
+
+    it('lets the agent book only when the user says a calendar will be connected', async () => {
+        fireEvent.click(card(/Restaurant Reservation/));
+        fireEvent.change(screen.getByLabelText('Business name'), { target: { value: 'Spice Garden' } });
+        const calendar = screen.getByRole('checkbox', { name: /connect a calendar/ });
+        expect(calendar.getAttribute('aria-checked')).toBe('false');
+        fireEvent.click(calendar);
+        submit();
+        await waitFor(() => expect(createApi).toHaveBeenCalled());
+        expect(JSON.stringify(sentBody())).toContain('Check the calendar tool');
     });
 
     it('creates one prompt when Single prompt is chosen', async () => {

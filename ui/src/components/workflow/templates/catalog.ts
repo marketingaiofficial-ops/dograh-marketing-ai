@@ -1,8 +1,8 @@
 import type { ExtractionVariable } from '@/components/flow/types';
 
-import type { AgentTemplate, TemplateEnding, TemplateRoute, TemplateStep } from './buildTemplate';
+import type { AgentTemplate, TemplateEnding, TemplateRoute, TemplateStep, TemplateTool } from './buildTemplate';
 
-const go = (to: string, label: string, when: string): TemplateRoute => ({ to, label, when });
+const go = (to: string, label: string, when: string, needs?: TemplateTool): TemplateRoute => ({ to, label, when, needs });
 
 const step = (id: string, name: string, prompt: string, routes: TemplateRoute[], collect?: ExtractionVariable[]): TemplateStep =>
     ({ id, name, prompt, routes, collect });
@@ -19,15 +19,19 @@ const REASON = text('call_reason', 'Why the person called, in one sentence');
 const PREFERRED_TIME = text('preferred_time', 'Day, date and time the person chose or prefers');
 const NEXT_STEP = text('next_step', 'What was agreed as the next step');
 
-const CONNECT_CALENDAR = 'Connect your calendar or booking tool to the booking step. Without one, the agent notes the preferred time as a request for your team to confirm.';
-const CONNECT_TRANSFER = 'Add a Call Transfer tool with your team\'s number. Without one, the agent takes a message instead.';
+const CONNECT_CALENDAR = 'To book during the call, tick the calendar box below and connect your booking tool to the booking step. Otherwise the agent takes the preferred time as a request for your team to confirm.';
+const CONNECT_TRANSFER = 'To transfer calls, tick the transfer box below and add a Call Transfer tool with your team\'s number. Otherwise the agent takes a message.';
 const ADD_FACTS = 'Fill in "Business facts" with your services, prices, opening hours and address, or connect a Files document. Until then the agent says the team will confirm.';
 
 const URGENT_MEDICAL = 'You are not a doctor. Never give a diagnosis or advice about medicine. If the person describes an emergency, such as chest pain, trouble breathing, heavy bleeding or thoughts of self-harm, tell them to call the local emergency number or go to the nearest hospital now.';
 const RIGHT_PERSON = 'Until the person confirms who they are, do not say why you are calling beyond "a personal matter". Never share account or health details with anyone else.';
 
-const BOOKING_STEP = 'You learn which times are free only from a calendar tool. If you have one, check it as soon as you know the day and offer two or three of the times it returns. If you have none, you do not know what is free: never offer times or say a time is available. Ask for one preferred day and time, and say you will request it and the team will confirm.';
-const TRANSFER_STEP = 'You can transfer the call only with a transfer tool. If you have one, tell the person you are connecting them and use it. If you have none, never say you are connecting them: say the team will call back, then ask for their name, phone number and a short message, one at a time.';
+// [[calendar?with|without]] and [[transfer?with|without]] are settled when the agent is created.
+// Models read their own step changes as tools that worked, so an agent without a real
+// tool must never be told what to say "if a tool confirmed it".
+const BOOKING_STEP = '[[calendar?Check the calendar tool as soon as you know the day, and offer two or three of the free times it returns. Never offer any other time. After the person says yes to the details, book it with the tool.|Ask for the day and time they would like. You cannot see what is free, so never say a time is available, unavailable or booked. Say "I will pass that request to the team, and they will confirm it."]]';
+const TRANSFER_STEP = '[[transfer?Tell the person you are connecting them, then use the transfer tool. If the transfer fails, take a message|You cannot connect calls, and nobody can join this one. Say "I will have the right person call you back." Then take a message]]: ask for their name, then their phone number, then what it is about, one at a time and only what you do not know yet. Read the number back.';
+const whoConfirms = (who: string, done = 'booked') => `[[calendar?If the booking tool returned a booking, say it is ${done}. If not, say ${who} will confirm it.|Say ${who} will confirm it. Never say it is ${done}.]]`;
 const PHONE_STEP = 'The number on this call is {{caller_number | unknown}}. If it is unknown, ask for their phone number and read it back. Otherwise ask if it is the best number to reach them.';
 
 export const AGENT_TEMPLATES: AgentTemplate[] = [
@@ -46,13 +50,13 @@ export const AGENT_TEMPLATES: AgentTemplate[] = [
                 go('booking', 'Wants an appointment', 'The person wants to book, change or cancel a visit or appointment.'),
                 go('message', 'Wants a person or callback', 'The person asks for a team member, has a complaint, or needs something you cannot do.'),
             ], [REASON]),
-            step('questions', 'Answer questions', 'Answer from the facts you have. If you do not have the answer, say so and offer to have the team call back. After each answer, ask if there is anything else.', [
+            step('questions', 'Answer questions', 'Answer from the business facts. If you do not have the answer, say so and offer to have the team call back. After each answer, ask if there is anything else.', [
                 go('booking', 'Wants an appointment', 'The person now wants to book, change or cancel a visit.'),
                 go('message', 'Needs a callback', 'You could not answer, or the person wants to speak to someone.'),
                 go('answered', 'All questions answered', 'The person has no more questions.'),
             ]),
             step('booking', 'Arrange a visit', `Ask what the visit is for and which day suits them. ${BOOKING_STEP} Then ask for their name. ${PHONE_STEP} Read the day, date, time and name back and ask if it is right.`, [
-                go('booked', 'Visit details confirmed', 'You have the name and phone number, you read the day and time back, and the person then answered yes.'),
+                go('booked', 'Visit request complete', 'You have the name and phone number, you read the day and time back, and the person then answered yes.'),
             ], [CALLER_NAME, CALLBACK_NUMBER, PREFERRED_TIME]),
             step('message', 'Take a message', TRANSFER_STEP, [
                 go('message-taken', 'Message is complete', 'You have the name, number and message, and read the number back.'),
@@ -60,7 +64,7 @@ export const AGENT_TEMPLATES: AgentTemplate[] = [
         ],
         endings: [
             end('answered', 'Questions answered', 'Thank the person for calling [[business]] and wish them a good day.'),
-            end('booked', 'Visit arranged', 'Repeat the day and time once. If a tool confirmed the booking, say it is booked. Otherwise say the team will confirm it. Thank them.'),
+            end('booked', 'Visit arranged', `Repeat the day and time once. ${whoConfirms('the team')} Thank them.`),
             end('message-taken', 'Message taken', 'Say the team will call them back, and thank them for calling.'),
         ],
         setup: [ADD_FACTS, CONNECT_CALENDAR, CONNECT_TRANSFER],
@@ -81,13 +85,14 @@ export const AGENT_TEMPLATES: AgentTemplate[] = [
                 go('clinic-questions', 'Clinic question', 'The person asks about timings, doctors, fees, reports, insurance or the address.'),
                 go('message', 'Needs the staff', 'The person asks for a doctor or staff member, or needs something else.'),
             ], [REASON]),
-            step('clinic-questions', 'Answer clinic questions', 'Answer from the facts you have. For test results or anything medical, say a member of the clinic team will call back. After each answer, ask if there is anything else.', [
+            step('clinic-questions', 'Answer clinic questions', 'Answer from the business facts. For test results or anything medical, say a member of the clinic team will call back. After each answer, ask if there is anything else.', [
                 go('appointment', 'Wants an appointment', 'The person now wants to book, move or cancel an appointment.'),
                 go('message', 'Needs a callback', 'The question needs the clinic team, or the person wants to speak to someone.'),
                 go('answered', 'All questions answered', 'The person has no more questions.'),
             ]),
-            step('appointment', 'Arrange the appointment', `Ask in this order, one at a time: whether they are a new or returning patient, the patient's full name, a short reason for the visit, and the day they prefer. ${BOOKING_STEP} ${PHONE_STEP} Read everything back and ask if it is right.`, [
-                go('booked', 'Appointment confirmed by caller', 'You have the patient name, reason and phone number, you read them back with the day and time, and the person then answered yes.'),
+            step('appointment', 'Arrange the appointment', `Ask in this order, one at a time: whether they are a new or returning patient, the patient's full name, a short reason for the visit, and the day they prefer. ${BOOKING_STEP} ${PHONE_STEP} If the reason is a symptom and you have not asked yet, ask "Is this an emergency?" Read everything back and ask if it is right.`, [
+                go('urgent', 'Medical emergency', 'The person says it is an emergency.'),
+                go('booked', 'Appointment request complete', 'You have the patient name, reason and phone number, you read them back with the day and time, and the person then answered yes.'),
             ], [text('patient_name', 'Full name of the patient'), yesNo('new_patient', 'True if this is the first visit'), text('visit_reason', 'Short reason for the visit'), PREFERRED_TIME, CALLBACK_NUMBER]),
             step('message', 'Take a message', TRANSFER_STEP, [
                 go('message-taken', 'Message is complete', 'You have the name, number and message, and read the number back.'),
@@ -96,7 +101,7 @@ export const AGENT_TEMPLATES: AgentTemplate[] = [
         endings: [
             end('urgent', 'Emergency advice', 'Tell the person to call the local emergency number or go to the nearest hospital right away. Be calm and clear.'),
             end('answered', 'Questions answered', 'Thank the person for calling and wish them well.'),
-            end('booked', 'Appointment arranged', 'Repeat the day and time once. If a tool confirmed it, say it is booked. Otherwise say the clinic will confirm it. Ask them to bring any earlier reports.'),
+            end('booked', 'Appointment arranged', `Repeat the day and time once. ${whoConfirms('the clinic')} Ask them to bring any earlier reports.`),
             end('message-taken', 'Message taken', 'Say the clinic team will call back, and wish them well.'),
         ],
         setup: ['Fill in "Business facts" with your doctors, timings, fees and accepted insurance, or connect a Files document.', CONNECT_CALENDAR, CONNECT_TRANSFER],
@@ -135,12 +140,12 @@ export const AGENT_TEMPLATES: AgentTemplate[] = [
     {
         id: 'department-router',
         name: 'Multi-Department Router',
-        description: 'Finds out what the caller needs and connects them to sales, support, billing or HR.',
+        description: 'Finds out what the caller needs and passes them to sales, support, billing or HR.',
         category: 'Receptionist',
         direction: 'inbound',
         role: 'the call operator at [[business]]',
-        greeting: 'Welcome to [[business]], this is [[agent]]. Tell me what you need and I will get you to the right team.',
-        rules: ['Your job is to route the call, not to solve the problem yourself.'],
+        greeting: 'Welcome to [[business]], this is [[agent]]. Which team do you need, or what can we help you with?',
+        rules: ['[[transfer?Your job is to connect the caller to the right team, not to solve the problem yourself.|Your job is to take a message for the right team, not to solve the problem yourself. You cannot connect or transfer this call.]]'],
         steps: [
             step('route', 'Choose the department', 'Work out which team the person needs: sales, support, billing, or another team such as HR. Ask one question only if two teams could fit.', [
                 go('sales', 'Sales team', 'The person wants to buy, get a price or a demo.'),
@@ -154,7 +159,7 @@ export const AGENT_TEMPLATES: AgentTemplate[] = [
             step('other-team', 'Other team', `Ask who or which team they need and why. ${TRANSFER_STEP}`, [go('callback', 'Other message complete', 'You have the name, number and the message.')], [CALLER_NAME, CALLBACK_NUMBER, text('message', 'Who they need and why')]),
         ],
         endings: [end('callback', 'Callback arranged', 'Say the right team will call them back about it, and thank them for calling.')],
-        setup: ['Add one Call Transfer tool per department to its step. Without one, the agent takes a message.', 'Rename the departments to match your company.'],
+        setup: ['To transfer calls, tick the transfer box below and add one Call Transfer tool per department to its step. Otherwise the agent takes a message.', 'Rename the departments to match your company.'],
     },
     {
         id: 'healthcare-faq',
@@ -166,7 +171,7 @@ export const AGENT_TEMPLATES: AgentTemplate[] = [
         greeting: 'Hello, you have reached [[business]]. I am [[agent]]. What would you like to know?',
         rules: [URGENT_MEDICAL],
         steps: [
-            step('answer', 'Answer questions', 'Answer questions about services, timings, insurance, preparing for a visit, parking and the address, using only the facts you have. After each answer ask if they would like to know anything else.', [
+            step('answer', 'Answer questions', 'Answer questions about services, timings, insurance, preparing for a visit, parking and the address, using only the business facts. After each answer ask if they would like to know anything else.', [
                 go('handover', 'Cannot answer or wants staff', 'You do not have the answer, the question is medical, or the person asks for a member of staff.'),
                 go('answered', 'All questions answered', 'The person has no more questions.'),
                 go('urgent', 'Medical emergency', 'The person describes an emergency.'),
@@ -193,20 +198,20 @@ export const AGENT_TEMPLATES: AgentTemplate[] = [
         role: 'the booking assistant at [[business]]',
         greeting: 'Hi, thanks for calling [[business]]. This is [[agent]]. Which service would you like to book?',
         steps: [
-            step('service', 'Choose the service', 'Find out which service they need. Ask for one detail that changes the visit, such as the model or the problem, only if they have not said it. If they only have a question, answer it from the facts you have and ask if they want to book.', [
+            step('service', 'Choose the service', 'Find out which service they need. Ask for one detail that changes the visit, such as the model or the problem, only if they have not said it. If they only have a question, answer it from the business facts and ask if they want to book.', [
                 go('details', 'Service is clear', 'You know which service the person wants to book.'),
                 go('no-booking', 'Only had a question', 'The person\'s question is answered and they do not want to book.'),
             ], [text('service', 'Service requested, with details')]),
             step('details', 'Name and place', `Ask for their full name. If the team has to travel to them, ask for the full address with a landmark and postcode, and read it back. ${PHONE_STEP}`, [
                 go('time', 'Name and place are known', 'You have the name, and the address if one is needed.'),
             ], [CALLER_NAME, CALLBACK_NUMBER, text('address', 'Address for the visit')]),
-            step('time', 'Pick a time', `Ask which day suits them. ${BOOKING_STEP} Read back the service, day, date and time and ask if it is right. After a yes, use the booking tool if there is one.`, [
-                go('booked', 'Booking confirmed by caller', 'You read back the service, day and time, and the person then answered yes.'),
-                go('waitlist', 'No time works', 'None of the available times suit the person.'),
+            step('time', 'Pick a time', `Ask which day suits them. ${BOOKING_STEP} Read back the service, day, date and time and ask if it is right.`, [
+                go('booked', 'Booking request complete', 'You read back the service, day and time, and the person then answered yes.'),
+                go('waitlist', 'No time works', 'None of the times the calendar tool returned suit the person.', 'calendar'),
             ], [PREFERRED_TIME]),
         ],
         endings: [
-            end('booked', 'Booking arranged', 'Repeat the day and time once. If the tool confirmed it, say it is booked. Otherwise say the team will confirm shortly. Thank them.'),
+            end('booked', 'Booking arranged', `Repeat the day and time once. ${whoConfirms('the team')} Thank them.`),
             end('waitlist', 'Callback for a time', 'Say the team will call back with other times, and thank them.'),
             end('no-booking', 'No booking needed', 'Thank them for calling and say they can call any time to book.'),
         ],
@@ -222,20 +227,20 @@ export const AGENT_TEMPLATES: AgentTemplate[] = [
         greeting: 'Thank you for calling [[business]]. I am [[agent]], and I help new patients book their first visit. How can I help?',
         rules: [URGENT_MEDICAL],
         steps: [
-            step('reason', 'Reason for the visit', 'Ask what the visit is for, in a few words, and whether it is for them or someone else. Then always ask if it is an emergency.', [
-                go('registration', 'Reason is clear', 'You know the reason for the visit, and the person told you it is not an emergency.'),
+            step('reason', 'Reason for the visit', 'Ask what the visit is for, in a few words, and whether it is for them or someone else. Then always ask "Is this an emergency, or can it wait for an appointment?"', [
+                go('registration', 'Reason is clear', 'You asked if it is an emergency, and the person said it is not.'),
                 go('urgent', 'Medical emergency', 'The person describes an emergency.'),
                 go('existing', 'Already a patient', 'The person is already a patient or needs something other than a first visit.'),
             ], [text('visit_reason', 'Reason for the visit')]),
             step('registration', 'Register the patient', 'Collect one at a time: the patient\'s full name, date of birth, phone number, and whether they will use insurance (and which company) or pay themselves. Read the name, date of birth and number back.', [
                 go('time', 'Patient details complete', 'You have the name, date of birth, phone number and how they will pay.'),
             ], [text('patient_name', 'Full name of the patient'), text('date_of_birth', 'Date of birth as day, month and year'), CALLBACK_NUMBER, text('insurance', 'Insurance company, or self-pay')]),
-            step('time', 'Pick a time', `Ask which day suits them and whether they prefer a certain doctor. ${BOOKING_STEP} Read back the day, date and time and ask if it is right. After a yes, use the booking tool if there is one.`, [
-                go('booked', 'Visit confirmed by caller', 'You read the day and time back, and the person then answered yes.'),
+            step('time', 'Pick a time', `Ask which day suits them and whether they prefer a certain doctor. ${BOOKING_STEP} Read back the day, date and time and ask if it is right.`, [
+                go('booked', 'Visit request complete', 'You read the day and time back, and the person then answered yes.'),
             ], [PREFERRED_TIME, text('preferred_doctor', 'Doctor the patient asked for')]),
         ],
         endings: [
-            end('booked', 'First visit arranged', 'Repeat the day and time once. If the tool confirmed it, say it is booked. Otherwise say the clinic will confirm. Ask them to arrive ten minutes early with an ID, insurance card and earlier reports.'),
+            end('booked', 'First visit arranged', `Repeat the day and time once. ${whoConfirms('the clinic')} Ask them to arrive ten minutes early with an ID, insurance card and earlier reports.`),
             end('existing', 'Existing patient', 'Say the front desk will call them back to help, and thank them.'),
             end('urgent', 'Emergency advice', 'Tell the person to call the local emergency number or go to the nearest hospital right away.'),
         ],
@@ -257,15 +262,16 @@ export const AGENT_TEMPLATES: AgentTemplate[] = [
                 go('answered', 'Only had a question', 'Their question is answered and they do not want a table.'),
             ]),
             step('table', 'Take the reservation', `Collect one at a time: the number of guests, the day, the time, the name for the booking, and then whether there is any special request or food allergy. ${BOOKING_STEP} ${PHONE_STEP} Read everything back and ask if it is right.`, [
-                go('booked', 'Reservation confirmed by caller', 'You asked about special requests, you read back the guests, day, time and name, and the person then answered yes.'),
-                go('message', 'Table not available', 'No suitable time is free, or the group is larger than twelve.'),
+                go('booked', 'Reservation request complete', 'You have the phone number and asked about special requests, you read back the guests, day, time and name, and the person then answered yes.'),
+                go('message', 'Large group', 'The person said the group is larger than twelve.'),
+                go('message-taken', 'No free table', 'The calendar tool returned no time that suits the person, and you have their name and number.', 'calendar'),
             ], [CALLER_NAME, CALLBACK_NUMBER, number('guests', 'Number of guests'), PREFERRED_TIME, text('special_request', 'Special requests or allergies')]),
             step('message', 'Take a message', TRANSFER_STEP, [
                 go('message-taken', 'Message is complete', 'You have the name, number and message.'),
             ], [CALLER_NAME, CALLBACK_NUMBER, text('message', 'Message for the manager')]),
         ],
         endings: [
-            end('booked', 'Table reserved', 'Repeat the day, time and number of guests once. If a tool confirmed it, say the table is booked. Otherwise say the restaurant will confirm shortly. Say you look forward to seeing them.'),
+            end('booked', 'Table reserved', `Repeat the day, time and number of guests once. ${whoConfirms('the restaurant')} Say you look forward to seeing them.`),
             end('answered', 'Question answered', 'Thank them and say you hope to see them soon.'),
             end('message-taken', 'Message taken', 'Say the manager will call back. Thank them.'),
         ],
@@ -279,7 +285,7 @@ export const AGENT_TEMPLATES: AgentTemplate[] = [
         direction: 'outbound',
         role: 'a property advisor at [[business]], a real estate company',
         greeting: 'Hello {{first_name | there}}, this is [[agent]] from [[business]]. You asked about a property with us. Is this a good time to talk for two minutes?',
-        rules: ['Never promise a price, discount, loan approval, possession date or return on investment.', 'Never say or hint that a matching property exists unless the business facts, a document or a tool result lists it. Say an advisor will share what fits.'],
+        rules: ['Never promise a price, discount, loan approval, possession date or return on investment.', 'Never say or hint that a matching property exists unless the business facts, a document or a tool result lists it. If they ask what you have, say "An advisor will share the options that fit."'],
         steps: [
             step('interest', 'Confirm the enquiry', 'If they are busy, ask for a better time. Otherwise confirm they are still looking for a property. The enquiry was about: {{property | not specified}}.', [
                 go('needs', 'Still looking', 'The person is still interested and can talk now.'),
@@ -288,13 +294,13 @@ export const AGENT_TEMPLATES: AgentTemplate[] = [
             step('needs', 'Understand the needs', 'Ask one at a time: the area they prefer, the size or number of bedrooms, the budget range, whether it is to live in or to invest, and when they plan to buy. Skip anything they already said.', [
                 go('visit', 'Needs are clear', 'You know at least the area, the size and the budget.'),
             ], [text('preferred_area', 'Preferred area'), text('property_size', 'Size or number of bedrooms'), text('budget', 'Budget range'), text('purpose', 'To live in or to invest'), text('timeline', 'When they plan to buy')]),
-            step('visit', 'Offer a site visit', `Offer a visit with an advisor to see what fits their needs, and ask which day suits them. ${BOOKING_STEP} Ask how many people will come. Read back the day and time and ask if it is right.`, [
-                go('booked', 'Site visit agreed', 'You read the day and time back, and the person then answered yes.'),
+            step('visit', 'Offer a site visit', `Say "An advisor can take you through the options. Would you like to fix a visit?" ${BOOKING_STEP} Ask how many people will come, and for their name if you do not know it. Read back the day and time and ask if it is right.`, [
+                go('booked', 'Site visit request complete', 'You know the name and how many people will come, you read the day and time back, and the person then answered yes.'),
                 go('send-details', 'Wants details first', 'The person wants details before deciding on a visit.'),
-            ], [PREFERRED_TIME, number('visitors', 'Number of visitors')]),
+            ], [CALLER_NAME, PREFERRED_TIME, number('visitors', 'Number of visitors')]),
         ],
         endings: [
-            end('booked', 'Visit arranged', 'Repeat the day and time once, say the team will confirm with the exact location, and thank them.'),
+            end('booked', 'Visit arranged', 'Repeat the day and time once, say an advisor will confirm it with the exact location, and thank them.'),
             end('send-details', 'Details to follow', 'Say an advisor will share the details with them, and thank them.'),
             end('call-later', 'Callback arranged', 'Say you will call at the time they gave, and thank them.'),
         ],
@@ -314,15 +320,15 @@ export const AGENT_TEMPLATES: AgentTemplate[] = [
                 go('drive', 'Wants a test drive', 'The person agrees to a test drive of a model.'),
                 go('sales-call', 'Wants something else', 'The person wants a price, exchange or loan discussion, or a service booking.'),
             ], [text('model', 'Model and variant'), text('budget', 'Budget if mentioned')]),
-            step('drive', 'Book the test drive', `Ask for their name, whether they prefer the showroom or their home, and the day. ${BOOKING_STEP} Check that the driver has a valid licence. ${PHONE_STEP} Read everything back and ask if it is right.`, [
-                go('booked', 'Test drive confirmed by caller', 'You have the name and phone number, you read back the model, place, day and time, and the person then answered yes.'),
+            step('drive', 'Book the test drive', `Ask for their name, whether they prefer the showroom or their home, and the day. ${BOOKING_STEP} Ask "Do you have a valid driving licence?" ${PHONE_STEP} Read everything back and ask if it is right.`, [
+                go('booked', 'Test drive request complete', 'You have the name and phone number and asked about the licence, you read back the model, place, day and time, and the person then answered yes.'),
             ], [CALLER_NAME, CALLBACK_NUMBER, text('place', 'Showroom, or the home address'), PREFERRED_TIME, yesNo('has_licence', 'True if the driver has a valid licence')]),
             step('sales-call', 'Arrange a callback', TRANSFER_STEP, [
                 go('callback', 'Callback details complete', 'You have the name, number and what they need.'),
             ], [CALLER_NAME, CALLBACK_NUMBER, text('message', 'What the person needs')]),
         ],
         endings: [
-            end('booked', 'Test drive arranged', 'Repeat the day and time once. If a tool confirmed it, say it is booked. Otherwise say the showroom will confirm. Remind them to carry a driving licence.'),
+            end('booked', 'Test drive arranged', `Repeat the day and time once. ${whoConfirms('the showroom')} Remind them to carry a driving licence.`),
             end('callback', 'Callback arranged', 'Say a showroom advisor will call back, and thank them.'),
         ],
         setup: ['Add the models you sell and your showroom address and timings.', CONNECT_CALENDAR, CONNECT_TRANSFER],
@@ -376,7 +382,7 @@ export const AGENT_TEMPLATES: AgentTemplate[] = [
             step('hot', 'Connect to sales', `Ask for their name. ${TRANSFER_STEP} When you take a message, promise a priority callback.`, [
                 go('hot-callback', 'Priority callback ready', 'You have the name and number for a priority callback.'),
             ], [CALLER_NAME, CALLBACK_NUMBER]),
-            step('warm', 'Keep in touch', 'Answer their questions from the facts you have. Then ask for their name and number, and whether the team may follow up next week.', [
+            step('warm', 'Keep in touch', 'Answer their questions from the business facts. Then ask for their name and number, and whether the team may follow up next week.', [
                 go('warm-done', 'Follow-up settled', 'The person gave their details or declined a follow-up.'),
             ], [CALLER_NAME, CALLBACK_NUMBER, yesNo('follow_up_ok', 'True if the person agreed to a follow-up')]),
             step('support-caller', 'Take a message', TRANSFER_STEP, [
@@ -412,7 +418,7 @@ export const AGENT_TEMPLATES: AgentTemplate[] = [
             ], [PREFERRED_TIME, text('email', 'Email address for the invite'), text('attendees', 'Who else will join')]),
         ],
         endings: [
-            end('booked', 'Demo arranged', 'Repeat the day and time once. If a tool confirmed it, say the invite is on its way. Otherwise say the team will send one. Thank them.'),
+            end('booked', 'Demo arranged', 'Repeat the day and time once. Say the team will send the invite. Thank them.'),
             end('nurture', 'Not ready yet', 'Thank them for their time and say they can reach out whenever they are ready.'),
             end('call-later', 'Callback arranged', 'Say you will call at the time they gave, and thank them.'),
         ],
@@ -488,7 +494,7 @@ export const AGENT_TEMPLATES: AgentTemplate[] = [
                 go('student', 'Can talk now', 'The person can talk and is still interested.'),
                 go('call-later', 'Call another time', 'The person is busy and gave a better time.'),
             ], [PREFERRED_TIME]),
-            step('student', 'About the student', 'Learn one at a time: the student\'s name, what they study now or studied last, the course they want, whether they prefer online or classroom, and when they want to start. Answer questions from the facts you have.', [
+            step('student', 'About the student', 'Learn one at a time: the student\'s name, what they study now or studied last, the course they want, whether they prefer online or classroom, and when they want to start. Answer questions from the business facts.', [
                 go('session', 'Student details are clear', 'You know the current education and the course they want.'),
             ], [text('student_name', 'Name of the student'), text('education', 'Current or last education'), text('course_interest', 'Course wanted'), text('mode', 'Online or classroom'), text('start_time', 'When they want to start')]),
             step('session', 'Book counselling', `Offer a free counselling session or campus visit. ${BOOKING_STEP} Read the day and time back and ask if it is right.`, [
@@ -520,7 +526,7 @@ export const AGENT_TEMPLATES: AgentTemplate[] = [
                 go('call-later', 'Call another time', 'The person is busy and gave a better time.'),
                 go('declined', 'Not interested', 'The person says no or has no need.'),
             ], [yesNo('interested', 'True if the person showed interest'), PREFERRED_TIME]),
-            step('interest', 'Build interest', `Answer their questions from the facts you have, and ask one or two questions about their situation. Then offer a short call with a specialist. ${BOOKING_STEP}`, [
+            step('interest', 'Build interest', `Answer their questions from the business facts, and ask one or two questions about their situation. Then offer a short call with a specialist. ${BOOKING_STEP}`, [
                 go('booked', 'Specialist call agreed', 'The person agreed to a call at a certain time.'),
                 go('declined', 'No longer interested', 'The person decides it is not for them.'),
             ], [text('need', 'What matters to the person'), PREFERRED_TIME]),
@@ -547,7 +553,7 @@ export const AGENT_TEMPLATES: AgentTemplate[] = [
                 go('solved', 'Already solved', 'The person bought elsewhere or no longer needs it.'),
                 go('call-later', 'Call another time', 'The person is busy and gave a better time.'),
             ], [yesNo('still_interested', 'True if the need is still there'), PREFERRED_TIME]),
-            step('changed', 'What held them back', 'Ask what stopped them last time, such as price, timing or trust. Listen, answer from the facts you have, and ask what would make it work now.', [
+            step('changed', 'What held them back', 'Ask what stopped them last time, such as price, timing or trust. Listen, answer from the business facts, and ask what would make it work now.', [
                 go('restart', 'Open to restarting', 'The person is willing to talk to the team again.'),
                 go('later', 'Not the right time', 'The person wants to wait.'),
             ], [text('objection', 'What held the person back'), text('timeline', 'When it might suit')]),
@@ -610,7 +616,7 @@ export const AGENT_TEMPLATES: AgentTemplate[] = [
                 go('solve', 'Problem is clear', 'You understand the problem and may be able to help.'),
                 go('ticket', 'Needs the team', 'The person asks for a human, or the issue is a refund, complaint or account change.'),
             ], [text('issue', 'The problem'), text('order_or_account', 'Order or account number')]),
-            step('solve', 'Try to solve it', 'Use the facts you have. Give one step at a time and wait for the result before the next. Stop after three steps that do not help.', [
+            step('solve', 'Try to solve it', 'Use the business facts. Give one step at a time and wait for the result before the next. Stop after three steps that do not help.', [
                 go('solved', 'Problem solved', 'The person says it works or their question is answered.'),
                 go('ticket', 'Not solved', 'The steps did not help, or you have no answer.'),
             ], [yesNo('resolved', 'True if the problem was solved')]),
@@ -757,7 +763,7 @@ export const AGENT_TEMPLATES: AgentTemplate[] = [
         ],
         endings: [
             end('confirmed', 'Appointment confirmed', 'Thank them, ask them to arrive ten minutes early, and say you look forward to seeing them.'),
-            end('rescheduled', 'New time noted', 'Repeat the new day and time once. If a tool confirmed it, say it is changed. Otherwise say the team will confirm. Thank them.'),
+            end('rescheduled', 'New time noted', `Repeat the new day and time once. ${whoConfirms('the team', 'changed')} Thank them.`),
             end('cancelled', 'Appointment cancelled', 'Say you will let the team know, and that they can call any time to book again.'),
         ],
         setup: ['Send first_name, appointment_date and appointment_time with each call.', CONNECT_CALENDAR],
@@ -775,7 +781,7 @@ export const AGENT_TEMPLATES: AgentTemplate[] = [
                 go('attending', 'Will join', 'The person plans to join.'),
                 go('unsure', 'Not sure or cannot join', 'The person is unsure or cannot join.'),
             ], [yesNo('will_attend', 'True if the person will join')]),
-            step('attending', 'Help them join', 'Ask if they have the joining details, and if they have a question they would like covered. Answer from the facts you have.', [
+            step('attending', 'Help them join', 'Ask if they have the joining details, and if they have a question they would like covered. Answer from the business facts.', [
                 go('confirmed', 'Ready to join', 'The person has what they need, or you noted that the details must be sent again.'),
             ], [yesNo('needs_details', 'True if joining details must be sent again'), text('question', 'Question for the event')]),
             step('unsure', 'Offer another way', 'Ask what is in the way. Ask if they would like the team to tell them about a recording or the next event.', [
@@ -921,15 +927,15 @@ export const AGENT_TEMPLATES: AgentTemplate[] = [
             step('new-request', 'Take the request', `Collect one at a time: the caller's name and whether they are the patient or a clinic, the patient's name, the member number, the treatment, the doctor or hospital, the planned date, and whether the doctor marked it urgent. ${PHONE_STEP} Read the main points back.`, [
                 go('request-taken', 'Request complete', 'The caller confirmed the main points.'),
             ], [CALLER_NAME, text('patient_name', 'Full name of the patient'), text('member_id', 'Member number'), text('treatment', 'Treatment or service'), text('provider', 'Doctor or hospital'), text('planned_date', 'Planned date'), yesNo('urgent', 'True if marked urgent by the doctor'), CALLBACK_NUMBER]),
-            step('existing-request', 'Check a request', 'Ask for the reference number and the patient\'s name. If a tool is connected, look it up and read the status. Otherwise say the review team will call with the status, and take a callback number.', [
-                go('status-done', 'Status handled', 'You gave the status from a tool, or you have a number for a callback.'),
+            step('existing-request', 'Check a request', 'Ask for the reference number and the patient\'s name. You cannot see the status, so never guess it. Say the review team will call with it, and take a callback number.', [
+                go('status-done', 'Status handled', 'You have the reference number and a number for a callback.'),
             ], [text('reference_number', 'Reference number'), text('patient_name', 'Full name of the patient'), CALLBACK_NUMBER]),
         ],
         endings: [
             end('request-taken', 'Request taken', 'Say the review team has the request and will call back. If it is urgent, say you marked it as urgent. Thank them.'),
             end('status-done', 'Status handled', 'Thank them for calling. If they are waiting for a callback, say the team will call.'),
         ],
-        setup: ['Add your office hours and usual review times.', 'Connect your request system with an API tool to read the status during the call.'],
+        setup: ['Add your office hours and usual review times.', 'To read the status during the call, connect your request system with an API tool on the "Check a request" step, and tell the agent there to use it.'],
     },
 
     // ---------------------------------------------------------------- Payments & Collections
