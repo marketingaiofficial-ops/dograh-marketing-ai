@@ -495,6 +495,8 @@ async def create_workspace(
     """Create another workspace owned by the caller and switch to it.
 
     About the user, not a workspace: it works with no workspace selected.
+    Needs the Admin role (admin or owner) in at least one workspace, unless
+    the caller has no workspace at all.
     """
     _no_api_keys(request)
     service.require_dograh_managed_membership()
@@ -502,9 +504,16 @@ async def create_workspace(
         name = clean_workspace_name(body.name)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
-    owned = [
-        m for m in await db_client.list_user_memberships(user.id) if m.role == "owner"
-    ]
+    memberships = await db_client.list_user_memberships(user.id)
+    # Only Admins add workspaces (marl, Dec 25): someone who is only a
+    # Developer or Member everywhere can't. With no workspace at all, anyone
+    # can, so nobody is ever locked out.
+    if memberships and not any(m.role in ("owner", "admin") for m in memberships):
+        raise HTTPException(
+            status_code=403,
+            detail="Only Admins can add workspaces. Ask an Admin of your workspace.",
+        )
+    owned = [m for m in memberships if m.role == "owner"]
     if len(owned) >= MAX_OWNED_WORKSPACES:
         raise HTTPException(
             status_code=409,

@@ -125,6 +125,16 @@ export function teamFeaturesEnabled(access: AccessContextResponse | null | undef
     return !!access?.manages_membership && access.auth_provider === "local";
 }
 
+/**
+ * Only Admins (admin or owner of the open workspace) add workspaces. With no
+ * workspace open, anyone can, so nobody is locked out. The API checks too.
+ */
+export function canAddWorkspace(access: AccessContextResponse | null | undefined): boolean {
+    if (!teamFeaturesEnabled(access)) return false;
+    const role = access?.workspace?.role;
+    return !role || role === "owner" || role === "admin";
+}
+
 /** YourVoiceOS shows no "Upgrade to Dograh Enterprise" notes. */
 export const EnterpriseNotice: FC<{ children: ReactNode }> = () => null;
 

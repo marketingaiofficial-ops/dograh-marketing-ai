@@ -10,6 +10,8 @@ import { AgentFolderView } from '@/components/workflow/folders/AgentFolderView';
 import { CreateFolderButton } from '@/components/workflow/folders/CreateFolderButton';
 import { FolderSection } from '@/components/workflow/folders/FolderSection';
 import { UploadWorkflowButton } from '@/components/workflow/UploadWorkflowButton';
+import { IfAllowed } from '@/components/yvos/IfAllowed';
+import { Perm } from '@/lib/access/permissions';
 import { getServerAccessToken, getServerAuthProvider } from '@/lib/auth/server';
 import logger from '@/lib/logger';
 
@@ -114,11 +116,11 @@ async function PageContent() {
         <PageLayout
             eyebrow="build"
             title="Agents"
-            actions={<>
+            actions={<IfAllowed permission={Perm.WORKFLOWS_WRITE}>
                 <UploadWorkflowButton />
                 <CreateFolderButton />
                 <CreateWorkflowButton />
-            </>}
+            </IfAllowed>}
         >
             {workflowList}
         </PageLayout>

@@ -33,6 +33,7 @@ vi.mock("@/context/AccessContext", () => ({
 
 import {
     AcceptInvitation,
+    canAddWorkspace,
     changeMemberRole,
     CreateWorkspaceDialog,
     EnterpriseNotice,
@@ -241,5 +242,19 @@ describe("CreateWorkspaceDialog", () => {
         fireEvent.click(screen.getByRole("button", { name: "Create workspace" }));
         await waitFor(() => expect(toast.error).toHaveBeenCalledWith("You can own up to 25 workspaces."));
         expect(restartApp).not.toHaveBeenCalled();
+    });
+});
+
+describe("canAddWorkspace", () => {
+    const base = { manages_membership: true, auth_provider: "local" } as const;
+    it("lets only Admins (and people with no workspace) add workspaces", () => {
+        const as = (role?: string) =>
+            canAddWorkspace({ ...base, workspace: role ? { id: 1, name: "Acme", role } : null } as never);
+        expect(as("owner")).toBe(true);
+        expect(as("admin")).toBe(true);
+        expect(as("editor")).toBe(false);
+        expect(as("viewer")).toBe(false);
+        expect(as()).toBe(true);
+        expect(canAddWorkspace({ ...base, auth_provider: "stack", workspace: null } as never)).toBe(false);
     });
 });

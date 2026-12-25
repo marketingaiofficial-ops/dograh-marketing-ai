@@ -42,6 +42,8 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { useAccess } from '@/context/AccessContext';
+import { Perm } from '@/lib/access/permissions';
 import logger from '@/lib/logger';
 import { cn } from '@/lib/utils';
 
@@ -80,6 +82,9 @@ export function FolderSection({
     const [isDeleting, setIsDeleting] = useState(false);
 
     const isFolder = kind === 'folder';
+    // YourVoiceOS: only roles that can change agents may rename or delete folders.
+    const { can } = useAccess();
+    const canEdit = can(Perm.WORKFLOWS_WRITE);
     const isArchived = kind === 'archived';
     const count = workflows.length;
     const title = isFolder ? (folder?.name ?? '') : isArchived ? 'Archived' : 'Uncategorized';
@@ -160,7 +165,7 @@ export function FolderSection({
                         </button>
                     </CollapsibleTrigger>
 
-                    {isFolder && (
+                    {isFolder && canEdit && (
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>
                                 <Button

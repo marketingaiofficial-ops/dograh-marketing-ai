@@ -361,6 +361,18 @@ async def test_create_more_workspaces(client, db_session, monkeypatch):
     )
     assert res.status_code == 422
 
+    # Developers and Members can't add workspaces; an Admin can.
+    for email, role, expected in (
+        ("dev@example.com", "editor", 403),
+        ("member@example.com", "viewer", 403),
+        ("admin@example.com", "admin", 200),
+    ):
+        person = await member(db, first, email, role)
+        res = await client.post(
+            "/team/workspaces", headers=headers(person), json={"name": "Side"}
+        )
+        assert res.status_code == expected, (role, res.text)
+
     monkeypatch.setattr(team_invites, "MAX_OWNED_WORKSPACES", 2)
     res = await client.post(
         "/team/workspaces", headers=headers(owner), json={"name": "Third"}

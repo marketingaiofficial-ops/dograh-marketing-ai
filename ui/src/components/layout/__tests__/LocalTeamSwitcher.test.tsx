@@ -94,9 +94,23 @@ describe("LocalTeamSwitcher with invited workspaces", () => {
     renderWith("local", { id: 9, email: "neha@example.com", organizationId: 1 });
     const trigger = screen.getByRole("button", { name: "Team: Acme" });
     fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false });
-    expect(await screen.findByText("Add workspace")).toBeTruthy();
-    fireEvent.click(await screen.findByText("Neha's workspace"));
+    // A Developer in the open workspace can't add workspaces.
+    const other = await screen.findByText("Neha's workspace");
+    expect(screen.queryByText("Add workspace")).toBeNull();
+    fireEvent.click(other);
     await vi.waitFor(() => expect(restartApp).toHaveBeenCalled());
     expect(switchWorkspace).toHaveBeenCalledWith({ body: { organization_id: 1 } });
+  });
+
+  it("offers Add workspace to an Admin of the open workspace", async () => {
+    access.access = {
+      manages_membership: true,
+      auth_provider: "local",
+      workspace: { id: 2, name: "Acme", role: "admin" },
+      workspaces: [{ id: 2, name: "Acme", role: "admin" }],
+    };
+    renderWith("local", { id: 9, email: "neha@example.com", organizationId: 2 });
+    fireEvent.pointerDown(screen.getByRole("button", { name: /Team:/ }), { button: 0, ctrlKey: false });
+    expect(await screen.findByText("Add workspace")).toBeTruthy();
   });
 });

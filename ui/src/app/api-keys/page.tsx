@@ -21,8 +21,10 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useAccess } from '@/context/AccessContext';
 import { useAppConfig } from '@/context/AppConfigContext';
 import { useOrganizationTimezone } from '@/hooks/useOrganizationTimezone';
+import { Perm } from '@/lib/access/permissions';
 import { detailFromError } from '@/lib/apiError';
 import { useAuth } from '@/lib/auth';
 import { copyTextToClipboard } from '@/lib/clipboard';
@@ -32,6 +34,7 @@ import logger from '@/lib/logger';
 export default function APIKeysPage() {
     const { user, getAccessToken, redirectToLogin, loading } = useAuth();
     const { config, loading: configLoading } = useAppConfig();
+    const { can, ready: accessReady } = useAccess();
     const organizationTimezone = useOrganizationTimezone();
     const isOSS = config?.deploymentMode === 'oss';
     const canManageServiceKeys = !configLoading && config !== null && !isOSS;
@@ -149,10 +152,14 @@ export default function APIKeysPage() {
         }
     }, [loading, user, getAccessToken, showServiceArchived, canManageServiceKeys]);
 
+    // YourVoiceOS: wait for the role, and don't ask for keys a role can't list.
+    const mayManageKeys = accessReady && can(Perm.API_KEYS_MANAGE);
+
     useEffect(() => {
+        if (!mayManageKeys) return;
         logger.debug('[APIKeysPage] useEffect for fetchApiKeys triggered');
         fetchApiKeys();
-    }, [fetchApiKeys]);
+    }, [fetchApiKeys, mayManageKeys]);
 
     useEffect(() => {
         logger.debug('[APIKeysPage] useEffect for fetchServiceKeys triggered');
@@ -325,6 +332,18 @@ export default function APIKeysPage() {
                     <Skeleton className="h-12 w-64" />
                     <Skeleton className="h-64 w-full" />
                 </div>
+            </PageLayout>
+        );
+    }
+
+    // YourVoiceOS: API keys are Admin-only (the API refuses everyone else),
+    // so other roles get a plain note instead of buttons that fail.
+    if (accessReady && !can(Perm.API_KEYS_MANAGE)) {
+        return (
+            <PageLayout eyebrow="build" title="Developers">
+                <p className="text-sm text-muted-foreground">
+                    Only Admins of this workspace can see and create API keys. Ask an Admin if you need one.
+                </p>
             </PageLayout>
         );
     }

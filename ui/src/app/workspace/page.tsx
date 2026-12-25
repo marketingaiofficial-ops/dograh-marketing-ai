@@ -37,7 +37,7 @@ import {
     TableRow,
 } from "@/components/ui/table";
 import { useAccess } from "@/context/AccessContext";
-import { changeMemberRole, CreateWorkspaceDialog, EnterpriseNotice, InvitationsSection, MemberRoleSelect, RolesSection, teamFeaturesEnabled } from "@/ee";
+import { canAddWorkspace as canAddWorkspaceFor, changeMemberRole, CreateWorkspaceDialog, EnterpriseNotice, InvitationsSection, MemberRoleSelect, RolesSection, teamFeaturesEnabled } from "@/ee";
 import { Feature, Perm, roleLabel } from "@/lib/access/permissions";
 import { detailFromError } from "@/lib/apiError";
 import { useAuth } from "@/lib/auth";
@@ -70,7 +70,7 @@ export default function WorkspacePage() {
     const canManageMembers = can(Perm.MEMBERS_MANAGE);
     // YourVoiceOS: our own invitations, role changes and extra workspaces (see @/ee).
     const yourVoiceTeam = teamFeaturesEnabled(access);
-    const canAddWorkspace = hasFeature(Feature.MULTI_WORKSPACE) || yourVoiceTeam;
+    const canAddWorkspace = hasFeature(Feature.MULTI_WORKSPACE) || canAddWorkspaceFor(access);
     const invitationsEnabled = hasFeature(Feature.MEMBER_INVITES) || yourVoiceTeam;
     const canRename = can(Perm.ORG_MANAGE);
     const canAssignRoles = canManageMembers && (hasFeature(Feature.ROLE_ASSIGNMENT) || yourVoiceTeam);

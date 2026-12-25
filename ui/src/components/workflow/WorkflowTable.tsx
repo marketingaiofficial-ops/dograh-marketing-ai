@@ -3,6 +3,7 @@
 import {
     Archive,
     Check,
+    Eye,
     Folder as FolderIcon,
     FolderInput,
     Inbox,
@@ -36,7 +37,9 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table";
+import { useAccess } from '@/context/AccessContext';
 import { useOrganizationTimezone } from '@/hooks/useOrganizationTimezone';
+import { Perm } from '@/lib/access/permissions';
 import { formatDate } from '@/lib/dateTime';
 
 interface Workflow {
@@ -71,6 +74,10 @@ export function WorkflowTable({
     const [isPending, startTransition] = useTransition();
     const [loadingWorkflowId, setLoadingWorkflowId] = useState<number | null>(null);
     const [movingWorkflowId, setMovingWorkflowId] = useState<number | null>(null);
+    // YourVoiceOS: roles that can't change agents (Member) open them read-only
+    // and don't see Move or Archive. The API refuses those actions anyway.
+    const { can } = useAccess();
+    const canEdit = can(Perm.WORKFLOWS_WRITE);
 
     const handleEdit = (id: number) => {
         router.push(`/workflow/${id}`);
@@ -149,7 +156,7 @@ export function WorkflowTable({
                                 key={workflow.id}
                                 role="link"
                                 tabIndex={0}
-                                aria-label={`Edit ${workflow.name}`}
+                                aria-label={`${canEdit ? 'Edit' : 'View'} ${workflow.name}`}
                                 className={`cursor-pointer hover:bg-muted/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring transition-colors ${showArchived ? 'opacity-60' : ''}`}
                                 onClick={() => handleEdit(workflow.id)}
                                 onKeyDown={(event) => {
@@ -185,10 +192,10 @@ export function WorkflowTable({
                                             onClick={() => handleEdit(workflow.id)}
                                             className="flex items-center gap-2"
                                         >
-                                            <Pencil size={16} />
-                                            Edit
+                                            {canEdit ? <Pencil size={16} /> : <Eye size={16} />}
+                                            {canEdit ? 'Edit' : 'View'}
                                         </Button>
-                                        {folders && (
+                                        {folders && canEdit && (
                                             <DropdownMenu>
                                                 <DropdownMenuTrigger asChild>
                                                     <Button
@@ -234,7 +241,7 @@ export function WorkflowTable({
                                                 </DropdownMenuContent>
                                             </DropdownMenu>
                                         )}
-                                        <Button
+                                        {canEdit && <Button
                                             variant={showArchived ? "default" : "outline"}
                                             size="sm"
                                             onClick={() => handleArchiveToggle(workflow.id, workflow.status)}
@@ -261,7 +268,7 @@ export function WorkflowTable({
                                                     )}
                                                 </>
                                             )}
-                                        </Button>
+                                        </Button>}
                                     </div>
                                 </TableCell>
                             </TableRow>
