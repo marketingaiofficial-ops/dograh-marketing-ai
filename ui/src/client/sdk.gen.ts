@@ -3079,6 +3079,8 @@ export const signupWithInvitationApiV1TeamInvitationsSignupPost = <ThrowOnError 
  * Create another workspace owned by the caller and switch to it.
  *
  * About the user, not a workspace: it works with no workspace selected.
+ * Needs the Admin role (admin or owner) in at least one workspace, unless
+ * the caller has no workspace at all.
  */
 export const createWorkspaceApiV1TeamWorkspacesPost = <ThrowOnError extends boolean = false>(options: Options<CreateWorkspaceApiV1TeamWorkspacesPostData, ThrowOnError>): RequestResult<CreateWorkspaceApiV1TeamWorkspacesPostResponses, CreateWorkspaceApiV1TeamWorkspacesPostErrors, ThrowOnError> => (options.client ?? client).post<CreateWorkspaceApiV1TeamWorkspacesPostResponses, CreateWorkspaceApiV1TeamWorkspacesPostErrors, ThrowOnError>({
     url: '/api/v1/team/workspaces',

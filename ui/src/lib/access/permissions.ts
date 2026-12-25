@@ -40,12 +40,15 @@ export const Feature = {
 
 export type FeatureName = (typeof Feature)[keyof typeof Feature];
 
+// YourVoiceOS: three roles, named like Retell's (Admin, Developer, Member).
+// Display names only; the stored roles and their permissions are Dograh's.
+// The workspace owner is an Admin who also owns the workspace.
 const ROLE_LABELS: Record<string, string> = {
-    owner: "Owner",
+    owner: "Admin (owner)",
     admin: "Admin",
-    editor: "Editor",
+    editor: "Developer",
     analyst: "Analyst",
-    viewer: "Viewer",
+    viewer: "Member",
 };
 
 export function roleLabel(role: string): string {

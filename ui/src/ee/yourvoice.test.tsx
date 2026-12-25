@@ -33,11 +33,13 @@ vi.mock("@/context/AccessContext", () => ({
 
 import {
     AcceptInvitation,
+    canAddWorkspace,
     changeMemberRole,
     CreateWorkspaceDialog,
     EnterpriseNotice,
     InvitationsSection,
     LicenseSection,
+    RolesSection,
     teamFeaturesEnabled,
 } from "@/ee";
 
@@ -119,6 +121,17 @@ describe("InvitationsSection", () => {
     });
 });
 
+it("shows three roles, named like Retell's", () => {
+    render(<RolesSection />);
+    const rows = screen.getAllByRole("row").slice(1);
+    expect(rows.map((r) => r.querySelector("td")?.textContent)).toEqual(["Admin", "Developer", "Member"]);
+});
+
+it("invites as Member by default", async () => {
+    render(<InvitationsSection roles={roles} />);
+    expect((await screen.findByLabelText("Role for the invited member")).textContent).toBe("Member");
+});
+
 it("changeMemberRole calls the YourVoiceOS route", async () => {
     sdk.changeMemberRoleApiV1TeamMembersUserIdPatch.mockResolvedValue({ data: {} });
     await changeMemberRole(5, "viewer");
@@ -129,9 +142,11 @@ describe("AcceptInvitation", () => {
     it("lets a new person create an account and join", async () => {
         sdk.signupWithInvitationApiV1TeamInvitationsSignupPost.mockResolvedValue({ data: { token: "jwt", user: { id: 9 } } });
         render(<AcceptInvitation token="tok" />);
-        expect(await screen.findByRole("heading", { name: "Join Acme" })).toBeTruthy();
+        expect(await screen.findByRole("heading", { name: "Create your account" })).toBeTruthy();
+        expect((screen.getByLabelText("Email") as HTMLInputElement).value).toBe("new@example.com");
         fireEvent.change(screen.getByLabelText("Your name"), { target: { value: "Neha" } });
-        fireEvent.change(screen.getByLabelText("Choose a password"), { target: { value: "password123" } });
+        fireEvent.change(screen.getByLabelText("Set a password"), { target: { value: "password123" } });
+        fireEvent.change(screen.getByLabelText("Confirm password"), { target: { value: "password123" } });
         fireEvent.click(screen.getByRole("button", { name: "Create account and join" }));
         await waitFor(() => expect(assigned).toBe("/after-sign-in"));
         expect(sdk.signupWithInvitationApiV1TeamInvitationsSignupPost).toHaveBeenCalledWith({
@@ -140,12 +155,29 @@ describe("AcceptInvitation", () => {
         expect(fetch).toHaveBeenCalledWith("/api/auth/session", expect.anything());
     });
 
+    it("needs the password twice and at least 8 characters before creating the account", async () => {
+        render(<AcceptInvitation token="tok" />);
+        fireEvent.change(await screen.findByLabelText("Set a password"), { target: { value: "short" } });
+        fireEvent.change(screen.getByLabelText("Confirm password"), { target: { value: "short" } });
+        fireEvent.submit(screen.getByRole("button", { name: "Create account and join" }).closest("form")!);
+        expect((await screen.findByRole("alert")).textContent).toMatch(/at least 8 characters/);
+        fireEvent.change(screen.getByLabelText("Set a password"), { target: { value: "password123" } });
+        fireEvent.change(screen.getByLabelText("Confirm password"), { target: { value: "password124" } });
+        fireEvent.click(screen.getByRole("button", { name: "Create account and join" }));
+        expect((await screen.findByRole("alert")).textContent).toMatch(/don't match/);
+        expect(sdk.signupWithInvitationApiV1TeamInvitationsSignupPost).not.toHaveBeenCalled();
+        fireEvent.click(screen.getAllByRole("button", { name: "Show password" })[0]);
+        expect((screen.getByLabelText("Set a password") as HTMLInputElement).type).toBe("text");
+    });
+
     it("signs an existing account in, then accepts with its token", async () => {
         sdk.lookupInvitationApiV1TeamInvitationsLookupGet.mockResolvedValue({ data: { ...lookup, account_exists: true } });
         sdk.loginApiV1AuthLoginPost.mockResolvedValue({ data: { token: "jwt", user: { id: 9 } } });
         sdk.acceptInvitationApiV1TeamInvitationsAcceptPost.mockResolvedValue({ data: { id: 3, name: "Acme", role: "editor" } });
         render(<AcceptInvitation token="tok" />);
-        fireEvent.change(await screen.findByLabelText("Password for new@example.com"), { target: { value: "pw" } });
+        expect(await screen.findByRole("heading", { name: "Sign in to join" })).toBeTruthy();
+        expect(screen.getByRole("link", { name: "Forgot password?" }).getAttribute("href")).toBe("/auth/forgot-password");
+        fireEvent.change(screen.getByLabelText("Password"), { target: { value: "pw" } });
         fireEvent.click(screen.getByRole("button", { name: "Sign in and join" }));
         await waitFor(() => expect(assigned).toBe("/after-sign-in"));
         expect(sdk.loginApiV1AuthLoginPost).toHaveBeenCalledWith({ body: { email: "new@example.com", password: "pw" } });
@@ -210,5 +242,19 @@ describe("CreateWorkspaceDialog", () => {
         fireEvent.click(screen.getByRole("button", { name: "Create workspace" }));
         await waitFor(() => expect(toast.error).toHaveBeenCalledWith("You can own up to 25 workspaces."));
         expect(restartApp).not.toHaveBeenCalled();
+    });
+});
+
+describe("canAddWorkspace", () => {
+    const base = { manages_membership: true, auth_provider: "local" } as const;
+    it("lets only Admins (and people with no workspace) add workspaces", () => {
+        const as = (role?: string) =>
+            canAddWorkspace({ ...base, workspace: role ? { id: 1, name: "Acme", role } : null } as never);
+        expect(as("owner")).toBe(true);
+        expect(as("admin")).toBe(true);
+        expect(as("editor")).toBe(false);
+        expect(as("viewer")).toBe(false);
+        expect(as()).toBe(true);
+        expect(canAddWorkspace({ ...base, auth_provider: "stack", workspace: null } as never)).toBe(false);
     });
 });

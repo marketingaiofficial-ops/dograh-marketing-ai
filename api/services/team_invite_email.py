@@ -7,8 +7,10 @@ a link to send themselves. Uses only the standard library.
 Settings (environment):
     SMTP_HOST, SMTP_PORT (default 587), SMTP_USERNAME, SMTP_PASSWORD,
     SMTP_FROM (e.g. "YourVoiceOS <team@example.com>"),
-    SMTP_SECURITY: "starttls" (default), "ssl" or "none".
-The link in the email starts with ``UI_APP_URL``.
+    SMTP_SECURITY: "starttls" (default), "ssl" or "none",
+    SMTP_REPLY_TO (optional, where replies go).
+The link in the email starts with ``UI_APP_URL``: set it to the dashboard's
+public https address (e.g. https://app.example.com) so invitees can open it.
 """
 
 import os
@@ -21,6 +23,15 @@ from api.constants import UI_APP_URL
 
 def email_enabled() -> bool:
     return bool(os.getenv("SMTP_HOST") and os.getenv("SMTP_FROM"))
+
+
+def links_are_public() -> bool:
+    """False while email links point at this computer (localhost), which
+    nobody else can open and which spam filters distrust."""
+    from urllib.parse import urlparse
+
+    host = (urlparse(UI_APP_URL).hostname or "").lower()
+    return bool(host) and host not in {"localhost", "127.0.0.1", "0.0.0.0", "::1"}
 
 
 def accept_url(token: str) -> str:

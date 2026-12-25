@@ -17,13 +17,18 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
+import { useAccess } from '@/context/AccessContext';
 import { useOrganizationTimezone } from '@/hooks/useOrganizationTimezone';
+import { Perm } from '@/lib/access/permissions';
 import { useAuth } from '@/lib/auth';
 import { formatDate } from '@/lib/dateTime';
 
 export default function CampaignsPage() {
     const { user, getAccessToken, redirectToLogin, loading } = useAuth();
     const organizationTimezone = useOrganizationTimezone();
+    // YourVoiceOS: Members can look at campaigns but not create them.
+    const { can } = useAccess();
+    const canCreate = can(Perm.CAMPAIGNS_WRITE);
     const router = useRouter();
 
     const [campaignsData, setCampaignsData] = useState<CampaignsResponse | null>(null);
@@ -95,7 +100,7 @@ export default function CampaignsPage() {
     return (
         <PageLayout eyebrow="manage" title="Campaigns" description="Call lists of contacts with an agent">
             <PageSection title="All Campaigns" description="View and manage your campaigns"
-                actions={<Button onClick={handleCreateCampaign}><Plus className="h-4 w-4" />Create Campaign</Button>}>
+                actions={canCreate && <Button onClick={handleCreateCampaign}><Plus className="h-4 w-4" />Create Campaign</Button>}>
 
                 {isLoading ? (
                     <div className="animate-pulse space-y-3">
@@ -158,10 +163,10 @@ export default function CampaignsPage() {
                 ) : (
                     <div className="text-center py-8">
                         <p className="mb-4">No campaigns found</p>
-                        <Button onClick={handleCreateCampaign} variant="outline">
+                        {canCreate && <Button onClick={handleCreateCampaign} variant="outline">
                             <Plus className="h-4 w-4 mr-2" />
                             Create your first campaign
-                        </Button>
+                        </Button>}
                     </div>
                 )}
             </PageSection>

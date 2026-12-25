@@ -54,7 +54,33 @@ async def test_sends_invitation_with_link(monkeypatch):
     html = message.get_body(("html",)).get_content()
     assert "https://app.example.com/invite/t1" in text
     assert 'href="https://app.example.com/invite/t1"' in html
-    assert "Accept invitation" in html and "Editor" in text
+    assert "Accept invitation" in html and "Developer" in text
+    # Headers well-behaved senders always set.
+    assert message["Date"]
+    assert message["Message-ID"].endswith("@example.com>")
+    assert message["Reply-To"] is None
+
+
+def test_links_are_public(monkeypatch):
+    for url, public in [
+        ("http://localhost:3010", False),
+        ("http://127.0.0.1:3010/", False),
+        ("https://app.yourmarketingai.com", True),
+    ]:
+        monkeypatch.setattr(mail, "UI_APP_URL", url)
+        assert mail.links_are_public() is public
+
+
+def test_reply_to_is_optional(monkeypatch):
+    from api.services.yvos import emails
+
+    monkeypatch.setenv("SMTP_FROM", "YourVoiceOS <team@example.com>")
+    monkeypatch.setenv("SMTP_REPLY_TO", "support@example.com")
+    message = emails.invitation(
+        workspace="Acme", role="viewer", inviter=None, url="https://x/invite/t"
+    ).message("a@example.com")
+    assert message["Reply-To"] == "support@example.com"
+    assert "as Member" in message.get_body(("plain",)).get_content()
 
 
 def test_disabled_without_settings(monkeypatch):

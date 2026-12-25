@@ -3792,6 +3792,10 @@ export type InvitationDeliveryResponse = {
      * Delivery
      */
     delivery: string;
+    /**
+     * Public Links
+     */
+    public_links?: boolean;
 };
 
 /**

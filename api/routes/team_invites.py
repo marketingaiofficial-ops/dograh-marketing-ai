@@ -66,7 +66,11 @@ from api.services.membership.naming import (
     display_workspace_name,
 )
 from api.services.organization_bootstrap import ensure_organization_bootstrapped
-from api.services.team_invite_email import email_enabled, send_invitation_email
+from api.services.team_invite_email import (
+    email_enabled,
+    links_are_public,
+    send_invitation_email,
+)
 from api.services.yvos import emails
 from api.utils.auth import create_jwt_token, hash_password
 
@@ -81,9 +85,27 @@ class InvitationDeliveryResponse(BaseModel):
     """How new invitations reach people: by email, or a link to send."""
 
     delivery: str
+    # False while links in emails point at localhost (only this computer).
+    public_links: bool = True
 
 
 UNAVAILABLE = "This invitation link is no longer valid. Ask for a new one."
+
+# YourVoiceOS keeps three roles, like Retell: Admin (Dograh "admin"),
+# Developer ("editor") and Member ("viewer"). Dograh's other roles stay in
+# the code untouched: the owner is whoever created the workspace, and any
+# existing "analyst" keeps working until someone changes it.
+TEAM_ROLES = ("admin", "editor", "viewer")
+
+
+def _team_role(value: str):
+    role = service.parse_assignable_role(value)
+    if role.value not in TEAM_ROLES:
+        raise HTTPException(
+            status_code=422,
+            detail="Choose Admin, Developer or Member.",
+        )
+    return role
 
 
 def _hash(token: str) -> str:
@@ -145,7 +167,10 @@ async def list_invitations(context: AuthContext = Depends(get_auth_context)):
     dependencies=[Depends(require(Perm.MEMBERS_MANAGE))],
 )
 async def invitation_delivery():
-    return InvitationDeliveryResponse(delivery="email" if email_enabled() else "link")
+    return InvitationDeliveryResponse(
+        delivery="email" if email_enabled() else "link",
+        public_links=links_are_public(),
+    )
 
 
 @router.post(
@@ -160,7 +185,7 @@ async def create_invitation(
 ):
     _no_api_keys(request)
     service.require_dograh_managed_membership()
-    role = service.parse_assignable_role(body.role)
+    role = _team_role(body.role)
     service.ensure_can_grant(context, role)
 
     email = str(body.email).strip().lower()
@@ -268,7 +293,7 @@ async def change_member_role(
 ):
     _no_api_keys(request)
     service.require_dograh_managed_membership()
-    role = service.parse_assignable_role(body.role)
+    role = _team_role(body.role)
     # The same rule Dograh applies when removing a member: you may only act on
     # a role you could give, and only give a role you could give.
     service.ensure_can_grant(context, role)
@@ -470,6 +495,8 @@ async def create_workspace(
     """Create another workspace owned by the caller and switch to it.
 
     About the user, not a workspace: it works with no workspace selected.
+    Needs the Admin role (admin or owner) in at least one workspace, unless
+    the caller has no workspace at all.
     """
     _no_api_keys(request)
     service.require_dograh_managed_membership()
@@ -477,9 +504,16 @@ async def create_workspace(
         name = clean_workspace_name(body.name)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
-    owned = [
-        m for m in await db_client.list_user_memberships(user.id) if m.role == "owner"
-    ]
+    memberships = await db_client.list_user_memberships(user.id)
+    # Only Admins add workspaces (marl, Dec 25): someone who is only a
+    # Developer or Member everywhere can't. With no workspace at all, anyone
+    # can, so nobody is ever locked out.
+    if memberships and not any(m.role in ("owner", "admin") for m in memberships):
+        raise HTTPException(
+            status_code=403,
+            detail="Only Admins can add workspaces. Ask an Admin of your workspace.",
+        )
+    owned = [m for m in memberships if m.role == "owner"]
     if len(owned) >= MAX_OWNED_WORKSPACES:
         raise HTTPException(
             status_code=409,
