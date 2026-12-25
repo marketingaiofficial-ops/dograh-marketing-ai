@@ -329,7 +329,7 @@ def test_client_address_only_trusts_headers_from_our_own_network():
     )
 
 
-async def test_real_app_login_is_limited_with_cors_headers():
+async def test_real_app_login_is_limited_with_cors_headers(db_session):
     from api.app import app
 
     ip, email = _public_ip(), f"{uuid4().hex}@example.com"
