@@ -41,7 +41,8 @@ import {
     SelectValue,
 } from "@/components/ui/select";
 import { useUserConfig } from "@/context/UserConfigContext";
-import { detailFromError, withOurName } from "@/lib/apiError";
+import { detailFromError } from "@/lib/apiError";
+import { withOurName } from "@/lib/ourName";
 
 interface PhoneCallDialogProps {
     open: boolean;
@@ -418,7 +419,7 @@ export const PhoneCallDialog = ({
                             </p>
                             {sipConfig && blockedReason && (
                                 <p className="text-sm text-amber-600 dark:text-amber-500">
-                                    {blockedReason}
+                                    {withOurName(blockedReason)}
                                 </p>
                             )}
                         </div>
@@ -475,8 +476,8 @@ export const PhoneCallDialog = ({
                         <p className="text-xs text-amber-600 dark:text-amber-500">
                             {selectedConfig?.inactive
                                 ? "This configuration is disabled after repeated connection failures."
-                                : selectedConfig?.outbound_blocked_reason ??
-                                  "This configuration is not ready for outbound calls."}{" "}
+                                : withOurName(selectedConfig?.outbound_blocked_reason ??
+                                  "This configuration is not ready for outbound calls.")}{" "}
                             <button
                                 type="button"
                                 className="underline"

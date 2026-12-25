@@ -1,7 +1,4 @@
-/** Text from the backend that names Dograh, shown with the name people here know. */
-export function withOurName(text: string): string {
-    return text.replace(/\bDograh\b/g, "YourVoiceOS");
-}
+import { withOurName } from "./ourName";
 
 /**
  * Extract a human-readable message from a backend error response.

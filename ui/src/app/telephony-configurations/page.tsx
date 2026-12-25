@@ -43,9 +43,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTelephonyConfigWarnings } from "@/context/TelephonyConfigWarningsContext";
-import { detailFromError, withOurName } from "@/lib/apiError";
+import { detailFromError } from "@/lib/apiError";
 import { useAuth } from "@/lib/auth";
 import { copyTextToClipboard } from "@/lib/clipboard";
+import { withOurName } from "@/lib/ourName";
 
 export default function TelephonyConfigurationsPage() {
   const { user, getAccessToken, loading: authLoading } = useAuth();
@@ -286,7 +287,7 @@ export default function TelephonyConfigurationsPage() {
                       )}
                       {!item.inactive && item.outbound_blocked_reason && (
                         <span className="text-sm text-amber-700 dark:text-amber-500">
-                          {item.outbound_blocked_reason}
+                          {withOurName(item.outbound_blocked_reason)}
                         </span>
                       )}
                       <button

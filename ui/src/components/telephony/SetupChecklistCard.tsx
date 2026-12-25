@@ -13,7 +13,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { withOurName } from "@/lib/apiError";
+import { withOurName } from "@/lib/ourName";
 
 interface SetupChecklistCardProps {
   checklist: ProviderSetupChecklist;

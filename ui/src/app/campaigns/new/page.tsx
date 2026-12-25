@@ -26,8 +26,9 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import { detailFromError, withOurName } from '@/lib/apiError';
+import { detailFromError } from '@/lib/apiError';
 import { useAuth } from '@/lib/auth';
+import { withOurName } from "@/lib/ourName";
 
 import CampaignAdvancedSettings, { getTimezoneValue, type TimeSlot } from '../CampaignAdvancedSettings';
 import CsvUploadSelector from '../CsvUploadSelector';
