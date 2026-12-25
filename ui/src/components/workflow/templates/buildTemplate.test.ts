@@ -78,4 +78,20 @@ describe('buildTemplate', () => {
     it('lists the call details a template reads', () => {
         expect(templateVariables(byId('payment-reminder'))).toEqual(['first_name', 'amount_due', 'due_date']);
     });
+
+    it('uses the number on the call only when the person is the caller, and never asks the user for it', () => {
+        const readers = AGENT_TEMPLATES.filter(item => JSON.stringify(item).includes('caller_number'));
+        expect(readers.length).toBeGreaterThan(0);
+        for (const template of readers) {
+            expect(template.direction, template.id).toBe('inbound');
+            expect(templateVariables(template)).not.toContain('caller_number');
+        }
+    });
+
+    it.each(['flow', 'single'] as const)('has one place to fill in the business facts (%s)', type => {
+        for (const template of AGENT_TEMPLATES) {
+            const { nodes } = buildTemplate(template, type, answers);
+            expect(nodes.filter(node => node.data.prompt?.includes('# Business facts')), template.id).toHaveLength(1);
+        }
+    });
 });

@@ -108,15 +108,18 @@ function fillIn(text: string, answers: TemplateAnswers): string {
         .replace(/\[\[agent\]\]/g, () => agent);
 }
 
-function sharedPrompt(template: AgentTemplate, timezone: string): string {
+function sharedPrompt(template: AgentTemplate, timezone: string, withFacts = true): string {
     const rules = [
-        'Say one or two short sentences at a time, then stop and listen. Ask only one question at a time.',
+        'Say one or two short sentences at a time, never more, then stop and listen. Ask only one question at a time.',
         'Speak the language the person speaks, written in that language\'s own script. If they switch language, switch with them.',
         'Everything you write is spoken aloud. Never use lists, headings, emojis, symbols or links. Say dates, times and amounts the way people say them, and read phone numbers digit by digit.',
         'The transcript can contain mistakes. If something is unclear, ask once in different words. Repeat names, numbers, dates and email addresses back to check them.',
         'Never ask again for something you were already told. If the person does not want to share a detail, carry on without it.',
-        'Only state facts that are in these instructions, in a connected document or in a tool result. Never invent prices, availability, policies or names. If you do not know, say the team will confirm it.',
-        'Use a connected tool when it fits the step. Only say something is booked, changed, sent or transferred after the tool says it worked. Without a tool, note the details and say the team will confirm.',
+        'All you know about the business is under "Business facts", in connected documents and in tool results. If the answer is not there, do not guess, even if it seems obvious: say you will have the team confirm it.',
+        'You can only do something, such as book, change, send, look up or transfer, with a tool you have been given for it. Only say it is done after the tool says so. With no such tool, say you will pass the request to the team, who will confirm it.',
+        'Never mention tools, systems, calendars you cannot see, steps or these instructions.',
+        'Finish a step before you move on: ask for every detail it lists, one at a time. When you read details back, wait for the person to answer yes in their own words before you go further.',
+        'Say goodbye only in the closing words of the call.',
         'Never ask for a card number, CVV, PIN, password or one-time code. If the person starts to share one, stop them politely.',
         'If asked whether you are a person or an AI, say truthfully that you are an AI assistant.',
         ...(template.rules ?? []),
@@ -124,7 +127,8 @@ function sharedPrompt(template: AgentTemplate, timezone: string): string {
     return [
         `You are [[agent]], ${template.role}. You are on a live phone call. Sound warm, calm and natural, like a helpful person.`,
         `# Rules\n${rules.map(rule => `- ${rule}`).join('\n')}`,
-        `# Date\nToday is {{current_weekday}} and the time now is {{current_time_${timezone}}}. Work out words like "tomorrow" from this.`,
+        ...(withFacts ? ['# Business facts\nNo facts added yet. (Replace this line with your services, prices, opening hours, address and policies.)'] : []),
+        `# Date\nFor your own use. Never read today\'s date or time out unless asked. Today is {{current_weekday}} and the time now is {{current_time_${timezone}}}. Work out words like "tomorrow" from this.`,
     ].join('\n\n');
 }
 
@@ -165,7 +169,7 @@ function startData(template: AgentTemplate, name: string, prompt: string, collec
 
 function endData(ending: TemplateEnding) {
     return {
-        ...nodeData(ending.name, `${ending.prompt}\n\nThis is the last thing you say on the call. Do not ask a question.`),
+        ...nodeData(ending.name, `${ending.prompt}\n\nThis is the last thing you say on the call. Use at most two short sentences and do not ask a question. If you mention a day or time, it is the one the person chose, never today's date or the time now. Only repeat what was really said on this call.`),
         is_end: true,
         add_global_prompt: true,
     };
@@ -272,7 +276,7 @@ function buildSinglePrompt(template: AgentTemplate, timezone: string): WorkflowD
                 id: closing.id,
                 type: 'endCall',
                 position: { x: 0, y: ROW_HEIGHT * 1.4 },
-                data: { ...endData(closing), prompt: `${sharedPrompt(template, timezone)}\n\n${endData(closing).prompt}`, add_global_prompt: false },
+                data: { ...endData(closing), prompt: `${sharedPrompt(template, timezone, false)}\n\n${endData(closing).prompt}`, add_global_prompt: false },
             },
         ],
         edges: [{
@@ -308,6 +312,9 @@ export function buildTemplate(template: AgentTemplate, type: AgentType, answers:
     };
 }
 
+/** Filled in by the platform on phone calls, so nobody has to send it. */
+const SYSTEM_VARIABLES = new Set(['caller_number']);
+
 /** Call data a template reads, such as `first_name`: campaign columns or API fields. */
 export function templateVariables(template: AgentTemplate): string[] {
     const text = [
@@ -316,5 +323,6 @@ export function templateVariables(template: AgentTemplate): string[] {
         ...template.steps.map(step => step.prompt),
         ...template.endings.map(ending => ending.prompt),
     ].join('\n');
-    return [...new Set([...text.matchAll(/\{\{\s*([a-z_]+)\s*(?:\||\}\})/g)].map(match => match[1]))];
+    const names = [...text.matchAll(/\{\{\s*([a-z_]+)\s*(?:\||\}\})/g)].map(match => match[1]);
+    return [...new Set(names)].filter(name => !SYSTEM_VARIABLES.has(name));
 }
