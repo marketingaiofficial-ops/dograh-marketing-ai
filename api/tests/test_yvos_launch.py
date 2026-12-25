@@ -497,12 +497,18 @@ async def test_public_pages_are_off_until_switched_on(monkeypatch):
     from api.app import app
 
     monkeypatch.delenv("YVOS_PUBLIC_PAGES", raising=False)
+    monkeypatch.setenv("YVOS_PRICING_PAGE", "true")
     monkeypatch.setenv("YVOS_SELLER_NAME", "Acme Pvt Ltd")
     monkeypatch.setenv("YVOS_CONTACT_EMAIL", "help@example.com")
     async with _http(app) as c:
         off = (await c.get("/api/v1/public/yvos/site")).json()
-        assert off["enabled"] is False and off["company"] == "" and off["email"] == ""
+        assert off["enabled"] is False and off["pricing"] is False
+        assert off["company"] == "" and off["email"] == ""
         monkeypatch.setenv("YVOS_PUBLIC_PAGES", "true")
         on = (await c.get("/api/v1/public/yvos/site")).json()
+        monkeypatch.delenv("YVOS_PRICING_PAGE")
+        legal_only = (await c.get("/api/v1/public/yvos/site")).json()
+    assert on["pricing"] is True
+    assert legal_only["enabled"] is True and legal_only["pricing"] is False
     assert on["enabled"] and on["company"] == "Acme Pvt Ltd"
     assert on["email"] == "help@example.com" and on["gst_percent"] == 18

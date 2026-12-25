@@ -44,7 +44,8 @@ export default async function TermsPage() {
             </LegalSection>
             <LegalSection title="Prices and payment">
                 <p>
-                    Prices are on the <a href="/pricing">pricing page</a> and do not include GST. Calls are charged to your
+                    {site.pricing ? <>Prices are on the <a href="/pricing">pricing page</a>.</> : <>Your price is the one agreed with you or shown in your account.</>}{" "}
+                    Prices do not include GST. Calls are charged to your
                     wallet when they end. If your balance runs out, new calls can be stopped until you top up. If a charge
                     looks wrong, write to {contact} within 30 days and we will check it and return anything charged by
                     mistake.

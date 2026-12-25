@@ -12,7 +12,7 @@ export function PublicPage({ site, children }: { site: PublicSiteOut; children: 
         <div className="min-h-svh bg-background text-foreground">
             <header className="border-b border-border/60">
                 <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
-                    <Link href="/pricing" aria-label="YourVoiceOS pricing"><BrandLogo className="h-7" /></Link>
+                    <Link href="/" aria-label="YourVoiceOS home"><BrandLogo className="h-7" /></Link>
                     <div className="flex items-center gap-1 sm:gap-2">
                         <Button asChild variant="ghost" size="sm"><Link href="/auth/login">Sign in</Link></Button>
                         <Button asChild size="sm"><Link href="/auth/signup">Create account</Link></Button>
@@ -23,7 +23,7 @@ export function PublicPage({ site, children }: { site: PublicSiteOut; children: 
             <footer className="border-t border-border/60">
                 <div className="mx-auto max-w-6xl space-y-3 px-4 py-8 text-sm text-muted-foreground sm:px-6">
                     <nav aria-label="Footer" className="flex flex-wrap gap-x-6 gap-y-2">
-                        <Link className="hover:text-foreground" href="/pricing">Pricing</Link>
+                        {site.pricing ? <Link className="hover:text-foreground" href="/pricing">Pricing</Link> : null}
                         <Link className="hover:text-foreground" href="/privacy">Privacy</Link>
                         <Link className="hover:text-foreground" href="/terms">Terms</Link>
                         {site.email ? <a className="hover:text-foreground" href={`mailto:${site.email}`}>{site.email}</a> : null}

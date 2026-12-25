@@ -86,8 +86,13 @@ def razorpay_configured() -> bool:
 
 # --- Public pages (/pricing, /privacy, /terms) ---------------------------
 def public_pages_enabled() -> bool:
-    """Off until the owner has approved the prices and legal details."""
+    """Privacy and terms. Off until the owner has approved the legal details."""
     return _bool("YVOS_PUBLIC_PAGES", False)
+
+
+def pricing_page_enabled() -> bool:
+    """Pricing. Needs the public pages and the owner's OK on the prices."""
+    return public_pages_enabled() and _bool("YVOS_PRICING_PAGE", False)
 
 
 def legal_contact() -> dict:

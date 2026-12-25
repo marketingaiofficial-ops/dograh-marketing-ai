@@ -10,6 +10,7 @@ router = APIRouter(prefix="/public/yvos", tags=["yourvoiceos-public"])
 
 class PublicSiteOut(BaseModel):
     enabled: bool
+    pricing: bool = False
     company: str = ""
     address: str = ""
     gstin: str = ""
@@ -25,5 +26,8 @@ async def public_site() -> PublicSiteOut:
     if not config.public_pages_enabled():
         return PublicSiteOut(enabled=False)
     return PublicSiteOut(
-        enabled=True, gst_percent=config.gst_rate_bps() / 100, **config.legal_contact()
+        enabled=True,
+        pricing=config.pricing_page_enabled(),
+        gst_percent=config.gst_rate_bps() / 100,
+        **config.legal_contact(),
     )

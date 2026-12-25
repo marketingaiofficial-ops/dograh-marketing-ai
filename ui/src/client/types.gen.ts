@@ -6104,6 +6104,10 @@ export type PublicSiteOut = {
      */
     enabled: boolean;
     /**
+     * Pricing
+     */
+    pricing?: boolean;
+    /**
      * Company
      */
     company?: string;

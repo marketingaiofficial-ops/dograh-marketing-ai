@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 
 export default async function PricingPage() {
     const site = await getPublicSite();
-    if (!site) notFound();
+    if (!site?.pricing) notFound();
     return (
         <PublicPage site={site}>
             <div className="mx-auto mb-10 max-w-3xl text-center">
