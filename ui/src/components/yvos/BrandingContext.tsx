@@ -49,6 +49,12 @@ export function useBranding(): BrandingOut | null {
     return branding;
 }
 
+/** The name customers see: their white-label brand when it is on, otherwise ours. */
+export function useBrandName(): string {
+    const branding = useBranding();
+    return (branding?.white_label_enabled && branding.brand_name) || DEFAULT_BRAND_NAME;
+}
+
 export function BrandMark() {
     const { user } = useAuth();
     const loaded = useBranding();

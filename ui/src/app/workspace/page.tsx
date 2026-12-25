@@ -243,7 +243,7 @@ export default function WorkspacePage() {
                 </div>
             )}
 
-            {/* YourVoiceOS: shown when workspaces can be added; never a Dograh Enterprise upsell. */}
+            {/* YourVoiceOS: shown when workspaces can be added; never an Enterprise upsell. */}
             {canAddWorkspace && (
                 <PageSection
                     title="Multiple workspaces"
@@ -251,7 +251,7 @@ export default function WorkspacePage() {
                 >
                     {!canAddWorkspace ? (
                         <EnterpriseNotice>
-                            Creating additional workspaces is included in the Dograh Enterprise plan.
+                            Creating additional workspaces is included in the Enterprise plan.
                         </EnterpriseNotice>
                     ) : (
                         <>
@@ -270,7 +270,7 @@ export default function WorkspacePage() {
                     {loadError && <p role="alert" className="text-sm text-destructive">{loadError}</p>}
                     {canManageMembers && !hasFeature(Feature.ROLE_ASSIGNMENT) && members && members.length > 1 && (
                         <EnterpriseNotice>
-                            Changing a member&apos;s role is part of Dograh Enterprise. The roles below
+                            Changing a member&apos;s role is part of the Enterprise edition. The roles below
                             stay in effect.
                         </EnterpriseNotice>
                     )}

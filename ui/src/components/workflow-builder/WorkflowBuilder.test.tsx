@@ -5,6 +5,7 @@ import { WorkflowBuilder } from './WorkflowBuilder';
 
 const can = vi.hoisted(() => vi.fn(() => true));
 const access = vi.hoisted(() => ({ loaded: true }));
+vi.mock('@/components/yvos/BrandingContext', () => ({ useBrandName: () => 'YourVoiceOS' }));
 vi.mock('@/context/AccessContext', () => ({ useAccess: () => ({ access: access.loaded ? {} : null, can }) }));
 
 const mocks = vi.hoisted(() => ({ signedIn: true, get: vi.fn(), open: vi.fn(), events: vi.fn(), cancel: vi.fn(), send: vi.fn(), save: vi.fn(), push: vi.fn(), list: vi.fn(), rename: vi.fn(), remove: vi.fn(), continueFrom: vi.fn(), undo: vi.fn(), restore: vi.fn(), memory: vi.fn(), token: vi.fn(async () => 'token'), dograhStatus: 'connected', deploymentMode: 'oss', refreshDograh: vi.fn() }));
@@ -379,7 +380,7 @@ it('asks hosted organizations to fix their Dograh connection on the Models page'
     const gate = await screen.findByRole('region', { name: 'Agent builder setup' });
     expect(gate.textContent).toContain('no longer accepts');
     expect(screen.getByRole('link', { name: 'Open Models page' }).getAttribute('href')).toBe('/model-configurations');
-    expect(screen.queryByRole('button', { name: 'Connect Dograh account' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Connect YourVoiceOS models account' })).toBeNull();
     // Editing an agent already has a canvas.
     expect(screen.queryByRole('button', { name: 'Start from a blank canvas' })).toBeNull();
     expect(screen.queryByRole('textbox')).toBeNull();
@@ -601,7 +602,7 @@ it('opens as an assistant beside another page: its own conversation and a way to
     window.localStorage.clear();
     render(<WorkflowBuilder surface="assistant" />);
     await screen.findByText('How can I help?');
-    expect(screen.getByRole('heading', { name: 'Dograh assistant' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'YourVoiceOS assistant' })).toBeTruthy();
     // The address belongs to the page underneath; its session is not this conversation.
     expect(mocks.get).not.toHaveBeenCalled();
     expect((screen.getByRole('link', { name: 'Build an agent' }) as HTMLAnchorElement).getAttribute('href')).toBe('/workflow/create');

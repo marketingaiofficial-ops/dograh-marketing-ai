@@ -100,7 +100,7 @@ function CodeEntry() {
     const complete = code.replace('-', '').length === CODE_LENGTH;
     return <>
         <Heading title="Connect a self-hosted installation">
-            Enter the code your Dograh installation shows when you choose to connect a Dograh account.
+            Enter the code your YourVoiceOS installation shows when you choose to connect a YourVoiceOS account.
         </Heading>
         <form className="space-y-4" onSubmit={event => {
             event.preventDefault();
@@ -148,7 +148,7 @@ function SignIn({ code }: { code: string }) {
 
     return <>
         <Heading title="Sign in to connect">
-            A self-hosted Dograh installation wants to use Dograh models with your account.
+            A self-hosted YourVoiceOS installation wants to use YourVoiceOS models with your account.
             Sign in, or create a free account with trial credits.
         </Heading>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
@@ -224,7 +224,7 @@ function Approval({ code }: { code: string }) {
     const enterAnother = <Button asChild variant="outline" className="w-full"><Link href="/connect">Enter a different code</Link></Button>;
 
     if (decision === 'approved') return <Outcome icon={CheckCircle2} tone="success" title="Installation connected">
-        <p><span className="font-medium text-foreground">{install}</span> can now use Dograh models on {team}.</p>
+        <p><span className="font-medium text-foreground">{install}</span> can now use YourVoiceOS models on {team}.</p>
         <p>Go back to your installation. It finishes setting up within a few seconds, and you can close this tab.</p>
     </Outcome>;
     if (decision === 'denied') return <Outcome icon={XCircle} tone="neutral" title="Request denied">
@@ -244,7 +244,7 @@ function Approval({ code }: { code: string }) {
 
     return <>
         <Heading title="Connect a self-hosted installation">
-            A self-hosted Dograh installation wants to use Dograh models with your account,{' '}
+            A self-hosted YourVoiceOS installation wants to use YourVoiceOS models with your account,{' '}
             <span className="font-medium text-foreground">{user?.primaryEmail}</span>.
         </Heading>
 
@@ -262,7 +262,7 @@ function Approval({ code }: { code: string }) {
                 <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted"><Users className="size-4" aria-hidden /></span>
                 <div className="min-w-0">
                     <p className="truncate font-medium">{team}</p>
-                    <p className="text-sm text-muted-foreground">Your Dograh team. Its credits pay for this installation&apos;s usage.</p>
+                    <p className="text-sm text-muted-foreground">Your YourVoiceOS team. Its credits pay for this installation&apos;s usage.</p>
                 </div>
             </div>
         </div>
@@ -278,7 +278,7 @@ function Approval({ code }: { code: string }) {
         </div>
 
         <p className="text-sm leading-6 text-muted-foreground">
-            Approving gives the installation a key for Dograh models only, not access to your account.
+            Approving gives the installation a key for YourVoiceOS models only, not access to your account.
             It appears under Service Keys on your <Link href="/api-keys" className="text-foreground underline underline-offset-4">API Keys</Link> page,
             where you can archive it to disconnect the installation.
         </p>
@@ -328,9 +328,9 @@ export default function ConnectPage() {
     return <Shell>
         {auth.loading ? <Waiting>Loading…</Waiting> : auth.provider === 'stack'
             ? <Suspense fallback={<Waiting>Loading…</Waiting>}><ConnectFlow /></Suspense>
-            : <Outcome icon={AlertCircle} tone="neutral" title="Approve on Dograh"
-                action={<Button asChild className="w-full"><a href="https://app.dograh.com/connect">Open Dograh</a></Button>}>
-                <p>Connection requests are approved on app.dograh.com. Open the link your installation showed you, or enter its code there.</p>
+            : <Outcome icon={AlertCircle} tone="neutral" title="Approve on our model service"
+                action={<Button asChild className="w-full"><a href="https://app.dograh.com/connect">Continue</a></Button>}>
+                <p>Connection requests are approved on our model service. Open the link your installation showed you, or enter its code there.</p>
             </Outcome>}
     </Shell>;
 }

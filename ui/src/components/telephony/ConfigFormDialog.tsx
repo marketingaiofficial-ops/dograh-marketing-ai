@@ -39,6 +39,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { detailFromError } from "@/lib/apiError";
 import { useAuth } from "@/lib/auth";
 import { copyTextToClipboard } from "@/lib/clipboard";
+import { metadataWithOurName, ourGuideUrl } from "@/lib/ourName";
 
 interface ConfigFormDialogProps {
   open: boolean;
@@ -147,7 +148,7 @@ export function ConfigFormDialog({
         { headers: { Authorization: `Bearer ${token}` } },
       );
       if (cancelled) return;
-      const list = res.data?.providers ?? [];
+      const list = metadataWithOurName(res.data?.providers ?? []);
       setProviders(list);
       if (existing) {
         setProviderName(existing.provider);
@@ -307,7 +308,7 @@ export function ConfigFormDialog({
             )}
             {currentProvider?.docs_url && (
               <a
-                href={currentProvider.docs_url}
+                href={ourGuideUrl(currentProvider.docs_url)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1 text-xs text-blue-600 underline"

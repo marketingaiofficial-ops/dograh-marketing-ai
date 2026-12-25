@@ -25,15 +25,15 @@ export function BuilderDograhGate({ reason, onConnected, offerBlankCanvas }: Bui
     const { createBlankWorkflow, pendingLabel, ready } = useCreateBlankWorkflow();
 
     const title = reason === 'invalid'
-        ? (selfHosted ? 'Reconnect your Dograh account' : 'Check your Dograh connection')
-        : 'Agent builder runs on Dograh models';
+        ? (selfHosted ? 'Reconnect your models account' : 'Check your connection')
+        : 'Agent builder runs on YourVoiceOS models';
     const description = selfHosted
         ? (reason === 'invalid'
-            ? "Dograh no longer accepts this installation's key. Reconnect your Dograh account to keep using the agent builder."
-            : 'Connect a free Dograh account to use the agent builder. You get trial credits, with no API keys to copy.')
+            ? "YourVoiceOS no longer accepts this installation's key. Reconnect your models account to keep using the agent builder."
+            : 'Connect a free YourVoiceOS models account to use the agent builder. You get trial credits, with no API keys to copy.')
         : (reason === 'invalid'
-            ? "Dograh no longer accepts this organization's Dograh key. Check the Dograh connection on the Models page."
-            : 'This organization has no Dograh connection. Add one on the Models page to use the agent builder.');
+            ? "YourVoiceOS no longer accepts this organization's key. Check the YourVoiceOS connection on the Models page."
+            : 'This organization has no YourVoiceOS connection. Add one on the Models page to use the agent builder.');
 
     return <div role="region" aria-label="Agent builder setup" className="space-y-4 rounded-xl border bg-background p-5 text-left">
         <div>

@@ -71,6 +71,7 @@ import { detailFromError } from "@/lib/apiError";
 import { useAuth } from "@/lib/auth";
 import { copyTextToClipboard } from "@/lib/clipboard";
 import { formatDateTime } from "@/lib/dateTime";
+import { withOurName } from "@/lib/ourName";
 import { resolveWebhookBaseUrl } from "@/lib/webhookUrl";
 
 const INBOUND_WEBHOOK_PATH = "/api/v1/telephony/inbound/run";
@@ -314,7 +315,7 @@ export default function TelephonyConfigurationDetailPage() {
         <CardHeader className="flex flex-row items-start justify-between gap-4">
           <div className="space-y-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <CardTitle className="truncate">{config.name}</CardTitle>
+              <CardTitle className="truncate">{withOurName(config.name)}</CardTitle>
               <Badge variant="secondary">{config.provider}</Badge>
               {config.is_default_outbound && (
                 <Badge className="gap-1">
@@ -507,7 +508,7 @@ export default function TelephonyConfigurationDetailPage() {
                 ? "Numbers this configuration answers calls on."
                 : "Numbers used as caller ID for outbound and accepted for inbound matching. SIP URIs and extensions are supported alongside PSTN numbers."}{" "}
               <a
-                href="https://docs.dograh.com/integrations/telephony/inbound"
+                href="/help/integrations/telephony/inbound"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-0.5 underline"

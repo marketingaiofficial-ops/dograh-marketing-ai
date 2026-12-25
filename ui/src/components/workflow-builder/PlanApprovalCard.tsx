@@ -5,12 +5,13 @@ import { useId, useState } from 'react';
 import type { BuilderPlanApproval, CallBrief } from '@/client/types.gen';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
+import { withOurName } from '@/lib/ourName';
 
 const DIRECTION_LABEL: Record<CallBrief['direction'], string> = { inbound: 'Inbound', outbound: 'Outbound', both: 'Inbound & outbound' };
 
 function PlanList({ title, items }: { title: string; items?: string[] }) {
     if (!items?.length) return null;
-    return <section><h3 className="font-medium">{title}</h3><ul className="mt-1 list-disc space-y-1 pl-5">{items.map((item, index) => <li key={index} className="break-words">{item}</li>)}</ul></section>;
+    return <section><h3 className="font-medium">{title}</h3><ul className="mt-1 list-disc space-y-1 pl-5">{items.map((item, index) => <li key={index} className="break-words">{withOurName(item)}</li>)}</ul></section>;
 }
 
 /** The requirements as agreed, including what can be built now and what cannot. */

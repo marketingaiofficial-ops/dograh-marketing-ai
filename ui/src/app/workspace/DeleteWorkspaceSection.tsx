@@ -47,7 +47,7 @@ export function DeleteWorkspaceSection({ workspace }: { workspace: WorkspaceSumm
     return (
         <PageSection
             title="Delete workspace"
-            description="Everyone will lose access to this workspace. Dograh will keep its workflows, call history and files."
+            description="Everyone will lose access to this workspace. YourVoiceOS will keep its workflows, call history and files."
         >
             <AlertDialog open={open} onOpenChange={(next) => {
                 if (deleting) return;

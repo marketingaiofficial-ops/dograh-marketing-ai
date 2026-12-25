@@ -1,23 +1,23 @@
 export const HEADLESS_CHAT_EXAMPLE = `let chatState = 'idle';
 
-function withDograhWidget(callback) {
-  if (window.DograhWidget) {
-    callback(window.DograhWidget);
+function withYourVoiceOSWidget(callback) {
+  if (window.YourVoiceOSWidget) {
+    callback(window.YourVoiceOSWidget);
     return;
   }
 
-  const script = document.getElementById('dograh-widget');
+  const script = document.getElementById('yourvoiceos-widget');
   if (!script) {
-    console.error('Dograh embed script not found');
+    console.error('YourVoiceOS embed script not found');
     return;
   }
 
   script.addEventListener('load', () => {
-    if (window.DograhWidget) callback(window.DograhWidget);
+    if (window.YourVoiceOSWidget) callback(window.YourVoiceOSWidget);
   }, { once: true });
 }
 
-withDograhWidget((widget) => {
+withYourVoiceOSWidget((widget) => {
   widget.onChatStateChange((state) => {
     chatState = state; // idle | starting | ready | waiting | ended | expired | error
   });

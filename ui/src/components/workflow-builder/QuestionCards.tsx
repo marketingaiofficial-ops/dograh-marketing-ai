@@ -6,6 +6,7 @@ import type { BuilderInterrupt } from '@/client/types.gen';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { withOurName } from '@/lib/ourName';
 
 type Answers = Record<string, Record<string, string[]>>;
 
@@ -36,7 +37,7 @@ export function QuestionCards({ pending, disabled, onSubmit, onSkip, skipLabel =
         onSubmit(answers);
     }}>
         {questions.map(({ question, key }) => <fieldset key={key} disabled={disabled} className="space-y-3">
-            <legend className="mb-2 text-sm font-medium">{question.title}</legend>
+            <legend className="mb-2 text-sm font-medium">{withOurName(question.title)}</legend>
             {question.kind === 'multiple' && <p className="text-xs text-muted-foreground">Select all that apply.</p>}
             {valuesFor(key, question.kind === 'multiple').length > 20 && <p role="alert" className="text-xs text-destructive">Choose at most 20 answers.</p>}
             {question.kind !== 'text' && <div className="flex flex-wrap gap-2">
