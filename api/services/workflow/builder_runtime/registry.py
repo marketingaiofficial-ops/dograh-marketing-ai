@@ -22,6 +22,8 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Mapping
 
+from api.services.yvos.our_name import HELP_URL, with_our_name
+
 # Bump when tools, state or prompts change in a way an open conversation cannot
 # absorb. Conversations started on another version become read-only.
 HARNESS_VERSION = 6
@@ -33,8 +35,7 @@ TIER_LABELS = {READ: "read", DRAFT: "draft edit", OUTSIDE: "outside the draft"}
 
 _TOOLKITS = Path(__file__).parent / "assets" / "toolkits"
 
-SUPPORT_URL = "https://join.slack.com/t/dograh-community/shared_invite/zt-4anp45mlu-ukR3jTqwdDFMEpqeBhKn6g"
-DOCS_URL = "https://docs.dograh.com"
+DOCS_URL = HELP_URL
 
 
 @dataclass(frozen=True)
@@ -81,8 +82,12 @@ class Pack:
         paths = [_TOOLKITS / f"{self.name}.md"]
         if holder:
             paths.append(_TOOLKITS / f"{self.name}.{holder}.md")
-        return "\n\n".join(
-            path.read_text(encoding="utf-8").strip() for path in paths if path.exists()
+        return with_our_name(
+            "\n\n".join(
+                path.read_text(encoding="utf-8").strip()
+                for path in paths
+                if path.exists()
+            )
         )
 
     @property

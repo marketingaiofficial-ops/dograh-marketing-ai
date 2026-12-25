@@ -18,7 +18,7 @@ from .transport import create_transport
 
 # Prefix keeps the generated name recognisable in a customer's dialplan; the
 # random half is what makes it unique.
-_STASIS_APP_NAME_PREFIX = "dograh_"
+_STASIS_APP_NAME_PREFIX = "yourvoiceos_"
 
 
 def _generate_stasis_app_name() -> str:

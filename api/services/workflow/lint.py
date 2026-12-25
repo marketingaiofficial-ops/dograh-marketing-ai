@@ -76,7 +76,7 @@ def _check_template(text: str) -> tuple[list[str], list[str]]:
             # compile, so everything else in it reaches the caller untouched.
             detail = (reason or "invalid template").rstrip(".")
             errors.append(
-                f"This is not a template Dograh can render ({detail}), so it "
+                f"This is not a template YourVoiceOS can render ({detail}), so it "
                 f"would be read out as written. {_SUPPORTED}"
             )
             return errors, warnings

@@ -32,6 +32,7 @@ from api.services.workflow.builder_runtime.agent import builder_instructions
 from api.services.workflow.dto import ReactFlowDTO
 from api.services.workflow.lint import lint_workflow
 from api.services.workflow.workflow_graph import WorkflowGraph
+from api.services.yvos.our_name import with_our_name
 from api.tests.support.builder_harness import SPECS, Conversation, brief_call
 
 AUTHORING = Path(authoring.__file__).parent
@@ -59,7 +60,7 @@ async def test_mcp_serves_stage_guidance_and_the_builder_shares_its_rules():
         "build",
         "review",
     }
-    core = render_authoring_instructions("").strip()
+    core = with_our_name(render_authoring_instructions("").strip())
     async with Client(mcp) as client:
         instructions = client.instructions
     assert instructions is not None
@@ -139,13 +140,13 @@ def test_each_specialist_has_its_own_prompt_and_they_share_one_set_of_rules():
         for item in registry.SPECIALISTS
     }
     titles = {
-        "assistant": "# Dograh assistant",
-        "builder": "# Dograh agent builder",
-        "calls": "# Dograh calls specialist",
-        "telephony": "# Dograh telephony specialist",
-        "voice": "# Dograh voice and model specialist",
-        "integrations": "# Dograh integrations specialist",
-        "knowledge": "# Dograh knowledge specialist",
+        "assistant": "# YourVoiceOS assistant",
+        "builder": "# YourVoiceOS agent builder",
+        "calls": "# YourVoiceOS calls specialist",
+        "telephony": "# YourVoiceOS telephony specialist",
+        "voice": "# YourVoiceOS voice and model specialist",
+        "integrations": "# YourVoiceOS integrations specialist",
+        "knowledge": "# YourVoiceOS knowledge specialist",
     }
     assert set(prompts) == set(titles)
     for name, prompt in prompts.items():

@@ -1,4 +1,10 @@
-# Dograh AI
+# YourVoiceOS
+
+YourVoiceOS is a voice AI platform for building, testing and running phone and web
+agents. It is built on the open source Dograh project (BSD 2-Clause, see
+[LICENSE](LICENSE)); the project's own introduction follows.
+
+## Dograh AI
 
 <p align="center">
   <a href="https://www.producthunt.com/products/dograh">

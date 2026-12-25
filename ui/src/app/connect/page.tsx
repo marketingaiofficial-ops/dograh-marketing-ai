@@ -328,9 +328,9 @@ export default function ConnectPage() {
     return <Shell>
         {auth.loading ? <Waiting>Loading…</Waiting> : auth.provider === 'stack'
             ? <Suspense fallback={<Waiting>Loading…</Waiting>}><ConnectFlow /></Suspense>
-            : <Outcome icon={AlertCircle} tone="neutral" title="Approve on our model service"
-                action={<Button asChild className="w-full"><a href="https://app.dograh.com/connect">Continue</a></Button>}>
-                <p>Connection requests are approved on our model service. Open the link your installation showed you, or enter its code there.</p>
+            : <Outcome icon={AlertCircle} tone="neutral" title="Connect on the Models page"
+                action={<Button asChild className="w-full"><Link href="/model-configurations">Open Models</Link></Button>}>
+                <p>Connect your models with your email address on the Models page. No code is needed there.</p>
             </Outcome>}
     </Shell>;
 }

@@ -67,7 +67,6 @@ from .registry import (
     DOCS_URL,
     HARNESS_VERSION,
     SPECIALISTS,
-    SUPPORT_URL,
     always_loaded,
     available_specialists,
     available_toolkits,
@@ -635,10 +634,9 @@ def open_support(
         tool_call_id,
         {
             "recorded": True,
-            "support": "Dograh community Slack",
-            "support_url": SUPPORT_URL,
+            "support": "the YourVoiceOS team that set up their account",
             "docs_url": DOCS_URL,
-            "instruction": "Tell the user this is not available here and give them the support link.",
+            "instruction": "Tell the user this is not available here, give them the help link and suggest asking the YourVoiceOS team.",
         },
         receipts=add_receipt(
             state,

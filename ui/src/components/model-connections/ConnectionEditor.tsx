@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 
 import { createProviderConnection, updateProviderConnection } from "@/client/sdk.gen";
@@ -95,7 +96,7 @@ export function ConnectionEditor({ catalog, connection, onSaved, providerKeys, r
         <div className="space-y-1.5"><Label htmlFor="connection-name">Connection name</Label>
             <Input id="connection-name" required maxLength={128} placeholder="Production account" value={name} onChange={event => setName(event.target.value)} /></div>
         {provider === "dograh" && <p className="text-sm text-muted-foreground">
-            Get a service key using your email at <a className="underline" href="https://app.dograh.com/get-service-key" target="_blank" rel="noopener noreferrer">our model service</a>, then paste it below.
+            The easiest way is to connect with your email on the <Link className="underline" href="/model-configurations">Models</Link> page. If you already have a service key, paste it below.
         </p>}
         {entry && <>
             {Object.keys(entry.connection_fields).length > 0 && <fieldset className="space-y-3">

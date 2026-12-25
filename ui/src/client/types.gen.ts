@@ -2347,7 +2347,7 @@ export type CurrentUsageResponse = {
      */
     period_end: string;
     /**
-     * Used Dograh Tokens
+     * Used YourVoiceOS Tokens
      */
     used_dograh_tokens: number;
     /**
@@ -2513,7 +2513,7 @@ export type DailyUsageBreakdownResponse = {
      */
     total_cost_usd?: number | null;
     /**
-     * Total Dograh Tokens
+     * Total YourVoiceOS Tokens
      */
     total_dograh_tokens: number;
     /**
@@ -2539,7 +2539,7 @@ export type DailyUsageItem = {
      */
     cost_usd?: number | null;
     /**
-     * Dograh Tokens
+     * YourVoiceOS Tokens
      */
     dograh_tokens: number;
     /**
@@ -3560,7 +3560,7 @@ export type HttpApiConfig = {
     /**
      * Preset Parameters
      *
-     * Parameters injected by Dograh from fixed values or workflow context templates.
+     * Parameters injected by YourVoiceOS from fixed values or workflow context templates.
      */
     preset_parameters?: Array<PresetToolParameter> | null;
     /**
@@ -3656,7 +3656,7 @@ export type HttpTransferResolverConfig = {
     /**
      * Wait Message
      *
-     * Optional short message played while Dograh resolves routing.
+     * Optional short message played while YourVoiceOS resolves routing.
      */
     wait_message?: string | null;
     /**
@@ -3668,7 +3668,7 @@ export type HttpTransferResolverConfig = {
     /**
      * Preset Parameters
      *
-     * Parameters injected by Dograh from fixed values or workflow context templates.
+     * Parameters injected by YourVoiceOS from fixed values or workflow context templates.
      */
     preset_parameters?: Array<PresetToolParameter> | null;
 };
@@ -4772,13 +4772,13 @@ export type NodeTypesResponse = {
     /**
      * Platform Variables
      *
-     * Template variables Dograh sets in every run, test calls included (for example `workflow_run_id`), so a workflow never needs a value for them.
+     * Template variables YourVoiceOS sets in every run, test calls included (for example `workflow_run_id`), so a workflow never needs a value for them.
      */
     platform_variables?: Array<string>;
     /**
      * Pre Call Fetch Variables
      *
-     * Template variables Dograh fills in when rendering the Start-node pre-call fetch request (`pre_call_fetch_*` fields).
+     * Template variables YourVoiceOS fills in when rendering the Start-node pre-call fetch request (`pre_call_fetch_*` fields).
      */
     pre_call_fetch_variables?: Array<string>;
 };
@@ -4928,7 +4928,7 @@ export type OrganizationPreferences = {
     /**
      * Disposition Mapping
      *
-     * Dograh disposition -> the code this organization uses for it. Applied when writing `gathered_context.mapped_call_disposition`, so webhooks, run filters, reports and external-PBX write-backs all read the organization's own vocabulary. Dispositions absent from the mapping pass through unchanged.
+     * YourVoiceOS disposition -> the code this organization uses for it. Applied when writing `gathered_context.mapped_call_disposition`, so webhooks, run filters, reports and external-PBX write-backs all read the organization's own vocabulary. Dispositions absent from the mapping pass through unchanged.
      */
     disposition_mapping?: {
         [key: string]: string;
@@ -4959,7 +4959,7 @@ export type OrganizationPreferencesResponse = {
     /**
      * Disposition Mapping
      *
-     * Dograh disposition -> the code this organization uses for it. Applied when writing `gathered_context.mapped_call_disposition`, so webhooks, run filters, reports and external-PBX write-backs all read the organization's own vocabulary. Dispositions absent from the mapping pass through unchanged.
+     * YourVoiceOS disposition -> the code this organization uses for it. Applied when writing `gathered_context.mapped_call_disposition`, so webhooks, run filters, reports and external-PBX write-backs all read the organization's own vocabulary. Dispositions absent from the mapping pass through unchanged.
      */
     disposition_mapping?: {
         [key: string]: string;
@@ -5523,7 +5523,7 @@ export type PlivoConfigurationRequest = {
 /**
  * PresetToolParameter
  *
- * A parameter injected by Dograh at runtime.
+ * A parameter injected by YourVoiceOS at runtime.
  */
 export type PresetToolParameter = {
     /**
@@ -5913,7 +5913,7 @@ export type PromptVariablesConfiguration = {
     /**
      * Mode
      *
-     * Enable prompt caching optimization with call_context. Dograh manages explicit caching automatically for eligible providers and models.
+     * Enable prompt caching optimization with call_context. YourVoiceOS manages explicit caching automatically for eligible providers and models.
      */
     mode?: 'inline' | 'call_context';
     /**
@@ -8346,7 +8346,7 @@ export type TrafficVariantStats = {
  *
  * Most of how a handoff sounds is fixed: the caller hears a ringer while the
  * next agent is prepared. The handover line is configurable because it is
- * caller-facing and Dograh runs in more than one language, and so is how the
+ * caller-facing and YourVoiceOS runs in more than one language, and so is how the
  * next agent opens: an agent that greets callers on its own number should
  * not re-introduce itself mid-conversation, and one that only ever answers
  * handoffs needs a line of its own before it picks the conversation up.
@@ -8355,7 +8355,7 @@ export type TransferAgentConfig = {
     /**
      * Workflow Id
      *
-     * Id of the Dograh agent to transfer to. Must be in the same organization, and must not be a speech-to-speech agent.
+     * Id of the YourVoiceOS agent to transfer to. Must be in the same organization, and must not be a speech-to-speech agent.
      */
     workflow_id: number;
     /**
@@ -8441,7 +8441,7 @@ export type TransferCallConfig = {
     /**
      * Call Disposition
      *
-     * Optional disposition to record after a successful transfer. When omitted, Dograh records its provider-specific transfer default.
+     * Optional disposition to record after a successful transfer. When omitted, YourVoiceOS records its provider-specific transfer default.
      */
     call_disposition?: string | null;
     /**
@@ -8574,7 +8574,7 @@ export type TrunkListResponse = {
  *
  * ``settings`` is the provider's own trunk schema (validated on write against
  * ``ProviderSpec.trunk_settings_cls``). The provider-side identifier is
- * Dograh's bookkeeping and is not exposed.
+ * YourVoiceOS's bookkeeping and is not exposed.
  */
 export type TrunkResponse = {
     /**
@@ -8874,7 +8874,7 @@ export type UsageHistoryResponse = {
      */
     runs: Array<WorkflowRunUsageResponse>;
     /**
-     * Total Dograh Tokens
+     * Total YourVoiceOS Tokens
      */
     total_dograh_tokens: number;
     /**
@@ -9961,7 +9961,7 @@ export type WorkflowRunUsageResponse = {
      */
     created_at: string;
     /**
-     * Dograh Token Usage
+     * YourVoiceOS Token Usage
      */
     dograh_token_usage: number;
     /**
@@ -23919,7 +23919,7 @@ export type ActiveCallsApiV1HealthActiveCallsGetData = {
     body?: never;
     headers?: {
         /**
-         * X-Dograh-Devops-Secret
+         * X-YourVoiceOS-Devops-Secret
          */
         'X-Dograh-Devops-Secret'?: string | null;
     };
@@ -23954,7 +23954,7 @@ export type AutoscaleMetricApiV1HealthAutoscaleMetricGetData = {
     body?: never;
     headers?: {
         /**
-         * X-Dograh-Devops-Secret
+         * X-YourVoiceOS-Devops-Secret
          */
         'X-Dograh-Devops-Secret'?: string | null;
     };

@@ -438,7 +438,7 @@ async def test_opening_states_the_notes_checklist_and_source_once():
     assert text.endswith("<user_request>\nWhat does this agent do?\n</user_request>")
     # What a specialist knows is its system prompt, never part of the
     # conversation.
-    assert system.content.startswith("# Dograh assistant")
+    assert system.content.startswith("# YourVoiceOS assistant")
     assert "<capability" not in text and "<toolkit" not in text
     assert "<mode>" not in text
     assert "Front desk for a dental clinic" in text

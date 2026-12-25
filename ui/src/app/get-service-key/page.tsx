@@ -6,7 +6,6 @@ import {
     Check,
     CheckCircle2,
     Copy,
-    ExternalLink,
     KeyRound,
     Loader2,
     type LucideIcon,
@@ -200,8 +199,8 @@ export default function GetServiceKeyPage() {
                         <Button className="h-11 w-full" onClick={() => void refresh()}>Try again</Button>
                     </div>
                     : config.deploymentMode === 'saas' && auth.provider === 'stack' ? <VerifiedServiceKeyForm /> : <div className="space-y-6">
-                        <ServiceKeyHeading title="Get a service key" description="Get your key from your models account, then return to connect it to this installation." />
-                        <Button asChild className="h-11 w-full"><a href="https://app.dograh.com/get-service-key">Continue<ExternalLink aria-hidden /></a></Button>
+                        <ServiceKeyHeading title="Get a service key" description="Connect with your email address on the Models page. Your service key is created and saved for you." />
+                        <Button asChild className="h-11 w-full"><Link href="/model-configurations">Open Models<ArrowRight aria-hidden /></Link></Button>
                         <p className="border-t pt-4 text-sm leading-6 text-muted-foreground">Already have a key? <Link href="/provider-connections" className="font-medium text-foreground underline underline-offset-4">Add it in Providers</Link>.</p>
                     </div>}
             </div>
