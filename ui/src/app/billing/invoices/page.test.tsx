@@ -157,8 +157,8 @@ describe("invoices page", () => {
         mocks.config.deploymentMode = "oss";
         render(<InvoicesPage />);
 
-        expect(await screen.findByText(/available there/)).toBeTruthy();
-        expect(screen.getByRole("link", { name: "app.dograh.com" }).getAttribute("href"))
+        expect(await screen.findByText(/kept by our model service/)).toBeTruthy();
+        expect(screen.getByRole("link", { name: "Open your invoices" }).getAttribute("href"))
             .toBe("https://app.dograh.com/billing/invoices");
         expect(mocks.listPayments).not.toHaveBeenCalled();
     });

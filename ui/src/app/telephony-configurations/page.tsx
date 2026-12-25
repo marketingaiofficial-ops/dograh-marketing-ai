@@ -178,7 +178,7 @@ export default function TelephonyConfigurationsPage() {
       <PageLayout eyebrow="build" title="Telephony configurations" description={<>Connect one or more telephony provider accounts. Each campaign uses one
         configuration; inbound calls are routed to the right one by account ID.{" "}
         <a
-          href="https://docs.dograh.com/integrations/telephony/overview"
+          href="/help/integrations/telephony/overview"
           target="_blank"
           rel="noopener noreferrer"
           className="inline-flex items-center gap-0.5 underline"

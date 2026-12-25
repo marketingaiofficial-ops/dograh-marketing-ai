@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { listNodeTypesApiV1NodeTypesGet } from "@/client/sdk.gen";
 import type { NodeSpec, NodeTypesResponse } from "@/client/types.gen";
 import { useAuth } from "@/lib/auth";
+import { metadataWithOurName } from "@/lib/ourName";
 
 interface State {
     specs: NodeSpec[];
@@ -25,7 +26,7 @@ function loadNodeTypes(): Promise<NodeTypesResponse | null> {
     if (!_inflight) {
         _inflight = listNodeTypesApiV1NodeTypesGet({ throwOnError: true })
             .then(({ data }) => {
-                _cache = data ?? null;
+                _cache = data ? metadataWithOurName(data) : null;
                 return _cache;
             })
             .catch((err: unknown) => {

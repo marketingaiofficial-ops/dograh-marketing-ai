@@ -8,6 +8,7 @@ import type { BuilderConversation, BuilderMessage } from '@/client/types.gen';
 import { Button } from '@/components/ui/button';
 import { formatConversationDate } from '@/components/workflow-builder/ConversationHistory';
 import { detailFromError } from '@/lib/apiError';
+import { withOurName } from '@/lib/ourName';
 
 /**
  * Shown above a fresh conversation so starting over never looks like lost
@@ -52,7 +53,7 @@ export function PreviousConversationCard({ previous, disabled, getAccessToken, o
             {messages?.length === 0 && <p className="text-xs text-muted-foreground">This conversation has no messages.</p>}
             {!!messages?.length && <div className="max-h-64 space-y-2 overflow-y-auto">
                 {messages.map(message => <p key={message.id} className="whitespace-pre-wrap break-words text-xs leading-5">
-                    <span className="font-medium">{message.role === 'user' ? 'You: ' : 'YourVoiceOS: '}</span><span className="text-muted-foreground">{message.content}</span>
+                    <span className="font-medium">{message.role === 'user' ? 'You: ' : 'YourVoiceOS: '}</span><span className="text-muted-foreground">{message.role === 'user' ? message.content : withOurName(message.content)}</span>
                 </p>)}
             </div>}
             <Button size="sm" variant="outline" disabled={disabled} onClick={onOpen}>Open this conversation</Button>

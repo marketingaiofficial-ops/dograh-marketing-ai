@@ -128,9 +128,9 @@ function VerifiedServiceKeyForm() {
         <ServiceKeyHeading
             title={key ? 'Your service key is ready' : verified ? (user?.selectedTeam ? 'Create your service key' : 'Choose a billing account') : user ? 'Verify your email' : 'Get your service key'}
             description={key ? 'Copy your key before leaving this page. It will only be shown once.'
-                : verified ? (user?.selectedTeam ? 'Use this account to connect your self-hosted installation to Dograh models.' : 'Select or create a team in your Dograh account, then return here to create your key.')
-                    : user ? 'Verify the email on your Dograh account before creating a service key.'
-                        : 'Connect your self-hosted installation to Dograh’s voice models. Start with your email.'}
+                : verified ? (user?.selectedTeam ? 'Use this account to connect your self-hosted installation to YourVoiceOS models.' : 'Select or create a team in your models account, then return here to create your key.')
+                    : user ? 'Verify the email on your models account before creating a service key.'
+                        : 'Connect your self-hosted installation to YourVoiceOS’s voice models. Start with your email.'}
             icon={key ? CheckCircle2 : user && !verified ? Mail : KeyRound} success={Boolean(key)}
         />
         {error && <p role="alert" className="rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
@@ -146,7 +146,7 @@ function VerifiedServiceKeyForm() {
             <div className="space-y-3">
                 <h2 className="text-sm font-medium">In your self-hosted installation</h2>
                 <ol className="list-decimal space-y-2 pl-4 text-sm leading-6 text-muted-foreground marker:text-foreground">
-                    <li>Open <strong className="font-medium text-foreground">Providers</strong> and add a Dograh provider.</li>
+                    <li>Open <strong className="font-medium text-foreground">Providers</strong> and add a YourVoiceOS provider.</li>
                     <li>Paste your Service Key and save the connection.</li>
                     <li>Select the provider in your model configuration.</li>
                 </ol>
@@ -179,7 +179,7 @@ function VerifiedServiceKeyForm() {
                     {busy ? <Loader2 className="animate-spin" aria-hidden /> : <Mail aria-hidden />}{busy ? 'Sending…' : 'Email me a sign-in code'}
                 </Button>
             </form>
-            <p className="text-xs leading-5 text-muted-foreground">We’ll send a code to sign in or create your Dograh account. Already have an account? Use the same email.</p>
+            <p className="text-xs leading-5 text-muted-foreground">We’ll send a code to sign in or create your models account. Already have an account? Use the same email.</p>
         </div>}
     </div>;
 }
@@ -196,12 +196,12 @@ export default function GetServiceKeyPage() {
             <div className="card-weave rounded-2xl border border-border/60 bg-card p-6 shadow-lg sm:p-8">
                 {auth.loading || configLoading ? <p role="status" className="flex items-center gap-2 py-12 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" aria-hidden />{configLoading ? 'Loading service key setup…' : 'Loading your account…'}</p>
                     : !config || config.backendStatus !== 'reachable' ? <div className="space-y-6">
-                        <ServiceKeyHeading title="Unable to load setup" description="We couldn’t reach Dograh. Please try again to continue setting up your service key." />
+                        <ServiceKeyHeading title="Unable to load setup" description="We couldn’t reach YourVoiceOS. Please try again to continue setting up your service key." />
                         <Button className="h-11 w-full" onClick={() => void refresh()}>Try again</Button>
                     </div>
                     : config.deploymentMode === 'saas' && auth.provider === 'stack' ? <VerifiedServiceKeyForm /> : <div className="space-y-6">
-                        <ServiceKeyHeading title="Get a Dograh service key" description="Get your key from your Dograh account, then return to connect it to this installation." />
-                        <Button asChild className="h-11 w-full"><a href="https://app.dograh.com/get-service-key">Continue to Dograh<ExternalLink aria-hidden /></a></Button>
+                        <ServiceKeyHeading title="Get a service key" description="Get your key from your models account, then return to connect it to this installation." />
+                        <Button asChild className="h-11 w-full"><a href="https://app.dograh.com/get-service-key">Continue<ExternalLink aria-hidden /></a></Button>
                         <p className="border-t pt-4 text-sm leading-6 text-muted-foreground">Already have a key? <Link href="/provider-connections" className="font-medium text-foreground underline underline-offset-4">Add it in Providers</Link>.</p>
                     </div>}
             </div>

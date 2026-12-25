@@ -13,7 +13,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { withOurName } from "@/lib/ourName";
+import { ourGuideUrl, withOurName } from "@/lib/ourName";
 
 interface SetupChecklistCardProps {
   checklist: ProviderSetupChecklist;
@@ -46,7 +46,7 @@ export function SetupChecklistCard({
           <CardTitle>Setup checklist</CardTitle>
           {checklist.docs_url && (
             <a
-              href={checklist.docs_url}
+              href={ourGuideUrl(checklist.docs_url)}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1 text-sm underline"
