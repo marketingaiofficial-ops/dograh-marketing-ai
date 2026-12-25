@@ -39,6 +39,13 @@ def billing_auto_since() -> datetime:
     return datetime(2100, 1, 1, tzinfo=UTC)
 
 
+def platform_keys_org_id() -> int | None:
+    """The platform admin's workspace whose provider keys new customer
+    workspaces get automatically (with YVOS_BILLING_AUTO_ENABLE). Unset = off."""
+    value = _int("YVOS_PLATFORM_KEYS_ORG_ID", 0)
+    return value if value > 0 else None
+
+
 def opening_credit_paise() -> int:
     return max(0, _int("YVOS_BILLING_OPENING_CREDIT_PAISE", 0))
 

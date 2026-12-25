@@ -303,13 +303,15 @@ async def sweep(_ctx=None, limit: int = 500) -> dict[str, int]:
     try:
         from api.services.yvos import platform_keys
 
+        keys_shared = await platform_keys.auto_share_new_workspaces()
         synced = await platform_keys.sync_all()
     except Exception as exc:  # a key refresh must never stop billing
         logger.error(f"[yvos billing] platform key sync failed: {exc}")
-        synced = 0
+        keys_shared = synced = 0
     return {
         "accounts_created": created,
         "calls_charged": charged,
+        "keys_shared": keys_shared,
         "keys_synced": synced,
     }
 

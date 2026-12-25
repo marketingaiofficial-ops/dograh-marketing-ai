@@ -27,7 +27,7 @@ from api.services.configuration.model_connections import (
     connection_provider,
     get_default_model_configuration,
 )
-from api.services.yvos import key_guard
+from api.services.yvos import config, key_guard
 
 SHARED_SUFFIX = " (platform)"
 DEFAULT_SETUP_NAME = "Platform voice setup"
@@ -159,6 +159,40 @@ async def share(
         f"[yvos keys] shared {created} platform key(s) with org {organization_id}"
     )
     return {"shared": created, "default_setup_uuid": setup_uuid}
+
+
+async def auto_share_new_workspaces() -> int:
+    """Give every new customer workspace the platform's keys and voice setup.
+
+    On only when the wallet is automatic (YVOS_BILLING_AUTO_ENABLE) and
+    YVOS_PLATFORM_KEYS_ORG_ID names the admin's workspace. Covers workspaces
+    created since YVOS_BILLING_AUTO_SINCE that have a wallet paying the
+    providers and no platform key yet, so customers run on our keys (and
+    the per-minute price) instead of their own or Dograh's credits.
+    Returns how many workspaces were set up.
+    """
+    platform_org_id = config.platform_keys_org_id()
+    if not (config.billing_auto_enabled() and platform_org_id):
+        return 0
+    sources = [s["uuid"] for s in await list_sources(platform_org_id)]
+    if not sources:
+        return 0
+    done = 0
+    for org_id in await yvos_db.list_orgs_awaiting_platform_keys(
+        config.billing_auto_since(), platform_org_id
+    ):
+        try:
+            await share(
+                platform_org_id,
+                org_id,
+                sources,
+                copy_default_setup=True,
+                actor_user_id=None,
+            )
+            done += 1
+        except Exception as exc:  # one workspace must not block the rest
+            logger.error(f"[yvos keys] auto-share to org {org_id} failed: {exc}")
+    return done
 
 
 async def unshare(organization_id: int, source_uuid: str) -> None:

@@ -468,3 +468,78 @@ async def test_sharing_rules(db_session):
         await platform_keys.share(
             org.id, admin_org.id, [copy_uuid], copy_default_setup=False, actor_user_id=1
         )
+
+
+async def test_new_workspaces_get_wallet_and_platform_keys_automatically(
+    db_session, monkeypatch
+):
+    """A customer who signs up after the switch-on runs on the platform's keys
+    and voice setup, with a wallet on the default plan, with no admin step."""
+    from datetime import UTC, datetime, timedelta
+
+    _, admin_org = await _make_user(db_session, "yv_auto_admin", superuser=True)
+    sarvam = await db_session.create_provider_connection(
+        admin_org.id,
+        name="Sarvam main",
+        provider="sarvam",
+        credentials={"api_key": "sk-auto-secret"},
+        connection_settings={},
+    )
+    google = await db_session.create_provider_connection(
+        admin_org.id,
+        name="Gemini",
+        provider="google",
+        credentials={"api_key": "g-auto-secret"},
+        connection_settings={},
+    )
+    setup = await db_session.create_named_model_configuration(
+        admin_org.id,
+        name="Voice",
+        configuration={
+            "version": 3,
+            "mode": "pipeline",
+            "llm": {**_sel(google), "model": "gemini-2.5-flash"},
+            "stt": _sel(sarvam),
+            "tts": _sel(sarvam),
+        },
+    )
+    await db_session.set_default_named_model_configuration(
+        admin_org.id, setup.uuid, expected_revision=setup.revision
+    )
+    await yvos_db.save_plan(
+        None,
+        name="Auto plan",
+        price_per_minute_paise=300,
+        billing_increment_seconds=1,
+        is_default=True,
+        is_active=True,
+    )
+
+    # Off by default: nothing happens without both settings.
+    since = (datetime.now(UTC) - timedelta(seconds=5)).isoformat()
+    monkeypatch.setenv("YVOS_BILLING_AUTO_SINCE", since)
+    monkeypatch.setenv("YVOS_PLATFORM_KEYS_ORG_ID", str(admin_org.id))
+    _, org = await _make_user(db_session, "yv_auto_cust")
+    assert await platform_keys.auto_share_new_workspaces() == 0
+
+    monkeypatch.setenv("YVOS_BILLING_AUTO_ENABLE", "true")
+    result = await billing.sweep()
+    assert result["keys_shared"] >= 1
+    account = await yvos_db.get_billing_account(org.id)
+    assert account is not None and account.platform_pays_providers
+    shared = await platform_keys.list_shared(org.id)
+    assert sorted(s["name"] for s in shared) == [
+        "Gemini (platform)",
+        "Sarvam main (platform)",
+    ]
+    default = await db_session.get_configuration(
+        org.id, "MODEL_CONFIGURATION_DEFAULT_UUID"
+    )
+    named = await db_session.get_named_model_configuration(org.id, default.value)
+    assert named.name == platform_keys.DEFAULT_SETUP_NAME
+    copies = {s["source_connection_uuid"]: s["connection_uuid"] for s in shared}
+    assert named.configuration["tts"]["provider_connection_uuid"] == copies[sarvam.uuid]
+    # The admin's own workspace is never set up as a customer, and a second
+    # sweep shares nothing again.
+    assert await platform_keys.list_shared(admin_org.id) == []
+    assert await platform_keys.auto_share_new_workspaces() == 0

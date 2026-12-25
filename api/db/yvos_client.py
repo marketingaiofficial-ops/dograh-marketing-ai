@@ -196,6 +196,32 @@ class YvosClient:
             )
             return [r[0] for r in res.all()]
 
+    async def list_orgs_awaiting_platform_keys(
+        self, created_since: datetime, exclude_org_id: int
+    ) -> list[int]:
+        """Workspaces created since ``created_since`` whose wallet pays the
+        providers but that have no platform key yet."""
+        async with _session() as s:
+            has_key = select(YvosPlatformConnectionModel.id).where(
+                YvosPlatformConnectionModel.organization_id == OrganizationModel.id
+            )
+            res = await s.execute(
+                select(OrganizationModel.id)
+                .join(
+                    YvosBillingAccountModel,
+                    YvosBillingAccountModel.organization_id == OrganizationModel.id,
+                )
+                .where(
+                    OrganizationModel.created_at >= created_since,
+                    OrganizationModel.deleted_at.is_(None),
+                    OrganizationModel.id != exclude_org_id,
+                    YvosBillingAccountModel.platform_pays_providers.is_(True),
+                    ~has_key.exists(),
+                )
+                .order_by(OrganizationModel.id)
+            )
+            return [r[0] for r in res.all()]
+
     async def update_billing_account(
         self, organization_id: int, **fields: Any
     ) -> YvosBillingAccountModel | None:
