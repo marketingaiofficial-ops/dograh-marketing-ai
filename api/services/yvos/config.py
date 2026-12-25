@@ -82,3 +82,23 @@ def razorpay_webhook_secret() -> str:
 
 def razorpay_configured() -> bool:
     return bool(razorpay_key_id() and razorpay_key_secret())
+
+
+# --- Public pages (/pricing, /privacy, /terms) ---------------------------
+def public_pages_enabled() -> bool:
+    """Off until the owner has approved the prices and legal details."""
+    return _bool("YVOS_PUBLIC_PAGES", False)
+
+
+def legal_contact() -> dict:
+    s = seller()
+    email = os.getenv("YVOS_CONTACT_EMAIL", "") or s["email"]
+    return {
+        "company": s["name"],
+        "address": s["address"],
+        "gstin": s["gstin"],
+        "email": email,
+        "grievance_officer": os.getenv("YVOS_GRIEVANCE_OFFICER", ""),
+        "city": os.getenv("YVOS_JURISDICTION_CITY", ""),
+        "hosting": os.getenv("YVOS_HOSTING_LOCATION", "India"),
+    }

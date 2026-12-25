@@ -2317,6 +2317,24 @@ export type CredentialResponse = {
 };
 
 /**
+ * CriterionResult
+ */
+export type CriterionResult = {
+    /**
+     * Criterion
+     */
+    criterion: string;
+    /**
+     * Passed
+     */
+    passed: boolean;
+    /**
+     * Reason
+     */
+    reason?: string;
+};
+
+/**
  * CurrentUsageResponse
  */
 export type CurrentUsageResponse = {
@@ -3246,6 +3264,20 @@ export type ErrorCondition = {
      * Type
      */
     type?: 'error';
+};
+
+/**
+ * EvaluateIn
+ */
+export type EvaluateIn = {
+    /**
+     * Criteria
+     */
+    criteria: Array<string>;
+    /**
+     * Test Case Id
+     */
+    test_case_id?: number | null;
 };
 
 /**
@@ -4556,6 +4588,30 @@ export type NamedModelConfigurationUpdate = {
      * Revision
      */
     revision?: number | null;
+};
+
+/**
+ * NextLineIn
+ */
+export type NextLineIn = {
+    /**
+     * Persona
+     */
+    persona: string;
+};
+
+/**
+ * NextLineOut
+ */
+export type NextLineOut = {
+    /**
+     * Text
+     */
+    text: string;
+    /**
+     * Ends Call
+     */
+    ends_call: boolean;
 };
 
 /**
@@ -6040,6 +6096,48 @@ export type PublicEmbedChatTurn = {
 };
 
 /**
+ * PublicSiteOut
+ */
+export type PublicSiteOut = {
+    /**
+     * Enabled
+     */
+    enabled: boolean;
+    /**
+     * Company
+     */
+    company?: string;
+    /**
+     * Address
+     */
+    address?: string;
+    /**
+     * Gstin
+     */
+    gstin?: string;
+    /**
+     * Email
+     */
+    email?: string;
+    /**
+     * Grievance Officer
+     */
+    grievance_officer?: string;
+    /**
+     * City
+     */
+    city?: string;
+    /**
+     * Hosting
+     */
+    hosting?: string;
+    /**
+     * Gst Percent
+     */
+    gst_percent?: number;
+};
+
+/**
  * PublishWorkflowRequest
  */
 export type PublishWorkflowRequest = {
@@ -6580,6 +6678,28 @@ export type SignupRequest = {
      * Name
      */
     name?: string | null;
+};
+
+/**
+ * SimulationVerdict
+ */
+export type SimulationVerdict = {
+    /**
+     * Passed
+     */
+    passed: boolean;
+    /**
+     * Results
+     */
+    results: Array<CriterionResult>;
+    /**
+     * Summary
+     */
+    summary?: string;
+    /**
+     * Workflow Run Id
+     */
+    workflow_run_id?: number | null;
 };
 
 /**
@@ -7210,6 +7330,59 @@ export type TelnyxConfigurationRequest = {
      * Webhook public key from Mission Control Portal → Keys & Credentials → Public Key. Used to verify Telnyx webhook signatures.
      */
     webhook_public_key?: string | null;
+};
+
+/**
+ * TestCaseIn
+ */
+export type TestCaseIn = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Persona
+     */
+    persona: string;
+    /**
+     * Criteria
+     */
+    criteria?: Array<string>;
+    /**
+     * Max Turns
+     */
+    max_turns?: number;
+};
+
+/**
+ * TestCaseOut
+ */
+export type TestCaseOut = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Persona
+     */
+    persona: string;
+    /**
+     * Criteria
+     */
+    criteria: Array<string>;
+    /**
+     * Max Turns
+     */
+    max_turns: number;
+    last_result?: SimulationVerdict | null;
+    /**
+     * Last Run At
+     */
+    last_run_at?: string | null;
 };
 
 /**
@@ -21896,6 +22069,315 @@ export type RazorpayWebhookApiV1PublicYvosRazorpayWebhookPostResponses = {
 };
 
 export type RazorpayWebhookApiV1PublicYvosRazorpayWebhookPostResponse = RazorpayWebhookApiV1PublicYvosRazorpayWebhookPostResponses[keyof RazorpayWebhookApiV1PublicYvosRazorpayWebhookPostResponses];
+
+export type ListTestCasesApiV1YvosWorkflowsWorkflowIdSimulatorCasesGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Workflow Id
+         */
+        workflow_id: number;
+    };
+    query?: never;
+    url: '/api/v1/yvos/workflows/{workflow_id}/simulator/cases';
+};
+
+export type ListTestCasesApiV1YvosWorkflowsWorkflowIdSimulatorCasesGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListTestCasesApiV1YvosWorkflowsWorkflowIdSimulatorCasesGetError = ListTestCasesApiV1YvosWorkflowsWorkflowIdSimulatorCasesGetErrors[keyof ListTestCasesApiV1YvosWorkflowsWorkflowIdSimulatorCasesGetErrors];
+
+export type ListTestCasesApiV1YvosWorkflowsWorkflowIdSimulatorCasesGetResponses = {
+    /**
+     * Response List Test Cases Api V1 Yvos Workflows  Workflow Id  Simulator Cases Get
+     *
+     * Successful Response
+     */
+    200: Array<TestCaseOut>;
+};
+
+export type ListTestCasesApiV1YvosWorkflowsWorkflowIdSimulatorCasesGetResponse = ListTestCasesApiV1YvosWorkflowsWorkflowIdSimulatorCasesGetResponses[keyof ListTestCasesApiV1YvosWorkflowsWorkflowIdSimulatorCasesGetResponses];
+
+export type CreateTestCaseApiV1YvosWorkflowsWorkflowIdSimulatorCasesPostData = {
+    body: TestCaseIn;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Workflow Id
+         */
+        workflow_id: number;
+    };
+    query?: never;
+    url: '/api/v1/yvos/workflows/{workflow_id}/simulator/cases';
+};
+
+export type CreateTestCaseApiV1YvosWorkflowsWorkflowIdSimulatorCasesPostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateTestCaseApiV1YvosWorkflowsWorkflowIdSimulatorCasesPostError = CreateTestCaseApiV1YvosWorkflowsWorkflowIdSimulatorCasesPostErrors[keyof CreateTestCaseApiV1YvosWorkflowsWorkflowIdSimulatorCasesPostErrors];
+
+export type CreateTestCaseApiV1YvosWorkflowsWorkflowIdSimulatorCasesPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: TestCaseOut;
+};
+
+export type CreateTestCaseApiV1YvosWorkflowsWorkflowIdSimulatorCasesPostResponse = CreateTestCaseApiV1YvosWorkflowsWorkflowIdSimulatorCasesPostResponses[keyof CreateTestCaseApiV1YvosWorkflowsWorkflowIdSimulatorCasesPostResponses];
+
+export type DeleteTestCaseApiV1YvosWorkflowsWorkflowIdSimulatorCasesCaseIdDeleteData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Workflow Id
+         */
+        workflow_id: number;
+        /**
+         * Case Id
+         */
+        case_id: number;
+    };
+    query?: never;
+    url: '/api/v1/yvos/workflows/{workflow_id}/simulator/cases/{case_id}';
+};
+
+export type DeleteTestCaseApiV1YvosWorkflowsWorkflowIdSimulatorCasesCaseIdDeleteErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteTestCaseApiV1YvosWorkflowsWorkflowIdSimulatorCasesCaseIdDeleteError = DeleteTestCaseApiV1YvosWorkflowsWorkflowIdSimulatorCasesCaseIdDeleteErrors[keyof DeleteTestCaseApiV1YvosWorkflowsWorkflowIdSimulatorCasesCaseIdDeleteErrors];
+
+export type DeleteTestCaseApiV1YvosWorkflowsWorkflowIdSimulatorCasesCaseIdDeleteResponses = {
+    /**
+     * Response Delete Test Case Api V1 Yvos Workflows  Workflow Id  Simulator Cases  Case Id  Delete
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: boolean;
+    };
+};
+
+export type DeleteTestCaseApiV1YvosWorkflowsWorkflowIdSimulatorCasesCaseIdDeleteResponse = DeleteTestCaseApiV1YvosWorkflowsWorkflowIdSimulatorCasesCaseIdDeleteResponses[keyof DeleteTestCaseApiV1YvosWorkflowsWorkflowIdSimulatorCasesCaseIdDeleteResponses];
+
+export type UpdateTestCaseApiV1YvosWorkflowsWorkflowIdSimulatorCasesCaseIdPutData = {
+    body: TestCaseIn;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Workflow Id
+         */
+        workflow_id: number;
+        /**
+         * Case Id
+         */
+        case_id: number;
+    };
+    query?: never;
+    url: '/api/v1/yvos/workflows/{workflow_id}/simulator/cases/{case_id}';
+};
+
+export type UpdateTestCaseApiV1YvosWorkflowsWorkflowIdSimulatorCasesCaseIdPutErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UpdateTestCaseApiV1YvosWorkflowsWorkflowIdSimulatorCasesCaseIdPutError = UpdateTestCaseApiV1YvosWorkflowsWorkflowIdSimulatorCasesCaseIdPutErrors[keyof UpdateTestCaseApiV1YvosWorkflowsWorkflowIdSimulatorCasesCaseIdPutErrors];
+
+export type UpdateTestCaseApiV1YvosWorkflowsWorkflowIdSimulatorCasesCaseIdPutResponses = {
+    /**
+     * Successful Response
+     */
+    200: TestCaseOut;
+};
+
+export type UpdateTestCaseApiV1YvosWorkflowsWorkflowIdSimulatorCasesCaseIdPutResponse = UpdateTestCaseApiV1YvosWorkflowsWorkflowIdSimulatorCasesCaseIdPutResponses[keyof UpdateTestCaseApiV1YvosWorkflowsWorkflowIdSimulatorCasesCaseIdPutResponses];
+
+export type NextLineApiV1YvosWorkflowsWorkflowIdSimulatorRunsRunIdNextLinePostData = {
+    body: NextLineIn;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Workflow Id
+         */
+        workflow_id: number;
+        /**
+         * Run Id
+         */
+        run_id: number;
+    };
+    query?: never;
+    url: '/api/v1/yvos/workflows/{workflow_id}/simulator/runs/{run_id}/next-line';
+};
+
+export type NextLineApiV1YvosWorkflowsWorkflowIdSimulatorRunsRunIdNextLinePostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type NextLineApiV1YvosWorkflowsWorkflowIdSimulatorRunsRunIdNextLinePostError = NextLineApiV1YvosWorkflowsWorkflowIdSimulatorRunsRunIdNextLinePostErrors[keyof NextLineApiV1YvosWorkflowsWorkflowIdSimulatorRunsRunIdNextLinePostErrors];
+
+export type NextLineApiV1YvosWorkflowsWorkflowIdSimulatorRunsRunIdNextLinePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: NextLineOut;
+};
+
+export type NextLineApiV1YvosWorkflowsWorkflowIdSimulatorRunsRunIdNextLinePostResponse = NextLineApiV1YvosWorkflowsWorkflowIdSimulatorRunsRunIdNextLinePostResponses[keyof NextLineApiV1YvosWorkflowsWorkflowIdSimulatorRunsRunIdNextLinePostResponses];
+
+export type EvaluateRunApiV1YvosWorkflowsWorkflowIdSimulatorRunsRunIdEvaluatePostData = {
+    body: EvaluateIn;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Workflow Id
+         */
+        workflow_id: number;
+        /**
+         * Run Id
+         */
+        run_id: number;
+    };
+    query?: never;
+    url: '/api/v1/yvos/workflows/{workflow_id}/simulator/runs/{run_id}/evaluate';
+};
+
+export type EvaluateRunApiV1YvosWorkflowsWorkflowIdSimulatorRunsRunIdEvaluatePostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type EvaluateRunApiV1YvosWorkflowsWorkflowIdSimulatorRunsRunIdEvaluatePostError = EvaluateRunApiV1YvosWorkflowsWorkflowIdSimulatorRunsRunIdEvaluatePostErrors[keyof EvaluateRunApiV1YvosWorkflowsWorkflowIdSimulatorRunsRunIdEvaluatePostErrors];
+
+export type EvaluateRunApiV1YvosWorkflowsWorkflowIdSimulatorRunsRunIdEvaluatePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: SimulationVerdict;
+};
+
+export type EvaluateRunApiV1YvosWorkflowsWorkflowIdSimulatorRunsRunIdEvaluatePostResponse = EvaluateRunApiV1YvosWorkflowsWorkflowIdSimulatorRunsRunIdEvaluatePostResponses[keyof EvaluateRunApiV1YvosWorkflowsWorkflowIdSimulatorRunsRunIdEvaluatePostResponses];
+
+export type PublicSiteApiV1PublicYvosSiteGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/public/yvos/site';
+};
+
+export type PublicSiteApiV1PublicYvosSiteGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+};
+
+export type PublicSiteApiV1PublicYvosSiteGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: PublicSiteOut;
+};
+
+export type PublicSiteApiV1PublicYvosSiteGetResponse = PublicSiteApiV1PublicYvosSiteGetResponses[keyof PublicSiteApiV1PublicYvosSiteGetResponses];
 
 export type ListInvitationsApiV1TeamInvitationsGetData = {
     body?: never;

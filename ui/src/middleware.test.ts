@@ -66,6 +66,14 @@ describe('middleware (local auth)', () => {
     expect(response.headers.get('location')).toBeNull();
   });
 
+  it('lets the public pricing and legal pages through without a session', async () => {
+    for (const path of ['/pricing', '/privacy', '/terms']) {
+      const response = await middleware(request(path));
+      expect(response.headers.get('location')).toBeNull();
+    }
+    expect((await middleware(request('/pricing-admin'))).status).toBe(307);
+  });
+
   it('does not treat a sibling of a public path as public', async () => {
     const response = await middleware(request('/invite-admin'));
     expect(response.status).toBe(307);
