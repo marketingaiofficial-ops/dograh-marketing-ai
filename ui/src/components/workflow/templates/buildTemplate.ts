@@ -1,0 +1,320 @@
+/**
+ * Turns a ready-made agent template into a normal agent definition.
+ *
+ * A template is written once, as a short list of steps. It can be opened as a
+ * conversational flow (one node per step) or as a single prompt (one node that
+ * holds every step). Both use the same node types as an agent drawn by hand,
+ * so nothing on the backend knows or cares that a template was involved.
+ */
+import type {
+    ExtractionVariable,
+    FlowEdge,
+    FlowNode,
+    WorkflowDefinition,
+} from '@/components/flow/types';
+
+export type AgentType = 'single' | 'flow';
+
+export const TEMPLATE_CATEGORIES = [
+    'Receptionist',
+    'Outbound Sales & Reactivation',
+    'Appointment Booking',
+    'Lead Qualification',
+    'Customer Service',
+    'Reminders & Follow-ups',
+    'Payments & Collections',
+] as const;
+
+export type TemplateCategory = (typeof TEMPLATE_CATEGORIES)[number];
+
+export interface TemplateRoute {
+    /** Id of the step or ending this leads to. */
+    to: string;
+    /** Short name of the transition. Unique within a step. */
+    label: string;
+    /** When the agent should take it. */
+    when: string;
+}
+
+export interface TemplateStep {
+    id: string;
+    name: string;
+    prompt: string;
+    /** Details saved with the call once the step is over. */
+    collect?: ExtractionVariable[];
+    routes: TemplateRoute[];
+}
+
+export interface TemplateEnding {
+    id: string;
+    name: string;
+    prompt: string;
+}
+
+export interface AgentTemplate {
+    id: string;
+    name: string;
+    description: string;
+    category: TemplateCategory;
+    /** Who starts the call. */
+    direction: 'inbound' | 'outbound';
+    /** Completes the sentence "You are Maya, ...". */
+    role: string;
+    /** First words spoken. */
+    greeting: string;
+    /** Rules on top of the shared voice rules. */
+    rules?: string[];
+    /** First entry opens the call. */
+    steps: TemplateStep[];
+    endings: TemplateEnding[];
+    /** What to connect or edit before real customers call. */
+    setup: string[];
+}
+
+export interface TemplateAnswers {
+    business: string;
+    agent: string;
+    /** IANA zone used for "today" and "tomorrow" in the prompt. */
+    timezone: string;
+}
+
+/** Every step can also leave through this ending. */
+const EARLY_GOODBYE: TemplateEnding = {
+    id: 'early-goodbye',
+    name: 'Early goodbye',
+    prompt: 'The person wants to stop here. Accept it without persuading them, thank them for their time and say goodbye in one short sentence. Do not ask another question.',
+};
+
+const EARLY_GOODBYE_ROUTE: TemplateRoute = {
+    to: EARLY_GOODBYE.id,
+    label: 'Wants to end the call',
+    when: 'The person says goodbye, says it is a wrong number, asks not to be called, or clearly does not want to continue. Do not use this when they only hesitate or ask a question.',
+};
+
+const COLUMN_WIDTH = 460;
+const ROW_HEIGHT = 340;
+
+/** Text typed by the user must never be read as a `{{variable}}` or `{% tag %}`. */
+function plainText(value: string): string {
+    return value.replace(/[{}%]/g, '').replace(/\s+/g, ' ').trim();
+}
+
+function fillIn(text: string, answers: TemplateAnswers): string {
+    const business = plainText(answers.business);
+    const agent = plainText(answers.agent);
+    // Replacer functions keep a `$` in a business name literal.
+    return text
+        .replace(/\[\[business\]\]/g, () => business)
+        .replace(/\[\[agent\]\]/g, () => agent);
+}
+
+function sharedPrompt(template: AgentTemplate, timezone: string): string {
+    const rules = [
+        'Say one or two short sentences at a time, then stop and listen. Ask only one question at a time.',
+        'Speak the language the person speaks, written in that language\'s own script. If they switch language, switch with them.',
+        'Everything you write is spoken aloud. Never use lists, headings, emojis, symbols or links. Say dates, times and amounts the way people say them, and read phone numbers digit by digit.',
+        'The transcript can contain mistakes. If something is unclear, ask once in different words. Repeat names, numbers, dates and email addresses back to check them.',
+        'Never ask again for something you were already told. If the person does not want to share a detail, carry on without it.',
+        'Only state facts that are in these instructions, in a connected document or in a tool result. Never invent prices, availability, policies or names. If you do not know, say the team will confirm it.',
+        'Use a connected tool when it fits the step. Only say something is booked, changed, sent or transferred after the tool says it worked. Without a tool, note the details and say the team will confirm.',
+        'Never ask for a card number, CVV, PIN, password or one-time code. If the person starts to share one, stop them politely.',
+        'If asked whether you are a person or an AI, say truthfully that you are an AI assistant.',
+        ...(template.rules ?? []),
+    ];
+    return [
+        `You are [[agent]], ${template.role}. You are on a live phone call. Sound warm, calm and natural, like a helpful person.`,
+        `# Rules\n${rules.map(rule => `- ${rule}`).join('\n')}`,
+        `# Date\nToday is {{current_weekday}} and the time now is {{current_time_${timezone}}}. Work out words like "tomorrow" from this.`,
+    ].join('\n\n');
+}
+
+function openingNote(template: AgentTemplate): string {
+    return template.direction === 'inbound'
+        ? 'The person called you and has already heard your greeting. Do not greet them again.'
+        : 'You called this person and they have already heard your greeting. Do not introduce yourself again unless they ask who is calling.';
+}
+
+function nodeData(name: string, prompt: string, collect?: ExtractionVariable[]) {
+    return {
+        name,
+        prompt,
+        allow_interrupt: true,
+        invalid: false,
+        validationMessage: null,
+        ...(collect?.length
+            ? {
+                extraction_enabled: true,
+                extraction_prompt: 'Take these details from the conversation. Leave a detail empty if the person did not give it.',
+                extraction_variables: collect,
+            }
+            : { extraction_enabled: false }),
+    };
+}
+
+function startData(template: AgentTemplate, name: string, prompt: string, collect?: ExtractionVariable[]) {
+    return {
+        ...nodeData(name, prompt, collect),
+        is_start: true,
+        greeting_type: 'text' as const,
+        greeting: template.greeting,
+        // A stray "hello" on pickup should not cut the greeting off.
+        greeting_interrupt_min_words: 3,
+        delayed_start: false,
+    };
+}
+
+function endData(ending: TemplateEnding) {
+    return {
+        ...nodeData(ending.name, `${ending.prompt}\n\nThis is the last thing you say on the call. Do not ask a question.`),
+        is_end: true,
+        add_global_prompt: true,
+    };
+}
+
+/**
+ * Row of each step: one below the last step that leads to it. Steps that branch
+ * from the same place sit side by side, so no line runs behind a card.
+ */
+function stepRows(steps: TemplateStep[]): number[] {
+    const rows = steps.map(() => 0);
+    steps.forEach((step, index) => step.routes.forEach(route => {
+        const target = steps.findIndex(item => item.id === route.to);
+        if (target > index) rows[target] = Math.max(rows[target], rows[index] + 1);
+    }));
+    return rows;
+}
+
+function centeredX(position: number, count: number): number {
+    return (position - (count - 1) / 2) * COLUMN_WIDTH;
+}
+
+function buildFlow(template: AgentTemplate, timezone: string): WorkflowDefinition {
+    const rows = stepRows(template.steps);
+    const endings = [...template.endings, EARLY_GOODBYE];
+    const nodes: FlowNode[] = [{
+        id: 'global',
+        type: 'globalNode',
+        position: { x: -1.5 * COLUMN_WIDTH, y: 0 },
+        data: { name: 'Voice and rules', prompt: sharedPrompt(template, timezone) },
+    }];
+    const edges: FlowEdge[] = [];
+
+    template.steps.forEach((step, index) => {
+        const isStart = index === 0;
+        const row = rows[index];
+        const before = rows.slice(0, index).filter(other => other === row).length;
+        const inRow = rows.filter(other => other === row).length;
+        const prompt = isStart ? `${openingNote(template)}\n\n${step.prompt}` : step.prompt;
+        nodes.push({
+            id: step.id,
+            type: isStart ? 'startCall' : 'agentNode',
+            position: { x: centeredX(before, inRow), y: row * ROW_HEIGHT },
+            data: {
+                ...(isStart
+                    ? startData(template, step.name, prompt, step.collect)
+                    : nodeData(step.name, prompt, step.collect)),
+                add_global_prompt: true,
+            },
+        });
+        [...step.routes, EARLY_GOODBYE_ROUTE].forEach(route => edges.push({
+            id: `${step.id}-${route.to}`,
+            source: step.id,
+            target: route.to,
+            type: 'custom',
+            animated: true,
+            data: { label: route.label, condition: route.when },
+        }));
+    });
+
+    endings.forEach((ending, index) => nodes.push({
+        id: ending.id,
+        type: 'endCall',
+        position: { x: centeredX(index, endings.length), y: (Math.max(...rows) + 1) * ROW_HEIGHT },
+        data: endData(ending),
+    }));
+
+    return { nodes, edges, viewport: { x: 480, y: 60, zoom: 0.6 } };
+}
+
+function buildSinglePrompt(template: AgentTemplate, timezone: string): WorkflowDefinition {
+    const names = new Map([...template.steps, ...template.endings].map(item => [item.id, item.name]));
+    const steps = template.steps.map((step, index) => {
+        const next = step.routes.map(route => `- ${route.when} Go to "${names.get(route.to)}".`).join('\n');
+        return `## ${index + 1}. ${step.name}\n${step.prompt}\nThen:\n${next}`;
+    });
+    const endings = template.endings.map(ending => `- ${ending.name}: ${ending.prompt}`);
+    const collect = [...new Map(
+        template.steps.flatMap(step => step.collect ?? []).map(variable => [variable.name, variable]),
+    ).values()];
+
+    const prompt = [
+        sharedPrompt(template, timezone),
+        `# Conversation\n${openingNote(template)} Work through the steps below in order, and never say a step's name aloud.`,
+        ...steps,
+        `# Endings\nWhen you reach one of these, or the person wants to stop, end the call. The closing words are spoken as the call ends, so do not say goodbye before that.\n${endings.join('\n')}`,
+    ].join('\n\n');
+
+    const closing: TemplateEnding = {
+        id: 'end',
+        name: 'Goodbye',
+        prompt: `Close the call in one or two short sentences, using the ending that fits what happened.\n${endings.join('\n')}\n- ${EARLY_GOODBYE.name}: ${EARLY_GOODBYE.prompt}`,
+    };
+
+    return {
+        nodes: [
+            {
+                id: 'start',
+                type: 'startCall',
+                position: { x: 0, y: 0 },
+                data: { ...startData(template, template.name, prompt, collect), add_global_prompt: false },
+            },
+            {
+                id: closing.id,
+                type: 'endCall',
+                position: { x: 0, y: ROW_HEIGHT * 1.4 },
+                data: { ...endData(closing), prompt: `${sharedPrompt(template, timezone)}\n\n${endData(closing).prompt}`, add_global_prompt: false },
+            },
+        ],
+        edges: [{
+            id: 'start-end',
+            source: 'start',
+            target: closing.id,
+            type: 'custom',
+            animated: true,
+            data: {
+                label: 'End the call',
+                condition: `The conversation has reached one of its endings, or the person wants to stop. ${EARLY_GOODBYE_ROUTE.when}`,
+            },
+        }],
+        viewport: { x: 480, y: 120, zoom: 0.75 },
+    };
+}
+
+/** The agent definition for a template, with the user's own names filled in. */
+export function buildTemplate(template: AgentTemplate, type: AgentType, answers: TemplateAnswers): WorkflowDefinition {
+    const definition = type === 'flow'
+        ? buildFlow(template, answers.timezone)
+        : buildSinglePrompt(template, answers.timezone);
+    return {
+        ...definition,
+        nodes: definition.nodes.map(node => ({
+            ...node,
+            data: {
+                ...node.data,
+                ...(node.data.prompt ? { prompt: fillIn(node.data.prompt, answers) } : {}),
+                ...(node.data.greeting ? { greeting: fillIn(node.data.greeting, answers) } : {}),
+            },
+        })),
+    };
+}
+
+/** Call data a template reads, such as `first_name`: campaign columns or API fields. */
+export function templateVariables(template: AgentTemplate): string[] {
+    const text = [
+        template.greeting,
+        ...(template.rules ?? []),
+        ...template.steps.map(step => step.prompt),
+        ...template.endings.map(ending => ending.prompt),
+    ].join('\n');
+    return [...new Set([...text.matchAll(/\{\{\s*([a-z_]+)\s*(?:\||\}\})/g)].map(match => match[1]))];
+}
