@@ -9,6 +9,13 @@ import { useAuth } from "@/lib/auth";
 
 import type { ModelConnectionCatalog, NamedModelConfiguration, ProviderConnection } from "./types";
 
+/** The backend titles its hosted provider "Dograh"; people here know it by our name. */
+function withOurName(catalog: ModelConnectionCatalog): ModelConnectionCatalog {
+    const services = Object.fromEntries(Object.entries(catalog.services ?? {}).map(([role, providers]) => [role,
+        providers?.dograh ? { ...providers, dograh: { ...providers.dograh, title: "YourVoiceOS" } } : providers]));
+    return { ...catalog, services };
+}
+
 export function useModelConnections({ includeArchived = false }: { includeArchived?: boolean } = {}) {
     const { user, loading: authLoading } = useAuth();
     const { orgContext, loading: organizationLoading } = useOrgConfig();
@@ -46,7 +53,7 @@ export function useModelConnections({ includeArchived = false }: { includeArchiv
                 if (response.error) throw new Error(detailFromError(response.error, "Failed to load model configurations"));
             }
             if (!catalogResult.data || !connectionsResult.data || !configurationsResult.data || !defaultResult.data) throw new Error("Failed to load model configurations");
-            setCatalog(catalogResult.data as unknown as ModelConnectionCatalog);
+            setCatalog(withOurName(catalogResult.data as unknown as ModelConnectionCatalog));
             setConnections(connectionsResult.data as ProviderConnection[]);
             setConfigurations(configurationsResult.data as NamedModelConfiguration[]);
             setDefaultUuid(defaultResult.data.model_configuration_uuid);

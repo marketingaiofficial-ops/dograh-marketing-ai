@@ -1,3 +1,8 @@
+/** Text from the backend that names Dograh, shown with the name people here know. */
+export function withOurName(text: string): string {
+    return text.replace(/\bDograh\b/g, "YourVoiceOS");
+}
+
 /**
  * Extract a human-readable message from a backend error response.
  *
@@ -8,6 +13,10 @@
  * be rendered or thrown directly.
  */
 export function detailFromError(err: unknown, fallback = "Request failed"): string {
+    return withOurName(readDetail(err, fallback));
+}
+
+function readDetail(err: unknown, fallback: string): string {
     if (typeof err === "string") return err;
     const e = err as { detail?: unknown };
     if (typeof e?.detail === "string") return e.detail;

@@ -360,7 +360,7 @@ export function WorkflowBuilder({ workflowId, disabled = false, onSaved, onBusyC
     if (!authLoading && !user) return <p className="p-6">Sign in to build an agent. <Link href="/handler/sign-in" className="underline">Sign in</Link></p>;
     return <div className="flex min-h-full flex-1 flex-col">
         <header className="mb-6 flex flex-wrap items-center justify-between gap-3">
-            <div><h1 className="text-xl font-semibold tracking-tight">{assistant ? 'Dograh assistant' : workflowId ? 'Agent builder' : 'Create an agent'}</h1><p className="mt-1 text-sm text-muted-foreground">{assistant ? 'Ask about your agents, calls and setup, or describe what you need.' : workflowId ? 'Describe a change, then test your updated agent.' : 'Describe what you need. Build and refine it together.'}</p></div>
+            <div><h1 className="text-xl font-semibold tracking-tight">{assistant ? 'YourVoiceOS assistant' : workflowId ? 'Agent builder' : 'Create an agent'}</h1><p className="mt-1 text-sm text-muted-foreground">{assistant ? 'Ask about your agents, calls and setup, or describe what you need.' : workflowId ? 'Describe a change, then test your updated agent.' : 'Describe what you need. Build and refine it together.'}</p></div>
             {!!user && <div className="flex items-center gap-2">
                 <ConversationHistory workflowId={workflowId} currentId={sessionId} disabled={busy || saving} getAccessToken={getAccessToken} onOpen={showConversation}
                     onOpened={() => posthog.capture(PostHogEvent.BUILDER_HISTORY_OPENED, { mode: workflowId ? 'edit' : 'create' })}
@@ -394,7 +394,7 @@ export function WorkflowBuilder({ workflowId, disabled = false, onSaved, onBusyC
                     {messages?.map(message => message.card?.kind === 'brief'
                         ? <article key={message.id} aria-label="Agreed requirements" className="min-w-0 space-y-4 rounded-xl border bg-background p-4 text-sm leading-5 sm:p-5"><BriefSummary brief={message.card.brief as CallBrief} /></article>
                         : <div key={message.id} className={message.role === 'user' ? 'ml-8 rounded-2xl bg-muted px-4 py-3' : 'pr-5'}>
-                            <div className="mb-1.5 text-xs font-medium text-muted-foreground">{message.role === 'user' ? 'You' : 'Dograh'}</div>
+                            <div className="mb-1.5 text-xs font-medium text-muted-foreground">{message.role === 'user' ? 'You' : 'YourVoiceOS'}</div>
                             <div className="whitespace-pre-wrap text-sm leading-6">{message.role === 'assistant' ? renderReply(message.content) : message.content}</div>
                             {message.receipt && <p className="mt-2 text-xs text-muted-foreground" data-testid="receipt">{message.receipt}</p>}
                             {message.id === lastAssistant && workflowId && conversation?.can_undo && !readOnly && !busy && !awaitingUser && <Button variant="ghost" size="sm" className="mt-1 -ml-2 h-7 text-xs" disabled={locked} onClick={() => void revert('undo')}><Undo2 className="mr-1 h-3 w-3" />Undo this change</Button>}

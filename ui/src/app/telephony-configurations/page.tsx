@@ -43,7 +43,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTelephonyConfigWarnings } from "@/context/TelephonyConfigWarningsContext";
-import { detailFromError } from "@/lib/apiError";
+import { detailFromError, withOurName } from "@/lib/apiError";
 import { useAuth } from "@/lib/auth";
 import { copyTextToClipboard } from "@/lib/clipboard";
 
@@ -127,7 +127,7 @@ export default function TelephonyConfigurationsPage() {
         },
       );
       if (res.error) throw new Error(detailFromError(res.error));
-      toast.success(`${item.name} is now the default outbound configuration`);
+      toast.success(`${withOurName(item.name)} is now the default outbound configuration`);
       fetchItems();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to set default");
@@ -144,7 +144,7 @@ export default function TelephonyConfigurationsPage() {
         },
       );
       if (res.error) throw new Error(detailFromError(res.error));
-      toast.success(`${item.name} reactivated — reconnecting within a minute`);
+      toast.success(`${withOurName(item.name)} reactivated — reconnecting within a minute`);
       fetchItems();
     } catch (err) {
       toast.error(
@@ -251,7 +251,7 @@ export default function TelephonyConfigurationsPage() {
                   >
                     <div className="flex flex-col gap-1 min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="font-medium truncate">{item.name}</span>
+                        <span className="font-medium truncate">{withOurName(item.name)}</span>
                         <Badge variant="secondary">{item.provider}</Badge>
                         {item.is_default_outbound && (
                           <Badge className="gap-1">
@@ -347,7 +347,7 @@ export default function TelephonyConfigurationsPage() {
                     <Button variant="outline" size="sm" asChild>
                       <Link
                         href={`/telephony-configurations/${item.id}`}
-                        aria-label={`Manage phone numbers for ${item.name}`}
+                        aria-label={`Manage phone numbers for ${withOurName(item.name)}`}
                       >
                         Manage Phone Numbers
                         <ChevronRight className="h-4 w-4" />
@@ -383,7 +383,7 @@ export default function TelephonyConfigurationsPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>Delete configuration?</AlertDialogTitle>
             <AlertDialogDescription>
-              {deleteTarget?.name} and all of its phone numbers will be removed. Any
+              {withOurName(deleteTarget?.name ?? "")} and all of its phone numbers will be removed. Any
               campaigns that reference this configuration will block the deletion until
               they are reassigned.
             </AlertDialogDescription>

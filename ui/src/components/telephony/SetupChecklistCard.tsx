@@ -13,6 +13,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { withOurName } from "@/lib/apiError";
 
 interface SetupChecklistCardProps {
   checklist: ProviderSetupChecklist;
@@ -56,7 +57,7 @@ export function SetupChecklistCard({
         </div>
         <CardDescription>
           {connectivity === "sip"
-            ? "Dograh provides the SIP connection; you connect your own carrier and numbers to it."
+            ? "YourVoiceOS provides the SIP connection; you connect your own carrier and numbers to it."
             : "Finish these steps to place and receive calls on this configuration."}
         </CardDescription>
       </CardHeader>
@@ -66,7 +67,7 @@ export function SetupChecklistCard({
             <AlertTriangle className="h-5 w-5 shrink-0 mt-0.5" />
             <div className="space-y-1 text-sm">
               <p className="font-medium">Outbound calls will not work yet</p>
-              <p>{checklist.outbound_blocked_reason}</p>
+              <p>{withOurName(checklist.outbound_blocked_reason ?? "")}</p>
             </div>
           </div>
         )}
@@ -98,10 +99,10 @@ export function SetupChecklistCard({
                       step.complete ? "text-muted-foreground" : ""
                     }`}
                   >
-                    {step.title}
+                    {withOurName(step.title)}
                   </p>
                   <p className="text-sm text-muted-foreground">
-                    {step.description}
+                    {withOurName(step.description)}
                   </p>
                 </div>
               </li>

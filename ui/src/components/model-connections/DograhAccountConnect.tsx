@@ -14,9 +14,9 @@ type ConnectProps = {
 
 /** The Models page section for connecting (or reconnecting) a Dograh account. */
 export function DograhAccountConnect({ onConnected, reconnect = false }: { onConnected: ConnectProps["onConnected"]; reconnect?: boolean }) {
-    return <PageSection title="Dograh-managed models"
+    return <PageSection title="YourVoiceOS-managed models"
         description={reconnect
-            ? "Verify your email to reconnect Dograh models."
+            ? "Verify your email to reconnect YourVoiceOS models."
             : "Verify your email to connect hosted AI services to this self-hosted installation."}>
         <DograhAccountConnectFlow onConnected={onConnected} />
     </PageSection>;

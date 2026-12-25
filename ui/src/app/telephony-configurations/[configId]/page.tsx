@@ -67,7 +67,7 @@ import {
 import { useAppConfig } from "@/context/AppConfigContext";
 import { useOrgConfig } from "@/context/OrgConfigContext";
 import { useOrganizationTimezone } from "@/hooks/useOrganizationTimezone";
-import { detailFromError } from "@/lib/apiError";
+import { detailFromError, withOurName } from "@/lib/apiError";
 import { useAuth } from "@/lib/auth";
 import { copyTextToClipboard } from "@/lib/clipboard";
 import { formatDateTime } from "@/lib/dateTime";
@@ -314,7 +314,7 @@ export default function TelephonyConfigurationDetailPage() {
         <CardHeader className="flex flex-row items-start justify-between gap-4">
           <div className="space-y-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <CardTitle className="truncate">{config.name}</CardTitle>
+              <CardTitle className="truncate">{withOurName(config.name)}</CardTitle>
               <Badge variant="secondary">{config.provider}</Badge>
               {config.is_default_outbound && (
                 <Badge className="gap-1">
