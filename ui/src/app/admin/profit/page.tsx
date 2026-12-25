@@ -366,7 +366,7 @@ function RateDialog({ rate, onClose, onDone }: { rate: ProviderRateOut | 'new' |
                 <DialogHeader>
                     <DialogTitle>{rate === 'new' ? 'Add provider rate' : `Edit ${rate.label}`}</DialogTitle>
                     <DialogDescription>
-                        &quot;Matches&quot; is part of the model name Dograh records for a call, for example <code>saaras</code>, <code>bulbul:v3</code> or <code>gemini-2.5-flash</code>. Use <code>*</code> for the phone line.
+                        &quot;Matches&quot; is part of the model name recorded for each call, for example <code>saaras</code>, <code>bulbul:v3</code> or <code>gemini-2.5-flash</code>. Use <code>*</code> for the phone line.
                     </DialogDescription>
                 </DialogHeader>
                 <div className="grid gap-3">
