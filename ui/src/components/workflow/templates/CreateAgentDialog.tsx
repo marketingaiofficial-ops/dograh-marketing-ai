@@ -120,6 +120,8 @@ export function CreateAgentDialog({ open, onOpenChange }: { open: boolean; onOpe
     const [showMissing, setShowMissing] = useState(false);
 
     const tabs = useRef<HTMLDivElement>(null);
+    const businessInput = useRef<HTMLInputElement>(null);
+    const agentInput = useRef<HTMLInputElement>(null);
 
     const template = typeof selection === 'object' ? selection : null;
     const pendingLabel = blank.pendingLabel ?? fromTemplate.pendingLabel;
@@ -141,7 +143,12 @@ export function CreateAgentDialog({ open, onOpenChange }: { open: boolean; onOpe
         } else if (selection === 'blank') {
             void blank.createBlankWorkflow();
         } else if (selection) {
-            if (!business.trim() || !agent.trim()) { setShowMissing(true); return; }
+            if (!business.trim() || !agent.trim()) {
+                setShowMissing(true);
+                // On a small screen the empty field can be scrolled out of view.
+                (business.trim() ? agentInput : businessInput).current?.focus();
+                return;
+            }
             void fromTemplate.createFromTemplate(selection, type, { business, agent, timezone, tools });
         }
     };
@@ -227,13 +234,13 @@ export function CreateAgentDialog({ open, onOpenChange }: { open: boolean; onOpe
                         <div className="grid grid-cols-2 gap-3">
                             <div className="space-y-1.5">
                                 <Label htmlFor="template-business">Business name</Label>
-                                <Input id="template-business" value={business} maxLength={80} placeholder="Said in the greeting" aria-invalid={missingBusiness}
+                                <Input ref={businessInput} id="template-business" value={business} maxLength={80} placeholder="Said in the greeting" aria-invalid={missingBusiness}
                                     aria-describedby={missingBusiness ? 'template-business-error' : undefined} onChange={event => setBusiness(event.target.value)} />
                                 {missingBusiness && <p id="template-business-error" role="alert" className="text-xs text-destructive">Enter your business name.</p>}
                             </div>
                             <div className="space-y-1.5">
                                 <Label htmlFor="template-agent">Agent&apos;s name</Label>
-                                <Input id="template-agent" value={agent} maxLength={40} aria-invalid={missingAgent}
+                                <Input ref={agentInput} id="template-agent" value={agent} maxLength={40} aria-invalid={missingAgent}
                                     aria-describedby={missingAgent ? 'template-agent-error' : undefined} onChange={event => setAgent(event.target.value)} />
                                 {missingAgent && <p id="template-agent-error" role="alert" className="text-xs text-destructive">Enter a name for the agent.</p>}
                             </div>

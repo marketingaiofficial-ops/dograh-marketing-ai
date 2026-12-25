@@ -89,6 +89,7 @@ describe('create agent dialog', () => {
         fireEvent.click(card(/Front Desk Receptionist/));
         submit();
         expect(screen.getByRole('alert').textContent).toBe('Enter your business name.');
+        expect(document.activeElement).toBe(screen.getByLabelText('Business name'));
         expect(createApi).not.toHaveBeenCalled();
     });
 
