@@ -1,6 +1,4 @@
-"use client";
-
-import { AlertTriangle, Menu, RefreshCw } from "lucide-react";
+"use client";import { AlertTriangle, Menu, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import React, { ReactNode } from "react";
@@ -13,6 +11,7 @@ import { BrandMark } from "@/components/yvos/BrandingContext";
 import { useAccess } from "@/context/AccessContext";
 import { useAppConfig } from "@/context/AppConfigContext";
 import { LeadFormsProvider } from "@/context/LeadFormsContext";
+import { PUBLIC_PAGES } from "@/lib/publicPages";
 
 import { AppSidebar } from "./AppSidebar";
 import { NoWorkspace } from "./NoWorkspace";
@@ -84,7 +83,7 @@ const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
 
   // Check if current route should have sidebar
   // Hide sidebar for root (/), /handler routes (Stack Auth routes), and /auth routes
-  const shouldShowSidebar = pathname !== "/" && !pathname.startsWith("/handler") && !pathname.startsWith("/auth") && !pathname.startsWith("/invite/") && !pathname.startsWith("/get-service-key") && pathname !== "/connect" && !pathname.startsWith("/workspace/setup") && !pathname.startsWith("/admin");
+  const shouldShowSidebar = pathname !== "/" && !pathname.startsWith("/handler") && !pathname.startsWith("/auth") && !pathname.startsWith("/invite/") && !pathname.startsWith("/get-service-key") && pathname !== "/connect" && !pathname.startsWith("/workspace/setup") && !pathname.startsWith("/admin") && !PUBLIC_PAGES.includes(pathname);
 
   // Someone removed from their last workspace can sign in but has nothing to
   // open: every page would only show errors.

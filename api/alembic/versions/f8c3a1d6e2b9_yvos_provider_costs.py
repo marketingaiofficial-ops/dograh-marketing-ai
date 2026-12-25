@@ -7,7 +7,7 @@ Seeds the provider rate card with the prices checked on 17 Dec 2026
 converted at Rs 90 per dollar. Every rate can be edited in Admin, Profit.
 
 Revision ID: f8c3a1d6e2b9
-Revises: e2b5d8f1a3c7
+Revises: a9c4e7f2b6d1
 Create Date: 2026-12-17
 """
 
@@ -15,7 +15,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "f8c3a1d6e2b9"
-down_revision = "e2b5d8f1a3c7"
+down_revision = "a9c4e7f2b6d1"
 branch_labels = None
 depends_on = None
 

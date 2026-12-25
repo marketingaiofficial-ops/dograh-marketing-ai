@@ -147,6 +147,16 @@ async def handle_mps_unavailable_error(
     )
 
 
+def _add_auth_rate_limit_middleware() -> None:
+    # YourVoiceOS (fork, add-only): slows down password guessing. Registered
+    # before CORS so its 429 replies still carry the CORS headers.
+    from api.services.yvos.auth_limits import AuthRateLimitMiddleware
+
+    app.add_middleware(AuthRateLimitMiddleware, api_prefix=API_PREFIX)
+
+
+_add_auth_rate_limit_middleware()
+
 # Configure CORS.
 # OSS is typically deployed with UI and API behind a single reverse proxy
 # (same-origin, so CORS does not apply). Keep it permissive without

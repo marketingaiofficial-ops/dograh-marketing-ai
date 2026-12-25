@@ -1,14 +1,24 @@
 """ARQ cron job for the YourVoiceOS wallet (fork, add-only).
 
 Runs every minute. Charges finished calls of billed workspaces and pauses or
-resumes them by balance. Does nothing for workspaces without a wallet.
+resumes them by balance, then emails customers whose balance is low or empty.
+Does nothing for workspaces without a wallet.
 """
+
+from loguru import logger
 
 from api.services.yvos.billing import sweep
 
 
 async def yvos_billing_sweep(ctx) -> dict:
-    return await sweep(ctx)
+    result = await sweep(ctx)
+    try:
+        from api.services.yvos.balance_alerts import sweep as alert_sweep
+
+        await alert_sweep()
+    except Exception as exc:  # noqa: BLE001 - emails must never fail billing
+        logger.error("[yvos billing] balance alert sweep failed: {}", exc)
+    return result
 
 
 async def yvos_account_emails(ctx) -> dict:

@@ -95,3 +95,28 @@ def gateway_fee_bps() -> int:
     """Payment gateway fee on what a customer pays, for the profit page only.
     Razorpay standard: 2% plus 18% GST on the fee = 2.36% (236)."""
     return max(0, _int("YVOS_GATEWAY_FEE_BPS", 236))
+
+
+# --- Public pages (/pricing, /privacy, /terms) ---------------------------
+def public_pages_enabled() -> bool:
+    """Privacy and terms. Off until the owner has approved the legal details."""
+    return _bool("YVOS_PUBLIC_PAGES", False)
+
+
+def pricing_page_enabled() -> bool:
+    """Pricing. Needs the public pages and the owner's OK on the prices."""
+    return public_pages_enabled() and _bool("YVOS_PRICING_PAGE", False)
+
+
+def legal_contact() -> dict:
+    s = seller()
+    email = os.getenv("YVOS_CONTACT_EMAIL", "") or s["email"]
+    return {
+        "company": s["name"],
+        "address": s["address"],
+        "gstin": s["gstin"],
+        "email": email,
+        "grievance_officer": os.getenv("YVOS_GRIEVANCE_OFFICER", ""),
+        "city": os.getenv("YVOS_JURISDICTION_CITY", ""),
+        "hosting": os.getenv("YVOS_HOSTING_LOCATION", "India"),
+    }

@@ -5,6 +5,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { changePasswordApiV1AuthChangePasswordPost } from '@/client/sdk.gen';
 import { detailFromError } from '@/lib/apiError';
 import logger from '@/lib/logger';
+import { PUBLIC_PAGES } from '@/lib/publicPages';
 
 import type { AuthUser, LocalUser } from '../types';
 import { AuthContext } from './AuthProvider';
@@ -27,9 +28,9 @@ export function LocalProviderWrapper({ children }: { children: React.ReactNode }
           logger.info('OSS auth initialized', { user: data.user });
         } else if (response.status === 401) {
           // No token - redirect to login (but not if already on auth pages,
-          // or on an invitation link, which must work before signing in)
+          // or on an invitation link or public page, which work before signing in)
           const path = window.location.pathname;
-          if (!path.startsWith('/auth/') && !path.startsWith('/invite/')) {
+          if (!path.startsWith('/auth/') && !path.startsWith('/invite/') && !PUBLIC_PAGES.includes(path)) {
             window.location.href = '/auth/login';
             return;
           }
