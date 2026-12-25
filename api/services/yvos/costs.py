@@ -56,16 +56,23 @@ class Rate:
     label: str
     price_in: Decimal
     price_out: Decimal | None = None
+    audio_in: Decimal | None = None
+    audio_out: Decimal | None = None
 
     @classmethod
     def from_row(cls, row) -> Rate:
-        out = getattr(row, "price_out_paise", None)
+        def dec(name: str) -> Decimal | None:
+            value = getattr(row, name, None)
+            return Decimal(str(value)) if value is not None else None
+
         return cls(
             kind=row.kind,
             match=normalize(row.match),
             label=row.label,
             price_in=Decimal(str(row.price_in_paise or 0)),
-            price_out=Decimal(str(out)) if out is not None else None,
+            price_out=dec("price_out_paise"),
+            audio_in=dec("price_audio_in_paise"),
+            audio_out=dec("price_audio_out_paise"),
         )
 
 
@@ -186,9 +193,19 @@ def run_cost(
         rate = find_rate(rates, "llm", key)
         if rate:
             out_price = rate.price_out if rate.price_out is not None else rate.price_in
+            # Audio tokens (Gemini Live) are part of the prompt/completion
+            # counts; price them at the audio rate when the rate has one.
+            audio_in = min(_num(tokens.get("input_audio_tokens")), prompt)
+            audio_out = min(_num(tokens.get("output_audio_tokens")), completion)
+            if rate.audio_in is None:
+                audio_in = 0.0
+            if rate.audio_out is None:
+                audio_out = 0.0
             paise = (
-                rate.price_in * Decimal(str(prompt))
-                + out_price * Decimal(str(completion))
+                rate.price_in * Decimal(str(prompt - audio_in))
+                + out_price * Decimal(str(completion - audio_out))
+                + (rate.audio_in or 0) * Decimal(str(audio_in))
+                + (rate.audio_out or 0) * Decimal(str(audio_out))
             ) / 1_000_000
             add("llm", key, prompt + completion, "tokens", paise, rate)
         else:

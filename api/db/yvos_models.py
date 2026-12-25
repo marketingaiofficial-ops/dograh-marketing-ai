@@ -257,7 +257,8 @@ class YvosProviderRateModel(Base):
       phone  per minute of a phone call (price_in)
       stt    per minute of audio heard (price_in)
       tts    per 1,000 characters spoken (price_in)
-      llm    per 1M tokens: price_in for input, price_out for output
+      llm    per 1M tokens: price_in for input, price_out for output;
+             price_audio_in/out for audio tokens (Gemini Live), if set
       live   per minute of a speech-to-speech (realtime) session (price_in)
 
     ``match`` is compared, lower-cased and without punctuation, against the
@@ -274,6 +275,9 @@ class YvosProviderRateModel(Base):
     label = Column(String(128), nullable=False)
     price_in_paise = Column(Numeric(14, 4), nullable=False, default=0)
     price_out_paise = Column(Numeric(14, 4), nullable=True)
+    # llm only: audio tokens (Gemini Live). Null = priced like text tokens.
+    price_audio_in_paise = Column(Numeric(14, 4), nullable=True)
+    price_audio_out_paise = Column(Numeric(14, 4), nullable=True)
     is_active = Column(Boolean, nullable=False, default=True)
     updated_at = Column(DateTime(timezone=True), default=_now, onupdate=_now)
 

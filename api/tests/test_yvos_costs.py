@@ -62,6 +62,39 @@ def test_longest_match_wins_and_unknown_models_are_flagged():
     assert detail["unpriced"] == [{"kind": "tts", "model": "some-new-voice"}]
 
 
+def test_gemini_live_audio_tokens_use_the_audio_price():
+    live = costs.Rate(
+        "llm",
+        "gemini38live",
+        "Gemini 3.8 Live",
+        Decimal(6750),
+        Decimal(40500),
+        Decimal(27000),
+        Decimal(108000),
+    )
+    usage = {
+        "call_duration_seconds": 60,
+        "llm": {
+            "GeminiLiveLLMService#0|||gemini-3.8-live": {
+                "prompt_tokens": 100_000,
+                "completion_tokens": 4_000,
+                "total_tokens": 104_000,
+                "input_audio_tokens": 6_000,
+                "output_audio_tokens": 1_000,
+            }
+        },
+    }
+    cost, detail = costs.run_cost(usage, "vobiz", [*_rates(), live])
+    # text in 94k*6750 + audio in 6k*27000 + text out 3k*40500 + audio out 1k*108000
+    # = 634.5 + 162 + 121.5 + 108 = 1026 paise; plus phone 42
+    assert cost == 1068
+    assert detail["lines"][1]["rate"] == "Gemini 3.8 Live"
+    assert "unpriced" not in detail
+    # A rate without audio prices keeps pricing audio tokens as text.
+    plain = costs.Rate("llm", "gemini38live", "x", Decimal(6750), Decimal(40500))
+    assert costs.run_cost(usage, "web", [plain])[0] == 837  # 675 + 162
+
+
 def test_bad_usage_values_never_break_pricing():
     usage = {
         "call_duration_seconds": "n/a",
