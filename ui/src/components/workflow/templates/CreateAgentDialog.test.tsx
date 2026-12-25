@@ -65,6 +65,26 @@ describe('create agent dialog', () => {
         expect(sentBody().workflow_definition.nodes.map(node => node.type)).toEqual(['startCall', 'endCall']);
     });
 
+    it('shows the exact prompt a Single prompt agent will get', async () => {
+        fireEvent.click(card(/^Single prompt/));
+        fireEvent.click(card(/Front Desk Receptionist/));
+        const preview = () => screen.getByRole('region', { name: 'Prompt preview' }).textContent!;
+        expect(preview()).toContain('[your business]');
+        fireEvent.change(screen.getByLabelText('Business name'), { target: { value: 'Acme' } });
+        fireEvent.click(screen.getByRole('checkbox', { name: /connect a calendar/ }));
+        const shown = preview();
+        expect(shown).toMatch(/^# Role\nYou are Maya/);
+        submit();
+        await waitFor(() => expect(createApi).toHaveBeenCalled());
+        expect((sentBody().workflow_definition.nodes[0].data as { prompt: string }).prompt).toBe(shown);
+    });
+
+    it('shows the steps instead of a prompt for a conversational flow', () => {
+        fireEvent.click(card(/Front Desk Receptionist/));
+        expect(screen.getByRole('list', { name: 'Steps' }).children.length).toBeGreaterThan(2);
+        expect(screen.queryByRole('region', { name: 'Prompt preview' })).toBeNull();
+    });
+
     it('asks for the business name instead of creating a nameless agent', () => {
         fireEvent.click(card(/Front Desk Receptionist/));
         submit();

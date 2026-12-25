@@ -130,7 +130,7 @@ function fillIn(text: string, answers: TemplateAnswers): string {
         .replace(/\[\[agent\]\]/g, () => agent);
 }
 
-function sharedPrompt(template: AgentTemplate, timezone: string): string {
+function sharedPrompt(template: AgentTemplate, timezone: string, overview?: string): string {
     const rules = [
         'Say one or two short sentences at a time, never more, then stop and listen. Ask only one question at a time.',
         'Speak the language the person speaks, written in that language\'s own script. If they switch language, switch with them.',
@@ -150,6 +150,7 @@ function sharedPrompt(template: AgentTemplate, timezone: string): string {
     ];
     return [
         `You are [[agent]], ${template.role}. You are on a live phone call. Sound warm, calm and natural, like a helpful person.`,
+        ...(overview ? [overview] : []),
         `# Rules\n${rules.map(rule => `- ${rule}`).join('\n')}`,
         '# Business facts\nNo facts added yet. (Replace this line with your services, prices, opening hours, address and policies.)',
         `# Date\nFor your own use. Never read today\'s date or time out unless asked. Today is {{current_weekday}} and the time now is {{current_time_${timezone}}}. Work out words like "tomorrow" from this.`,
@@ -287,8 +288,9 @@ function buildSinglePrompt(template: AgentTemplate, timezone: string): WorkflowD
         template.steps.flatMap(step => step.collect ?? []).map(variable => [variable.name, variable]),
     ).values()];
 
+    const overview = `# Call flow overview\n${template.steps.map((step, index) => `${index + 1}. ${step.name}`).join('\n')}`;
     const prompt = [
-        sharedPrompt(template, timezone),
+        `# Role\n${sharedPrompt(template, timezone, overview)}`,
         `# Conversation\n${openingNote(template)} Work through the steps below in order, and never say a step's name aloud.`,
         ...steps,
         `# Endings\nWhen you reach one of these, or the person wants to stop, end the call. The closing words are spoken as the call ends, so do not say goodbye before that.\n${endings.join('\n')}`,
@@ -378,4 +380,9 @@ export function templateVariables(template: AgentTemplate): string[] {
     ].join('\n');
     const names = [...text.matchAll(/\{\{\s*([a-z_]+)\s*(?:\||\}\})/g)].map(match => match[1]);
     return [...new Set(names)].filter(name => !SYSTEM_VARIABLES.has(name));
+}
+
+/** The whole prompt of a single prompt agent, as it will be created. */
+export function singlePromptText(template: AgentTemplate, answers: TemplateAnswers): string {
+    return buildTemplate(template, 'single', answers).nodes[0].data.prompt ?? '';
 }

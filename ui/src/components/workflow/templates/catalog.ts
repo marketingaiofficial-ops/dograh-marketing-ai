@@ -19,8 +19,8 @@ const REASON = text('call_reason', 'Why the person called, in one sentence');
 const PREFERRED_TIME = text('preferred_time', 'Day, date and time the person chose or prefers');
 const NEXT_STEP = text('next_step', 'What was agreed as the next step');
 
-const CONNECT_CALENDAR = 'To book during the call, tick the calendar box below and connect your booking tool to the booking step. Otherwise the agent takes the preferred time as a request for your team to confirm.';
-const CONNECT_TRANSFER = 'To transfer calls, tick the transfer box below and add a Call Transfer tool with your team\'s number. Otherwise the agent takes a message.';
+const CONNECT_CALENDAR = 'To book during the call, tick the calendar box and connect your booking tool to the booking step. Otherwise the agent takes the preferred time as a request for your team to confirm.';
+const CONNECT_TRANSFER = 'To transfer calls, tick the transfer box and add a Call Transfer tool with your team\'s number. Otherwise the agent takes a message.';
 const ADD_FACTS = 'Fill in "Business facts" with your services, prices, opening hours and address, or connect a Files document. Until then the agent says the team will confirm.';
 
 const URGENT_MEDICAL = 'You are not a doctor. Never give a diagnosis or advice about medicine. If the person describes an emergency, such as chest pain, trouble breathing, heavy bleeding or thoughts of self-harm, tell them to call the local emergency number or go to the nearest hospital now.';
@@ -159,7 +159,7 @@ export const AGENT_TEMPLATES: AgentTemplate[] = [
             step('other-team', 'Other team', `Ask who or which team they need and why. ${TRANSFER_STEP}`, [go('callback', 'Other message complete', 'You have the name, number and the message.')], [CALLER_NAME, CALLBACK_NUMBER, text('message', 'Who they need and why')]),
         ],
         endings: [end('callback', 'Callback arranged', 'Say the right team will call them back about it, and thank them for calling.')],
-        setup: ['To transfer calls, tick the transfer box below and add one Call Transfer tool per department to its step. Otherwise the agent takes a message.', 'Rename the departments to match your company.'],
+        setup: ['To transfer calls, tick the transfer box and add one Call Transfer tool per department to its step. Otherwise the agent takes a message.', 'Rename the departments to match your company.'],
     },
     {
         id: 'healthcare-faq',

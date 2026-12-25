@@ -14,7 +14,7 @@ import { useOrganizationTimezone } from '@/hooks/useOrganizationTimezone';
 import { cn } from '@/lib/utils';
 
 import { useCreateBlankWorkflow } from '../useCreateBlankWorkflow';
-import { type AgentTemplate, type AgentType, TEMPLATE_CATEGORIES, type TemplateCategory, type TemplateTool, templateTools, templateVariables } from './buildTemplate';
+import { type AgentTemplate, type AgentType, singlePromptText, TEMPLATE_CATEGORIES, type TemplateCategory, type TemplateTool, templateTools, templateVariables } from './buildTemplate';
 import { AGENT_TEMPLATES } from './catalog';
 import { useCreateFromTemplate } from './useCreateFromTemplate';
 
@@ -67,11 +67,31 @@ function IconTile({ icon: Icon, tone, label }: { icon: LucideIcon; tone: string;
     </span>;
 }
 
-function TemplateDetails({ template }: { template: AgentTemplate }) {
+/** The prompt the agent will get. It is edited after creation, in the agent's own editor. */
+function PromptPreview({ prompt }: { prompt: string }) {
+    return <div className="overflow-hidden rounded-lg border bg-card focus-within:ring-[3px] focus-within:ring-ring/50">
+        <div role="region" aria-label="Prompt preview" tabIndex={0}
+            className="h-72 overflow-y-auto whitespace-pre-wrap break-words p-3 text-xs leading-5 outline-none">{prompt}</div>
+        <p className="flex justify-between gap-3 border-t px-3 py-1.5 text-xs text-muted-foreground">
+            <span>You can edit it after creating</span>
+            {/* About four characters to a token in English. */}
+            <span className="shrink-0">About {Math.round(prompt.length / 4).toLocaleString('en-US')} tokens</span>
+        </p>
+    </div>;
+}
+
+function StepList({ template }: { template: AgentTemplate }) {
+    return <ol aria-label="Steps" className="space-y-2 rounded-lg border bg-card p-3 text-xs">
+        {template.steps.map((step, index) => <li key={step.id} className="flex items-center gap-2">
+            <span aria-hidden className="flex size-5 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">{index + 1}</span>
+            {step.name}
+        </li>)}
+    </ol>;
+}
+
+function BeforeRealCalls({ template }: { template: AgentTemplate }) {
     const variables = templateVariables(template);
-    return <div className="max-h-40 space-y-2 overflow-y-auto text-xs leading-5 text-muted-foreground">
-        <p className="text-sm font-medium text-foreground">{template.name}<span className="ml-2 text-xs font-normal text-muted-foreground">{DIRECTIONS[template.direction].label}</span></p>
-        <p><span className="font-medium text-foreground">Steps: </span>{template.steps.map(step => step.name).join(', ')}</p>
+    return <div className="space-y-2 text-xs leading-5 text-muted-foreground">
         {variables.length > 0 && <p>
             <span className="font-medium text-foreground">Call details it can use: </span>
             {variables.map((name, index) => <span key={name}>{index > 0 && ', '}<code className="rounded bg-muted px-1">{name}</code></span>)}
@@ -127,106 +147,117 @@ export function CreateAgentDialog({ open, onOpenChange }: { open: boolean; onOpe
     };
 
     return <Dialog open={open} onOpenChange={next => { if (!pendingLabel) onOpenChange(next); }}>
-        <DialogContent className="flex max-h-[90vh] flex-col gap-0 p-0 sm:max-w-3xl">
+        <DialogContent className="flex max-h-[90vh] flex-col gap-0 p-0 sm:max-w-3xl lg:max-w-6xl">
             <DialogHeader className="border-b px-6 py-4">
                 <DialogTitle className="text-base">Create agent</DialogTitle>
                 <DialogDescription className="sr-only">Choose a type, then start blank, describe your agent, or pick a template.</DialogDescription>
             </DialogHeader>
 
-            <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-6 py-5">
-                <section aria-labelledby="agent-type" className="space-y-3">
-                    <h3 id="agent-type" className="text-sm font-medium">Type</h3>
-                    <div className="grid gap-3 sm:grid-cols-2">
-                        {AGENT_TYPES.map(({ value, label, description, icon, tone }) =>
-                            <OptionCard key={value} selected={type === value} onSelect={() => setType(value)}>
-                                <span className="flex items-center gap-2 text-sm font-medium"><IconTile icon={icon} tone={tone} />{label}</span>
-                                <span className="text-xs text-muted-foreground">{description}</span>
-                            </OptionCard>)}
-                    </div>
-                </section>
+            <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+                <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-6 py-5">
+                    <section aria-labelledby="agent-type" className="space-y-3">
+                        <h3 id="agent-type" className="text-sm font-medium">Type</h3>
+                        <div className="grid gap-3 sm:grid-cols-2">
+                            {AGENT_TYPES.map(({ value, label, description, icon, tone }) =>
+                                <OptionCard key={value} selected={type === value} onSelect={() => setType(value)}>
+                                    <span className="flex items-center gap-2 text-sm font-medium"><IconTile icon={icon} tone={tone} />{label}</span>
+                                    <span className="text-xs text-muted-foreground">{description}</span>
+                                </OptionCard>)}
+                        </div>
+                    </section>
 
-                <section aria-labelledby="agent-templates" className="space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                        <h3 id="agent-templates" className="text-sm font-medium">Templates</h3>
-                        <div className="relative w-full sm:w-56">
-                            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                            <Input aria-label="Search templates" placeholder="Search templates" className="h-8 pl-8" value={search}
-                                onChange={event => { const { value } = event.target; filterBy(() => setSearch(value)); }} />
+                    <section aria-labelledby="agent-templates" className="space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                            <h3 id="agent-templates" className="text-sm font-medium">Templates</h3>
+                            <div className="relative w-full sm:w-56">
+                                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                                <Input aria-label="Search templates" placeholder="Search templates" className="h-8 pl-8" value={search}
+                                    onChange={event => { const { value } = event.target; filterBy(() => setSearch(value)); }} />
+                            </div>
                         </div>
-                    </div>
-                    <div className="flex items-end border-b">
-                        <div ref={tabs} role="group" aria-label="Template categories" className="flex min-w-0 flex-1 gap-5 overflow-x-auto [scrollbar-width:none]">
-                            {(['All', ...TEMPLATE_CATEGORIES] as const).map(item =>
-                                <button key={item} type="button" aria-pressed={category === item} onClick={() => filterBy(() => setCategory(item))}
-                                    className={cn(
-                                        'cursor-pointer whitespace-nowrap border-b-2 border-transparent pb-2 text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:text-foreground focus-visible:underline',
-                                        category === item && 'border-primary font-medium text-foreground',
-                                    )}>{item}</button>)}
+                        <div className="flex items-end border-b">
+                            <div ref={tabs} role="group" aria-label="Template categories" className="flex min-w-0 flex-1 gap-5 overflow-x-auto [scrollbar-width:none]">
+                                {(['All', ...TEMPLATE_CATEGORIES] as const).map(item =>
+                                    <button key={item} type="button" aria-pressed={category === item} onClick={() => filterBy(() => setCategory(item))}
+                                        className={cn(
+                                            'cursor-pointer whitespace-nowrap border-b-2 border-transparent pb-2 text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:text-foreground focus-visible:underline',
+                                            category === item && 'border-primary font-medium text-foreground',
+                                        )}>{item}</button>)}
+                            </div>
+                            <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0" aria-label="Show more categories"
+                                onClick={() => tabs.current?.scrollBy({ left: 240, behavior: 'smooth' })}><ChevronRight className="h-4 w-4" /></Button>
                         </div>
-                        <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0" aria-label="Show more categories"
-                            onClick={() => tabs.current?.scrollBy({ left: 240, behavior: 'smooth' })}><ChevronRight className="h-4 w-4" /></Button>
-                    </div>
-                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                        {category === 'All' && !query && <>
-                            <OptionCard dashed selected={selection === 'blank'} onSelect={() => setSelection('blank')}>
-                                <IconTile icon={Plus} tone="bg-muted text-muted-foreground" />
-                                <span className="text-sm font-medium">Build from scratch</span>
-                                <span className="text-xs text-muted-foreground">Start with a blank agent</span>
-                            </OptionCard>
-                            <OptionCard dashed selected={selection === 'generate'} onSelect={() => setSelection('generate')}>
-                                <span className="flex w-full items-center justify-between gap-2">
-                                    <IconTile icon={Sparkles} tone="bg-chart-4/15 text-chart-4" />
-                                    <Badge variant="secondary">Suggested</Badge>
+                        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                            {category === 'All' && !query && <>
+                                <OptionCard dashed selected={selection === 'blank'} onSelect={() => setSelection('blank')}>
+                                    <IconTile icon={Plus} tone="bg-muted text-muted-foreground" />
+                                    <span className="text-sm font-medium">Build from scratch</span>
+                                    <span className="text-xs text-muted-foreground">Start with a blank agent</span>
+                                </OptionCard>
+                                <OptionCard dashed selected={selection === 'generate'} onSelect={() => setSelection('generate')}>
+                                    <span className="flex w-full items-center justify-between gap-2">
+                                        <IconTile icon={Sparkles} tone="bg-chart-4/15 text-chart-4" />
+                                        <Badge variant="secondary">Suggested</Badge>
+                                    </span>
+                                    <span className="text-sm font-medium">Generate from prompt</span>
+                                    <span className="text-xs text-muted-foreground">Describe it, AI builds your agent</span>
+                                </OptionCard>
+                            </>}
+                            {templates.map(item => <OptionCard key={item.id} selected={selection === item} onSelect={() => { setSelection(item); setTools([]); }}>
+                                <span className="flex gap-1.5">
+                                    <IconTile {...CATEGORY_LOOK[item.category]} label={item.category} />
+                                    <IconTile icon={DIRECTIONS[item.direction].icon} tone="bg-muted text-muted-foreground" label={DIRECTIONS[item.direction].label} />
                                 </span>
-                                <span className="text-sm font-medium">Generate from prompt</span>
-                                <span className="text-xs text-muted-foreground">Describe it, AI builds your agent</span>
-                            </OptionCard>
-                        </>}
-                        {templates.map(item => <OptionCard key={item.id} selected={selection === item} onSelect={() => { setSelection(item); setTools([]); }}>
-                            <span className="flex gap-1.5">
-                                <IconTile {...CATEGORY_LOOK[item.category]} label={item.category} />
-                                <IconTile icon={DIRECTIONS[item.direction].icon} tone="bg-muted text-muted-foreground" label={DIRECTIONS[item.direction].label} />
-                            </span>
-                            <span className="text-sm font-medium">{item.name}</span>
-                            <span className="text-xs leading-5 text-muted-foreground">{item.description}</span>
-                        </OptionCard>)}
-                    </div>
-                    {templates.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">No template matches. Try another word, or generate one from a prompt.</p>}
-                </section>
-            </div>
-
-            <form className="space-y-4 border-t px-6 py-4" onSubmit={event => { event.preventDefault(); create(); }}>
-                {template && <>
-                    <TemplateDetails template={template} />
-                    <div className="grid gap-3 sm:grid-cols-2">
-                        <div className="space-y-1.5">
-                            <Label htmlFor="template-business">Business name</Label>
-                            <Input id="template-business" value={business} maxLength={80} placeholder="Said in the greeting" aria-invalid={missingBusiness}
-                                aria-describedby={missingBusiness ? 'template-business-error' : undefined} onChange={event => setBusiness(event.target.value)} />
-                            {missingBusiness && <p id="template-business-error" role="alert" className="text-xs text-destructive">Enter your business name.</p>}
+                                <span className="text-sm font-medium">{item.name}</span>
+                                <span className="text-xs leading-5 text-muted-foreground">{item.description}</span>
+                            </OptionCard>)}
                         </div>
-                        <div className="space-y-1.5">
-                            <Label htmlFor="template-agent">Agent&apos;s name</Label>
-                            <Input id="template-agent" value={agent} maxLength={40} aria-invalid={missingAgent}
-                                aria-describedby={missingAgent ? 'template-agent-error' : undefined} onChange={event => setAgent(event.target.value)} />
-                            {missingAgent && <p id="template-agent-error" role="alert" className="text-xs text-destructive">Enter a name for the agent.</p>}
-                        </div>
-                    </div>
-                    {templateTools(template).length > 0 && <div role="group" aria-label="Tools for this agent" className="space-y-2">
-                        {templateTools(template).map(tool => <div key={tool} className="flex items-center gap-2">
-                            <Checkbox id={`template-tool-${tool}`} checked={tools.includes(tool)}
-                                onCheckedChange={checked => setTools(current => checked === true ? [...current, tool] : current.filter(item => item !== tool))} />
-                            <Label htmlFor={`template-tool-${tool}`} className="text-xs font-normal">{TOOL_LABELS[tool]}</Label>
-                        </div>)}
-                    </div>}
-                </>}
-                <div className="flex justify-end">
-                    <Button type="submit" disabled={!selection || Boolean(pendingLabel) || !fromTemplate.ready}>
-                        {pendingLabel && <Loader2 className="h-4 w-4 motion-safe:animate-spin" />}
-                        <span aria-live="polite">{pendingLabel ?? 'Create agent'}</span>
-                    </Button>
+                        {templates.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">No template matches. Try another word, or generate one from a prompt.</p>}
+                    </section>
                 </div>
-            </form>
+
+                <form id="create-agent" onSubmit={event => { event.preventDefault(); create(); }}
+                    className={cn('max-h-[45vh] shrink-0 space-y-4 overflow-y-auto border-t px-6 py-5 lg:max-h-none lg:w-[25rem] lg:border-l lg:border-t-0', !template && 'hidden lg:block')}>
+                    {!template && <p className="text-sm text-muted-foreground">Pick a template to see what the agent will do.</p>}
+                    {template && <>
+                        <div>
+                            <h3 className="text-sm font-medium">{template.name}</h3>
+                            <p className="text-xs text-muted-foreground">{DIRECTIONS[template.direction].label}</p>
+                        </div>
+                        <div className="grid grid-cols-2 gap-3">
+                            <div className="space-y-1.5">
+                                <Label htmlFor="template-business">Business name</Label>
+                                <Input id="template-business" value={business} maxLength={80} placeholder="Said in the greeting" aria-invalid={missingBusiness}
+                                    aria-describedby={missingBusiness ? 'template-business-error' : undefined} onChange={event => setBusiness(event.target.value)} />
+                                {missingBusiness && <p id="template-business-error" role="alert" className="text-xs text-destructive">Enter your business name.</p>}
+                            </div>
+                            <div className="space-y-1.5">
+                                <Label htmlFor="template-agent">Agent&apos;s name</Label>
+                                <Input id="template-agent" value={agent} maxLength={40} aria-invalid={missingAgent}
+                                    aria-describedby={missingAgent ? 'template-agent-error' : undefined} onChange={event => setAgent(event.target.value)} />
+                                {missingAgent && <p id="template-agent-error" role="alert" className="text-xs text-destructive">Enter a name for the agent.</p>}
+                            </div>
+                        </div>
+                        {templateTools(template).length > 0 && <div role="group" aria-label="Tools for this agent" className="space-y-2">
+                            {templateTools(template).map(tool => <div key={tool} className="flex items-center gap-2">
+                                <Checkbox id={`template-tool-${tool}`} checked={tools.includes(tool)}
+                                    onCheckedChange={checked => setTools(current => checked === true ? [...current, tool] : current.filter(item => item !== tool))} />
+                                <Label htmlFor={`template-tool-${tool}`} className="text-xs font-normal">{TOOL_LABELS[tool]}</Label>
+                            </div>)}
+                        </div>}
+                        {type === 'single'
+                            ? <PromptPreview prompt={singlePromptText(template, { business: business.trim() || '[your business]', agent: agent.trim() || '[agent name]', timezone, tools })} />
+                            : <StepList template={template} />}
+                        <BeforeRealCalls template={template} />
+                    </>}
+                </form>
+            </div>
+            <div className="flex justify-end border-t px-6 py-4">
+                <Button type="submit" form="create-agent" disabled={!selection || Boolean(pendingLabel) || !fromTemplate.ready}>
+                    {pendingLabel && <Loader2 className="h-4 w-4 motion-safe:animate-spin" />}
+                    <span aria-live="polite">{pendingLabel ?? 'Create agent'}</span>
+                </Button>
+            </div>
         </DialogContent>
     </Dialog>;
 }
