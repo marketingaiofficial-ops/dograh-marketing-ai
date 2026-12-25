@@ -32,7 +32,7 @@ export function DograhAccountConnectFlow({ onConnected, onPendingChange }: Conne
     const organization = orgContext?.organization_id;
     const email = user && ('primaryEmail' in user ? user.primaryEmail : 'email' in user ? user.email : '');
     return <div className="space-y-3">
-        {!loading && !organizationLoading && user && organization == null && <p role="status" className="text-sm text-muted-foreground">Select an organization to connect Dograh models.</p>}
+        {!loading && !organizationLoading && user && organization == null && <p role="status" className="text-sm text-muted-foreground">Select an organization to connect models.</p>}
         <EmailDograhAccountConnect key={`${user?.id}:${organization}`} initialEmail={email || ''} ready={!loading && !organizationLoading && Boolean(user) && organization != null} onConnected={onConnected} onPendingChange={onPendingChange} />
     </div>;
 }

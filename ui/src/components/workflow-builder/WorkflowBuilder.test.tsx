@@ -5,6 +5,7 @@ import { WorkflowBuilder } from './WorkflowBuilder';
 
 const can = vi.hoisted(() => vi.fn(() => true));
 const access = vi.hoisted(() => ({ loaded: true }));
+vi.mock('@/components/yvos/BrandingContext', () => ({ useBrandName: () => 'YourVoiceOS' }));
 vi.mock('@/context/AccessContext', () => ({ useAccess: () => ({ access: access.loaded ? {} : null, can }) }));
 
 const mocks = vi.hoisted(() => ({ signedIn: true, get: vi.fn(), open: vi.fn(), events: vi.fn(), cancel: vi.fn(), send: vi.fn(), save: vi.fn(), push: vi.fn(), list: vi.fn(), rename: vi.fn(), remove: vi.fn(), continueFrom: vi.fn(), undo: vi.fn(), restore: vi.fn(), memory: vi.fn(), token: vi.fn(async () => 'token'), dograhStatus: 'connected', deploymentMode: 'oss', refreshDograh: vi.fn() }));

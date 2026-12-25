@@ -31,7 +31,7 @@ const RIGHT_PERSON = 'Until the person confirms who they are, do not say why you
 // tool must never be told what to say "if a tool confirmed it".
 const BOOKING_STEP = '[[calendar?Check the calendar tool as soon as you know the day, and offer two or three of the free times it returns. Never offer any other time. After the person says yes to the details, book it with the tool.|Ask for the day and time they would like. You cannot see what is free, so never say a time is available, unavailable or booked.]]';
 const TRANSFER_STEP = '[[transfer?Tell the person you are connecting them, then use the transfer tool. If the transfer fails, take a message|You cannot connect calls, and nobody can join this one. Say "I will have the right person call you back." Then take a message]]: ask for their name, then their phone number, then what it is about, one at a time and only what you do not know yet. Read the number back.';
-const whoConfirms = (who: string, done = 'booked') => `[[calendar?If the booking tool returned a booking, say it is ${done}. If not, say ${who} will confirm it.|Say clearly that ${who} will confirm it. Never say it is ${done} or fixed, "we have you down" or "see you then".]]`;
+const whoConfirms = (who: string, done = 'booked') => `[[calendar?If the booking tool returned a booking, say it is ${done}. If not, say ${who} will confirm it.|Call it their request and say clearly that ${who} will confirm it. Never say it is ${done} or fixed, "we have you down" or "see you then".]]`;
 const PHONE_STEP = 'The number on this call is {{caller_number | unknown}}. If it is unknown, ask for their phone number and read it back. Otherwise ask if it is the best number to reach them.';
 
 export const AGENT_TEMPLATES: AgentTemplate[] = [
@@ -466,7 +466,7 @@ export const AGENT_TEMPLATES: AgentTemplate[] = [
                 go('call-later', 'Call another time', 'The person is busy and gave a better time.'),
             ], [text('loan_type', 'Home, business, personal or another loan'), PREFERRED_TIME]),
             step('profile', 'Loan details', 'Ask one at a time: how much they want to borrow, what it is for, the city, whether they are salaried or self-employed, their rough monthly income, and any loans they already pay. Say an estimate is fine.', [
-                go('advisor', 'Details complete', 'You know the amount, purpose, kind of work and rough income, or the person declined to share them.'),
+                go('advisor', 'Details complete', 'You asked about all six: amount, purpose, city, kind of work, monthly income and existing loans. The person answered or declined each one.'),
             ], [text('loan_amount', 'Amount wanted'), text('loan_purpose', 'Purpose of the loan'), text('employment', 'Salaried or self-employed'), text('monthly_income', 'Rough monthly income'), text('existing_loans', 'Loans already being paid')]),
             step('advisor', 'Book the advisor', `Offer a call with a loan advisor. ${BOOKING_STEP} Read the day and time back and ask if it is right.`, [
                 go('booked', 'Advisor call agreed', 'You read the day and time back, and the person then answered yes.'),
@@ -491,11 +491,11 @@ export const AGENT_TEMPLATES: AgentTemplate[] = [
         rules: ['Never promise admission, a scholarship, a job or a salary.', 'You may be speaking with a parent. Never call the person on the phone by the student\'s name unless they are the student.'],
         steps: [
             step('intro', 'Confirm interest', 'If they are busy, ask for a better time. Otherwise ask whether the course is for them or for their child. The course they asked about: {{course | not specified}}.', [
-                go('student', 'Can talk now', 'The person can talk and is still interested.'),
+                go('student', 'Can talk now', 'The person can talk, is still interested, and told you whether the course is for them or for their child.'),
                 go('call-later', 'Call another time', 'The person is busy and gave a better time.'),
             ], [PREFERRED_TIME]),
             step('student', 'About the student', 'Learn one at a time: the student\'s name, what they study now or studied last, the course they want, whether they prefer online or classroom, and when they want to start. Answer questions from the business facts.', [
-                go('session', 'Student details are clear', 'You know the current education and the course they want, and you asked about online or classroom and when they want to start.'),
+                go('session', 'Student details are clear', 'You asked about all five: the student\'s name, current education, course, online or classroom, and start date. The person answered or declined each one.'),
             ], [text('student_name', 'Name of the student'), text('education', 'Current or last education'), text('course_interest', 'Course wanted'), text('mode', 'Online or classroom'), text('start_time', 'When they want to start')]),
             step('session', 'Book counselling', `Offer a free counselling session or campus visit. ${BOOKING_STEP} Read the day and time back and ask if it is right.`, [
                 go('booked', 'Session agreed', 'You read the day and time back, and the person then answered yes.'),
@@ -590,8 +590,8 @@ export const AGENT_TEMPLATES: AgentTemplate[] = [
                 go('returning', 'Said yes to the offer', 'The person clearly said yes to the offer or to coming back.'),
                 go('closed', 'Declines the offer', 'The person does not want the offer.'),
             ], [yesNo('accepted_offer', 'True if the customer wants the offer')]),
-            step('complaint', 'Note the problem', 'Say sorry. Ask what happened, when, and what would put it right. Say the team will call them, and ask for the best number to call. Read a short summary and the number back.', [
-                go('escalated', 'Problem noted', 'You have a clear summary of the problem and a number to call, and you read them back.'),
+            step('complaint', 'Note the problem', 'Say sorry. Ask what happened, when, and what would put it right. Say the team will call them, and ask for the best number to call. Do not ask when to call. Read a short summary and the number back and ask if it is right.', [
+                go('escalated', 'Problem noted', 'You have a clear summary of the problem and a number to call, you read them back, and the person then answered yes.'),
             ], [text('complaint', 'The problem and what would fix it'), CALLBACK_NUMBER]),
         ],
         endings: [
@@ -621,7 +621,7 @@ export const AGENT_TEMPLATES: AgentTemplate[] = [
                 go('ticket', 'Not solved', 'The steps did not help, you have no answer, or the person wants something only the team can do.'),
                 go('solved', 'Person says it is solved', 'The person said, in their own words, that it works now or that their question is answered.'),
             ], [yesNo('resolved', 'True if the person said the problem is solved')]),
-            step('ticket', 'Log a ticket', `${TRANSFER_STEP} When you take details, read a short summary back.`, [
+            step('ticket', 'Log a ticket', `${TRANSFER_STEP} When you take details, read a short summary back and ask if it is right. If they ask when it will be settled, say you cannot give a date and the team will tell them on the call.`, [
                 go('logged', 'Ticket details complete', 'You have the name, number and a summary of the problem.'),
             ], [CALLER_NAME, CALLBACK_NUMBER, text('ticket_summary', 'Summary for the support team')]),
         ],

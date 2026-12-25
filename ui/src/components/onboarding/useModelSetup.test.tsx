@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
     organizationId: '1',
     refresh: vi.fn(), markAction: vi.fn(), push: vi.fn(), capture: vi.fn(), proceed: vi.fn(), cancelled: vi.fn(),
 }));
+vi.mock('@/components/yvos/BrandingContext', () => ({ useBrandName: () => 'YourVoiceOS' }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push }) }));
 vi.mock('posthog-js', () => ({ default: { capture: mocks.capture } }));
 vi.mock('@/lib/auth', () => ({ useAuth: () => ({ user: { id: '1', organizationId: mocks.organizationId }, loading: false }) }));
@@ -111,7 +112,7 @@ it('resumes the pending action after connection without changing pages', async (
     mocks.status = 'invalid';
     render(<Action />);
     fireEvent.click(screen.getByText('Try action'));
-    expect(screen.getByText('Reconnect Dograh models')).toBeTruthy();
+    expect(screen.getByText('Reconnect YourVoiceOS models')).toBeTruthy();
     fireEvent.click(screen.getByText('Approve on Dograh'));
     expect(mocks.refresh).toHaveBeenCalledOnce();
     expect(mocks.proceed).not.toHaveBeenCalled();
