@@ -47,6 +47,18 @@ describe("model connection loading", () => {
         expect(listNamedModelConfigurations).toHaveBeenCalledWith({ query: { include_archived: true } });
     });
 
+    it("shows our name for the connection the backend names itself, and keeps typed names", async () => {
+        state.auth = { loading: false, user: { id: "user" } };
+        vi.mocked(listProviderConnections).mockResolvedValue({ data: [
+            { uuid: "a", provider: "dograh", name: "Dograh" },
+            { uuid: "b", provider: "dograh", name: "dograh 2" },
+            { uuid: "c", provider: "openai", name: "Dograh" },
+        ] } as never);
+        const hook = renderHook(useModelConnections);
+        await waitFor(() => expect(hook.result.current.loading).toBe(false));
+        expect(hook.result.current.connections.map(connection => connection.name)).toEqual(["YourVoiceOS", "dograh 2", "Dograh"]);
+    });
+
     it("handles generated client HTTP errors and clears loading", async () => {
         state.auth = { loading: false, user: { id: "user" } };
         vi.mocked(listProviderConnections).mockResolvedValue({ error: { detail: [{ msg: "Not authorized", loc: ["header"] }] } } as never);

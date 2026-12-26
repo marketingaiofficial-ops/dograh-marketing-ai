@@ -17,6 +17,11 @@ function withOurName(catalog: ModelConnectionCatalog): ModelConnectionCatalog {
     return metadataWithOurName({ ...catalog, services });
 }
 
+/** Every workspace gets a connection the backend itself names "Dograh". A name someone typed stays. */
+function connectionWithOurName(connection: ProviderConnection): ProviderConnection {
+    return connection.provider === "dograh" && connection.name === "Dograh" ? { ...connection, name: "YourVoiceOS" } : connection;
+}
+
 export function useModelConnections({ includeArchived = false }: { includeArchived?: boolean } = {}) {
     const { user, loading: authLoading } = useAuth();
     const { orgContext, loading: organizationLoading } = useOrgConfig();
@@ -55,7 +60,7 @@ export function useModelConnections({ includeArchived = false }: { includeArchiv
             }
             if (!catalogResult.data || !connectionsResult.data || !configurationsResult.data || !defaultResult.data) throw new Error("Failed to load model configurations");
             setCatalog(withOurName(catalogResult.data as unknown as ModelConnectionCatalog));
-            setConnections(connectionsResult.data as ProviderConnection[]);
+            setConnections((connectionsResult.data as ProviderConnection[]).map(connectionWithOurName));
             setConfigurations(configurationsResult.data as NamedModelConfiguration[]);
             setDefaultUuid(defaultResult.data.model_configuration_uuid);
         } catch (cause) {

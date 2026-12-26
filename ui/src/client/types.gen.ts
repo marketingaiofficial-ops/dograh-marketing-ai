@@ -376,6 +376,248 @@ export type AppendTextChatMessageRequest = {
 };
 
 /**
+ * AuditChange
+ */
+export type AuditChange = {
+    /**
+     * Field
+     */
+    field: string;
+    /**
+     * Before
+     */
+    before?: string | null;
+    /**
+     * After
+     */
+    after?: string | null;
+    /**
+     * Secret
+     */
+    secret?: boolean;
+};
+
+/**
+ * AuditEntry
+ */
+export type AuditEntry = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Module
+     */
+    module: string;
+    /**
+     * Module Label
+     */
+    module_label: string;
+    /**
+     * Action
+     */
+    action: string;
+    /**
+     * Action Label
+     */
+    action_label: string;
+    /**
+     * Resource Id
+     */
+    resource_id: string | null;
+    /**
+     * Resource Name
+     */
+    resource_name: string | null;
+    /**
+     * User Id
+     */
+    user_id: number | null;
+    /**
+     * User Email
+     */
+    user_email: string | null;
+    /**
+     * Source
+     */
+    source: string;
+    /**
+     * Source Label
+     */
+    source_label: string;
+    /**
+     * Api Key Prefix
+     */
+    api_key_prefix: string | null;
+};
+
+/**
+ * AuditEntryDetail
+ */
+export type AuditEntryDetail = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Module
+     */
+    module: string;
+    /**
+     * Module Label
+     */
+    module_label: string;
+    /**
+     * Action
+     */
+    action: string;
+    /**
+     * Action Label
+     */
+    action_label: string;
+    /**
+     * Resource Id
+     */
+    resource_id: string | null;
+    /**
+     * Resource Name
+     */
+    resource_name: string | null;
+    /**
+     * User Id
+     */
+    user_id: number | null;
+    /**
+     * User Email
+     */
+    user_email: string | null;
+    /**
+     * Source
+     */
+    source: string;
+    /**
+     * Source Label
+     */
+    source_label: string;
+    /**
+     * Api Key Prefix
+     */
+    api_key_prefix: string | null;
+    /**
+     * Ip Address
+     */
+    ip_address: string | null;
+    /**
+     * User Agent
+     */
+    user_agent: string | null;
+    /**
+     * Changes
+     */
+    changes: Array<AuditChange>;
+};
+
+/**
+ * AuditExport
+ */
+export type AuditExport = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * User Email
+     */
+    user_email: string | null;
+    /**
+     * Rows
+     */
+    rows: number;
+    /**
+     * Filters
+     */
+    filters: {
+        [key: string]: unknown;
+    };
+};
+
+/**
+ * AuditExports
+ */
+export type AuditExports = {
+    /**
+     * Items
+     */
+    items: Array<AuditExport>;
+};
+
+/**
+ * AuditFilters
+ */
+export type AuditFilters = {
+    /**
+     * Users
+     */
+    users: Array<AuditOption>;
+    /**
+     * Modules
+     */
+    modules: Array<AuditOption>;
+    /**
+     * Actions
+     */
+    actions: Array<AuditOption>;
+};
+
+/**
+ * AuditOption
+ */
+export type AuditOption = {
+    /**
+     * Value
+     */
+    value: string;
+    /**
+     * Label
+     */
+    label: string;
+};
+
+/**
+ * AuditPage
+ */
+export type AuditPage = {
+    /**
+     * Items
+     */
+    items: Array<AuditEntry>;
+    /**
+     * Total
+     */
+    total: number;
+    /**
+     * Page
+     */
+    page: number;
+    /**
+     * Page Size
+     */
+    page_size: number;
+};
+
+/**
  * AuthResponse
  */
 export type AuthResponse = {
@@ -23187,6 +23429,286 @@ export type PublicSiteApiV1PublicYvosSiteGetResponses = {
 };
 
 export type PublicSiteApiV1PublicYvosSiteGetResponse = PublicSiteApiV1PublicYvosSiteGetResponses[keyof PublicSiteApiV1PublicYvosSiteGetResponses];
+
+export type ListAuditLogsApiV1AuditLogsGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query: {
+        /**
+         * Page
+         */
+        page?: number;
+        /**
+         * Page Size
+         */
+        page_size?: number;
+        /**
+         * Start
+         *
+         * First day, YYYY-MM-DD (inclusive)
+         */
+        start: string;
+        /**
+         * End
+         *
+         * Last day, YYYY-MM-DD (inclusive)
+         */
+        end: string;
+        /**
+         * Timezone
+         *
+         * IANA timezone, e.g. Asia/Kolkata
+         */
+        timezone?: string;
+        /**
+         * Search
+         *
+         * Name or ID
+         */
+        search?: string | null;
+        /**
+         * User Id
+         */
+        user_id?: number | null;
+        /**
+         * Module
+         */
+        module?: string | null;
+        /**
+         * Action
+         */
+        action?: string | null;
+    };
+    url: '/api/v1/audit-logs';
+};
+
+export type ListAuditLogsApiV1AuditLogsGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListAuditLogsApiV1AuditLogsGetError = ListAuditLogsApiV1AuditLogsGetErrors[keyof ListAuditLogsApiV1AuditLogsGetErrors];
+
+export type ListAuditLogsApiV1AuditLogsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: AuditPage;
+};
+
+export type ListAuditLogsApiV1AuditLogsGetResponse = ListAuditLogsApiV1AuditLogsGetResponses[keyof ListAuditLogsApiV1AuditLogsGetResponses];
+
+export type AuditLogFiltersApiV1AuditLogsFiltersGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/audit-logs/filters';
+};
+
+export type AuditLogFiltersApiV1AuditLogsFiltersGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AuditLogFiltersApiV1AuditLogsFiltersGetError = AuditLogFiltersApiV1AuditLogsFiltersGetErrors[keyof AuditLogFiltersApiV1AuditLogsFiltersGetErrors];
+
+export type AuditLogFiltersApiV1AuditLogsFiltersGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: AuditFilters;
+};
+
+export type AuditLogFiltersApiV1AuditLogsFiltersGetResponse = AuditLogFiltersApiV1AuditLogsFiltersGetResponses[keyof AuditLogFiltersApiV1AuditLogsFiltersGetResponses];
+
+export type ListAuditExportsApiV1AuditLogsExportsGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/audit-logs/exports';
+};
+
+export type ListAuditExportsApiV1AuditLogsExportsGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListAuditExportsApiV1AuditLogsExportsGetError = ListAuditExportsApiV1AuditLogsExportsGetErrors[keyof ListAuditExportsApiV1AuditLogsExportsGetErrors];
+
+export type ListAuditExportsApiV1AuditLogsExportsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: AuditExports;
+};
+
+export type ListAuditExportsApiV1AuditLogsExportsGetResponse = ListAuditExportsApiV1AuditLogsExportsGetResponses[keyof ListAuditExportsApiV1AuditLogsExportsGetResponses];
+
+export type ExportAuditLogsApiV1AuditLogsExportCsvGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query: {
+        /**
+         * Start
+         *
+         * First day, YYYY-MM-DD (inclusive)
+         */
+        start: string;
+        /**
+         * End
+         *
+         * Last day, YYYY-MM-DD (inclusive)
+         */
+        end: string;
+        /**
+         * Timezone
+         *
+         * IANA timezone, e.g. Asia/Kolkata
+         */
+        timezone?: string;
+        /**
+         * Search
+         *
+         * Name or ID
+         */
+        search?: string | null;
+        /**
+         * User Id
+         */
+        user_id?: number | null;
+        /**
+         * Module
+         */
+        module?: string | null;
+        /**
+         * Action
+         */
+        action?: string | null;
+    };
+    url: '/api/v1/audit-logs/export.csv';
+};
+
+export type ExportAuditLogsApiV1AuditLogsExportCsvGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ExportAuditLogsApiV1AuditLogsExportCsvGetError = ExportAuditLogsApiV1AuditLogsExportCsvGetErrors[keyof ExportAuditLogsApiV1AuditLogsExportCsvGetErrors];
+
+export type ExportAuditLogsApiV1AuditLogsExportCsvGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type GetAuditLogApiV1AuditLogsLogIdGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Log Id
+         */
+        log_id: number;
+    };
+    query?: never;
+    url: '/api/v1/audit-logs/{log_id}';
+};
+
+export type GetAuditLogApiV1AuditLogsLogIdGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetAuditLogApiV1AuditLogsLogIdGetError = GetAuditLogApiV1AuditLogsLogIdGetErrors[keyof GetAuditLogApiV1AuditLogsLogIdGetErrors];
+
+export type GetAuditLogApiV1AuditLogsLogIdGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: AuditEntryDetail;
+};
+
+export type GetAuditLogApiV1AuditLogsLogIdGetResponse = GetAuditLogApiV1AuditLogsLogIdGetResponses[keyof GetAuditLogApiV1AuditLogsLogIdGetResponses];
 
 export type ListInvitationsApiV1TeamInvitationsGetData = {
     body?: never;

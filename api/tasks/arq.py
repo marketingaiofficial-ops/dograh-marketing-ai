@@ -72,6 +72,7 @@ from api.services.pipecat.tracing_config import (
 )
 from api.services.worker_sync.manager import WorkerSyncManager
 from api.services.worker_sync.protocol import WorkerSyncEventType
+from api.services.yvos.audit import audited_builder_run
 from api.tasks.campaign_tasks import (
     process_campaign_batch,
     sync_campaign_source,
@@ -160,7 +161,8 @@ class WorkerSettings:
     on_startup = startup
     on_shutdown = shutdown
     functions = [
-        func(process_builder_run, timeout=900),
+        # YourVoiceOS: the wrapper logs the edit in the audit log.
+        func(audited_builder_run(process_builder_run), timeout=900),
         run_integrations_post_workflow_run,
         func(process_workflow_completion, timeout=300),
         sync_campaign_source,
