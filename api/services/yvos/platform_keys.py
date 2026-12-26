@@ -94,6 +94,11 @@ async def _copy_default_setup(
             continue
         uuid = str(selection.get("provider_connection_uuid") or "")
         if uuid not in mapping:
+            logger.warning(
+                f"[yvos keys] default setup of org {platform_org_id} uses key "
+                f"{uuid or '(none)'} that was not shared with org "
+                f"{organization_id}; no Platform voice setup copied"
+            )
             return None
         selection["provider_connection_uuid"] = mapping[uuid]
     row = await db_client.create_named_model_configuration(
