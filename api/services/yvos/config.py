@@ -46,6 +46,21 @@ def platform_keys_org_id() -> int | None:
     return value if value > 0 else None
 
 
+def platform_customer_setup_uuid() -> str | None:
+    """The admin's named model setup new customers get as their default
+    ("Platform voice setup"). Unset = the admin's own default setup."""
+    value = os.getenv("YVOS_PLATFORM_CUSTOMER_SETUP_UUID", "").strip()
+    return value or None
+
+
+def platform_keys_skip_providers() -> set[str]:
+    """Providers whose keys are NOT given to new customers automatically.
+    Default "dograh": customers run on our own model keys only (marl, Dec 26),
+    not on Dograh's hosted models. Comma separated; empty = share all."""
+    raw = os.getenv("YVOS_PLATFORM_KEYS_SKIP_PROVIDERS", "dograh")
+    return {p.strip().lower() for p in raw.split(",") if p.strip()}
+
+
 def opening_credit_paise() -> int:
     return max(0, _int("YVOS_BILLING_OPENING_CREDIT_PAISE", 0))
 
