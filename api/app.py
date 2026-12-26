@@ -148,6 +148,18 @@ async def handle_mps_unavailable_error(
     )
 
 
+def _add_audit_log_middleware() -> None:
+    # YourVoiceOS (fork, add-only): records who changed what. Registered first,
+    # so it runs closest to the routes and sees only requests that reach them.
+    from api.services.yvos.audit import AuditLogMiddleware, install_mcp_audit
+
+    app.add_middleware(AuditLogMiddleware, api_prefix=API_PREFIX)
+    install_mcp_audit()
+
+
+_add_audit_log_middleware()
+
+
 def _add_auth_rate_limit_middleware() -> None:
     # YourVoiceOS (fork, add-only): slows down password guessing. Registered
     # before CORS so its 429 replies still carry the CORS headers.
