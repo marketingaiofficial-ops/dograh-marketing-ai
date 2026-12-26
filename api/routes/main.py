@@ -44,6 +44,7 @@ from api.routes.yvos import public_router as yvos_public_router
 from api.routes.yvos import router as yvos_router
 from api.routes.yvos_analytics import router as yvos_analytics_router
 from api.routes.yvos_audit import router as yvos_audit_router
+from api.routes.yvos_files import router as yvos_files_router
 from api.routes.yvos_simulator import router as yvos_simulator_router
 from api.routes.yvos_site import router as yvos_site_router
 from api.services.enterprise import enterprise
@@ -100,6 +101,7 @@ router.include_router(yvos_simulator_router)
 router.include_router(yvos_site_router)
 # YourVoiceOS audit log (fork, add-only): who changed what in a workspace.
 router.include_router(yvos_audit_router)
+router.include_router(yvos_files_router)
 # YourVoiceOS team invitations and role changes (fork, add-only).
 router.include_router(team_invites_router)
 

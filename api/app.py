@@ -9,6 +9,7 @@ from api.constants import (
     SENTRY_DSN,
 )
 from api.logging_config import ENVIRONMENT, setup_logging
+from api.services.yvos.file_links import use_file_links
 from api.services.yvos.our_name import use_our_name, with_our_name
 
 # Set up logging and get the listener for cleanup
@@ -172,6 +173,7 @@ _add_auth_rate_limit_middleware()
 
 
 use_our_name(app)
+use_file_links()
 
 
 # Configure CORS.
