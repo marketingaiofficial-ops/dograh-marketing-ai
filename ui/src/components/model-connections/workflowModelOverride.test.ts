@@ -116,7 +116,7 @@ describe("custom overrides", () => {
         expect(summarizeConfiguration(cascade, connections)).toBe("gpt-4.1 / Sophie");
         expect(summarizeConfiguration({ ...cascade, mode: "realtime", realtime: { provider_connection_uuid: "openai-a", settings: { model: "gpt-realtime", voice: "marin" } } }, connections)).toBe("gpt-realtime / marin");
         const managed: ConfigurationSpec = { version: 3, mode: "pipeline", llm: { provider_connection_uuid: "dograh", settings: {} }, stt: { provider_connection_uuid: "dograh", settings: {} }, tts: { provider_connection_uuid: "dograh", settings: { voice: "af_heart" } } };
-        expect(summarizeConfiguration(managed, connections)).toBe("Dograh / af_heart");
+        expect(summarizeConfiguration(managed, connections)).toBe("YourVoiceOS / af_heart");
         expect(summarizeConfiguration({ ...cascade, llm: { provider_connection_uuid: "openai-a", settings: {} }, tts: { provider_connection_uuid: "openai-a", settings: {} } }, connections)).toBe("OpenAI prod / default voice");
         expect(summarizeConfiguration(null, connections)).toBe("Not configured");
     });

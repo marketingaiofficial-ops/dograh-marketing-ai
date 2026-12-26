@@ -122,13 +122,13 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="Dograh API",
-    description="API for the Dograh app",
+    title="YourVoiceOS API",
+    description="API for the YourVoiceOS app",
     version="1.0.0",
     openapi_url=f"{API_PREFIX}/openapi.json",
     lifespan=lifespan,
     servers=[
-        {"url": "https://api.dograh.com", "description": "Production"},
+        {"url": "https://voice.yourmarketingai.com", "description": "Production"},
         {"url": "http://localhost:8000", "description": "Local development"},
     ],
 )
@@ -146,6 +146,16 @@ async def handle_mps_unavailable_error(
         content={"detail": MPS_UNAVAILABLE_PUBLIC_MESSAGE},
     )
 
+
+def _add_auth_rate_limit_middleware() -> None:
+    # YourVoiceOS (fork, add-only): slows down password guessing. Registered
+    # before CORS so its 429 replies still carry the CORS headers.
+    from api.services.yvos.auth_limits import AuthRateLimitMiddleware
+
+    app.add_middleware(AuthRateLimitMiddleware, api_prefix=API_PREFIX)
+
+
+_add_auth_rate_limit_middleware()
 
 # Configure CORS.
 # OSS is typically deployed with UI and API behind a single reverse proxy
@@ -167,6 +177,11 @@ else:
         )
     cors_origins = CORS_ALLOWED_ORIGINS
     cors_allow_credentials = True
+
+# YourVoiceOS (fork, owner-approved hook): customers cannot change platform-shared keys.
+from api.services.yvos.key_guard import PlatformKeyGuardMiddleware
+
+app.add_middleware(PlatformKeyGuardMiddleware, api_prefix=API_PREFIX)
 
 app.add_middleware(
     CORSMiddleware,

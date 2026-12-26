@@ -1,6 +1,7 @@
-export const DOCS_BASE = "https://docs.dograh.com";
+/** Guides are served by the dashboard itself, see src/app/help. */
+export const DOCS_BASE = "/help";
 
-export const ENTERPRISE_UPGRADE_DOC_URL = `${DOCS_BASE}/deployment/enterprise`;
+export const ENTERPRISE_UPGRADE_DOC_URL = DOCS_BASE;
 
 export const NODE_DOCUMENTATION_URLS: Record<string, string> = {
     startCall: `${DOCS_BASE}/voice-agent/start-call`,
@@ -9,7 +10,7 @@ export const NODE_DOCUMENTATION_URLS: Record<string, string> = {
     global: `${DOCS_BASE}/voice-agent/global`,
     apiTrigger: `${DOCS_BASE}/voice-agent/api-trigger`,
     webhook: `${DOCS_BASE}/voice-agent/webhook`,
-    qaAnalysis: `${DOCS_BASE}/getting-started`,
+    qaAnalysis: `${DOCS_BASE}/voice-agent/qa`,
 };
 
 export const CONTEXT_VARIABLES_DOC_URL = `${DOCS_BASE}/core-concepts/context-and-variables`;

@@ -64,7 +64,7 @@ describe("self-hosted billing connection", () => {
         mocks.dograh.status = status;
         mocks.getCredits.mockResolvedValue({ data: {} });
         render(<BillingPage />);
-        expect((await screen.findByRole("link", { name: status === "invalid" ? "Reconnect Dograh account" : "Connect Dograh account" })).getAttribute("href"))
+        expect((await screen.findByRole("link", { name: status === "invalid" ? "Reconnect YourVoiceOS models account" : "Connect YourVoiceOS models account" })).getAttribute("href"))
             .toBe("/model-configurations");
         expect(screen.getByRole("link", { name: "Manage provider keys" }).getAttribute("href"))
             .toBe("/provider-connections");
@@ -78,17 +78,17 @@ describe("self-hosted billing connection", () => {
         mocks.getCredits.mockResolvedValue({ data: { ...response.data, connected_account: true, connected_account_name: "Acme" } });
         render(<BillingPage />);
         await screen.findByText("Credits remaining");
-        expect(screen.getByText(/Balance of your connected Dograh account \(Acme\)/)).toBeDefined();
+        expect(screen.getByText(/Balance of your connected YourVoiceOS models account \(Acme\)/)).toBeDefined();
         expect(screen.getByRole("button", { name: "Add Credits" })).toBeDefined();
-        expect(screen.queryByRole("link", { name: /Dograh account$/ })).toBeNull();
+        expect(screen.queryByRole("link", { name: /YourVoiceOS models account$/ })).toBeNull();
     });
 
     it.each(["missing", "invalid"] as const)("shows a failed balance request as an error, not as setup, when the key is %s", async status => {
         mocks.dograh.status = status;
         mocks.getCredits.mockResolvedValue({ error: { detail: "Could not reach Dograh" } });
         render(<BillingPage />);
-        expect((await screen.findByRole("alert")).textContent).toBe("Could not reach Dograh");
-        expect(screen.queryByRole("link", { name: /Dograh account$/ })).toBeNull();
+        expect((await screen.findByRole("alert")).textContent).toBe("Could not reach YourVoiceOS");
+        expect(screen.queryByRole("link", { name: /YourVoiceOS models account$/ })).toBeNull();
         expect(screen.getByRole("button", { name: "Refresh" })).toBeDefined();
     });
 
@@ -99,8 +99,8 @@ describe("self-hosted billing connection", () => {
         await screen.findByText("Credits remaining");
         mocks.getCredits.mockResolvedValue({ error: { detail: "Could not reach Dograh" } });
         fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
-        expect((await screen.findByRole("alert")).textContent).toBe("Could not reach Dograh");
-        expect(screen.queryByRole("link", { name: /Dograh account$/ })).toBeNull();
+        expect((await screen.findByRole("alert")).textContent).toBe("Could not reach YourVoiceOS");
+        expect(screen.queryByRole("link", { name: /YourVoiceOS models account$/ })).toBeNull();
     });
 
     it("waits for the connection check before requesting a balance or offering checkout", async () => {
@@ -121,7 +121,7 @@ describe("self-hosted billing connection", () => {
         expect(await screen.findByRole("button", { name: "Add Credits" })).toBeDefined();
         expect(mocks.dograh.refresh).toHaveBeenCalledOnce();
         expect(mocks.getCredits).toHaveBeenCalled();
-        expect(screen.queryByRole("link", { name: "Connect Dograh account" })).toBeNull();
+        expect(screen.queryByRole("link", { name: "Connect YourVoiceOS models account" })).toBeNull();
     });
 
     it("withholds balance requests and checkout while a cached connection is revalidated", async () => {
@@ -140,7 +140,7 @@ describe("self-hosted billing connection", () => {
         mocks.dograh.isChecking = false;
         view.rerender(<BillingPage />);
         expect(screen.queryByRole("button", { name: "Add Credits" })).toBeNull();
-        expect(screen.getByRole("link", { name: "Reconnect Dograh account" })).toBeDefined();
+        expect(screen.getByRole("link", { name: "Reconnect YourVoiceOS models account" })).toBeDefined();
     });
 
     it("discards an in-flight balance when the connection becomes invalid", async () => {
@@ -153,7 +153,7 @@ describe("self-hosted billing connection", () => {
         await act(async () => resolveCredits(response));
         expect(screen.queryByText("Credits remaining")).toBeNull();
         expect(screen.queryByRole("button", { name: "Add Credits" })).toBeNull();
-        expect(screen.getByRole("link", { name: "Reconnect Dograh account" })).toBeDefined();
+        expect(screen.getByRole("link", { name: "Reconnect YourVoiceOS models account" })).toBeDefined();
     });
 
     it("keeps balance viewing available but asks to retry verification before checkout when status is unknown", async () => {
@@ -162,7 +162,7 @@ describe("self-hosted billing connection", () => {
         await screen.findByText("Credits remaining");
         expect(screen.getByRole("status").textContent).toContain("couldn't verify");
         expect(screen.queryByRole("button", { name: "Add Credits" })).toBeNull();
-        expect(screen.queryByRole("link", { name: "Connect Dograh account" })).toBeNull();
+        expect(screen.queryByRole("link", { name: "Connect YourVoiceOS models account" })).toBeNull();
     });
 
     it("offers checkout for a connected account with no remaining credits", async () => {
@@ -356,8 +356,8 @@ describe("workspace credits", () => {
             connected_account: true, connected_account_name: "Acme",
         } });
         render(<BillingPage />);
-        expect(await screen.findByText("Balance of your connected Dograh account (Acme)")).toBeDefined();
-        expect(screen.getByText(/charged to the Dograh key in their model configuration/)).toBeDefined();
-        expect(screen.getByText("Usage on your connected Dograh account")).toBeDefined();
+        expect(await screen.findByText("Balance of your connected YourVoiceOS models account (Acme)")).toBeDefined();
+        expect(screen.getByText(/charged to the YourVoiceOS key in their model configuration/)).toBeDefined();
+        expect(screen.getByText("Usage on your connected YourVoiceOS models account")).toBeDefined();
     });
 });

@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { AdminPage } from '@/components/yvos/admin/AdminShell';
 import { LoginAsButton } from '@/components/yvos/admin/LoginAsButton';
+import { roleLabel } from '@/lib/access/permissions';
 import { detailFromError } from '@/lib/apiError';
 
 const PAGE = 50;
@@ -95,7 +96,7 @@ function AdminUsers() {
                     className="h-9 rounded-md border border-input bg-background px-3 text-sm capitalize"
                 >
                     <option value="">All roles</option>
-                    {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
+                    {ROLES.map((r) => <option key={r} value={r}>{roleLabel(r)}</option>)}
                 </select>
             </div>
             <form
@@ -139,7 +140,7 @@ function AdminUsers() {
                                                 {u.workspaces.filter((w) => !customer || String(w.organization_id) === customer).map((w) => (
                                                     <Link key={w.organization_id} href={`/admin/customers/${w.organization_id}`}>
                                                         <Badge variant="outline" className="hover:bg-accent">
-                                                            <span className="font-semibold capitalize">{w.role ?? 'member'}</span>{' · '}
+                                                            <span className="font-semibold">{w.role ? roleLabel(w.role) : 'Member'}</span>{' · '}
                                                             {w.name || `Workspace ${w.organization_id}`}
                                                         </Badge>
                                                     </Link>

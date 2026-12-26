@@ -10,6 +10,11 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return [
       {
+        // The widget's earlier address, still in snippets on customers' sites.
+        source: "/embed/dograh-widget.js",
+        destination: "/embed/yourvoiceos-widget.js",
+      },
+      {
         source: "/ingest/static/:path*",
         destination: "https://us-assets.i.posthog.com/static/:path*",
       },

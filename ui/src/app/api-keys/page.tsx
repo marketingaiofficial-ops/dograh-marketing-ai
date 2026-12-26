@@ -21,8 +21,10 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useAccess } from '@/context/AccessContext';
 import { useAppConfig } from '@/context/AppConfigContext';
 import { useOrganizationTimezone } from '@/hooks/useOrganizationTimezone';
+import { Perm } from '@/lib/access/permissions';
 import { detailFromError } from '@/lib/apiError';
 import { useAuth } from '@/lib/auth';
 import { copyTextToClipboard } from '@/lib/clipboard';
@@ -32,6 +34,7 @@ import logger from '@/lib/logger';
 export default function APIKeysPage() {
     const { user, getAccessToken, redirectToLogin, loading } = useAuth();
     const { config, loading: configLoading } = useAppConfig();
+    const { can, ready: accessReady } = useAccess();
     const organizationTimezone = useOrganizationTimezone();
     const isOSS = config?.deploymentMode === 'oss';
     const canManageServiceKeys = !configLoading && config !== null && !isOSS;
@@ -149,10 +152,14 @@ export default function APIKeysPage() {
         }
     }, [loading, user, getAccessToken, showServiceArchived, canManageServiceKeys]);
 
+    // YourVoiceOS: wait for the role, and don't ask for keys a role can't list.
+    const mayManageKeys = accessReady && can(Perm.API_KEYS_MANAGE);
+
     useEffect(() => {
+        if (!mayManageKeys) return;
         logger.debug('[APIKeysPage] useEffect for fetchApiKeys triggered');
         fetchApiKeys();
-    }, [fetchApiKeys]);
+    }, [fetchApiKeys, mayManageKeys]);
 
     useEffect(() => {
         logger.debug('[APIKeysPage] useEffect for fetchServiceKeys triggered');
@@ -329,6 +336,18 @@ export default function APIKeysPage() {
         );
     }
 
+    // YourVoiceOS: API keys are Admin-only (the API refuses everyone else),
+    // so other roles get a plain note instead of buttons that fail.
+    if (accessReady && !can(Perm.API_KEYS_MANAGE)) {
+        return (
+            <PageLayout eyebrow="build" title="Developers">
+                <p className="text-sm text-muted-foreground">
+                    Only Admins of this workspace can see and create API keys. Ask an Admin if you need one.
+                </p>
+            </PageLayout>
+        );
+    }
+
     return (
         <>
             <PageLayout eyebrow="build" title="Developers" description="Manage your API keys to use YourVoiceOS from your own code">
@@ -434,8 +453,8 @@ export default function APIKeysPage() {
                 </PageSection>
 
                 {/* Dograh Service Keys Section */}
-                {canManageServiceKeys && <PageSection title="Dograh Service Keys"
-                    description="Manage service keys for accessing Dograh AI services (LLM, TTS, STT)"
+                {canManageServiceKeys && <PageSection title="YourVoiceOS Service Keys"
+                    description="Manage service keys for accessing YourVoiceOS AI services (LLM, TTS, STT)"
                     actions={<>
                         <Button
                             variant="outline"
@@ -615,7 +634,7 @@ export default function APIKeysPage() {
                     <DialogHeader>
                         <DialogTitle>Create New Service Key</DialogTitle>
                         <DialogDescription>
-                            Create a service key to access Dograh AI services (LLM, TTS, STT)
+                            Create a service key to access YourVoiceOS AI services (LLM, TTS, STT)
                         </DialogDescription>
                     </DialogHeader>
                     <div className="grid gap-4 py-4">
@@ -673,7 +692,7 @@ export default function APIKeysPage() {
                             </div>
                             <div className="p-4 bg-blue-500/10 border border-blue-500/20 rounded-lg">
                                 <p className="text-sm text-blue-600 dark:text-blue-500">
-                                    This key provides access to Dograh AI services including LLM, Text-to-Speech, and Speech-to-Text.
+                                    This key provides access to YourVoiceOS AI services including LLM, Text-to-Speech, and Speech-to-Text.
                                     {createdServiceKey.expires_at && (
                                         <span className="block mt-1">
                                             Expires on: {formatDate(createdServiceKey.expires_at)}

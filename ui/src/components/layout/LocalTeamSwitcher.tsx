@@ -23,7 +23,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { useAccess } from "@/context/AccessContext";
-import { CreateWorkspaceDialog, teamFeaturesEnabled } from "@/ee";
+import { canAddWorkspace as canAddWorkspaceFor, CreateWorkspaceDialog } from "@/ee";
 import { detailFromError } from "@/lib/apiError";
 import { useAuth } from "@/lib/auth";
 import type { LocalUser } from "@/lib/auth/types";
@@ -90,7 +90,7 @@ export function LocalTeamSwitcher() {
   const [customName, setCustomName] = useState<string | null>(null);
   const [renameOpen, setRenameOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
-  const canAddWorkspace = teamFeaturesEnabled(access);
+  const canAddWorkspace = canAddWorkspaceFor(access);
   const [draft, setDraft] = useState("");
 
   useEffect(() => {

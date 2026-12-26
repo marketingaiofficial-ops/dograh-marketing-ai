@@ -54,7 +54,7 @@ describe('approving a connection', () => {
     it('names the signed-in account, the installation, the team and the code', async () => {
         render(<ConnectPage />);
         const heading = await screen.findByRole('heading', { name: 'Connect a self-hosted installation' });
-        expect(heading.parentElement?.textContent).toContain('wants to use Dograh models with your account, owner@acme.dev.');
+        expect(heading.parentElement?.textContent).toContain('wants to use YourVoiceOS models with your account, owner@acme.dev.');
         expect(screen.getByText('voice.acme.dev')).toBeDefined();
         expect(screen.getByText('https://voice.acme.dev')).toBeDefined();
         expect(screen.getByText('Acme')).toBeDefined();
@@ -68,7 +68,7 @@ describe('approving a connection', () => {
         render(<ConnectPage />);
         fireEvent.click(await screen.findByRole('button', { name: 'Approve connection' }));
         expect(await screen.findByRole('heading', { name: 'Installation connected' })).toBeDefined();
-        expect(screen.getByRole('status').textContent).toContain('voice.acme.dev can now use Dograh models on Acme.');
+        expect(screen.getByRole('status').textContent).toContain('voice.acme.dev can now use YourVoiceOS models on Acme.');
         expect(state.approve).toHaveBeenCalledWith({ path: { user_code: 'BCDF-GHJK' }, headers: { Authorization: 'Bearer token' } });
         expect(state.deny).not.toHaveBeenCalled();
     });

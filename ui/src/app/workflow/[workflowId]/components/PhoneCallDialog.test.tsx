@@ -4,6 +4,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { PhoneCallDialog } from './PhoneCallDialog';
 
 const mocks = vi.hoisted(() => ({ call: vi.fn(), dismissed: false, markAction: vi.fn() }));
+vi.mock('@/components/yvos/BrandingContext', () => ({ useBrandName: () => 'YourVoiceOS' }));
 vi.mock('react-international-phone/style.css', () => ({}));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('posthog-js', () => ({ default: { capture: vi.fn() } }));

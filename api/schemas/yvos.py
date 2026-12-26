@@ -298,3 +298,109 @@ class PasswordResetRequestIn(BaseModel):
 class PasswordResetConfirmIn(BaseModel):
     token: str = Field(min_length=10, max_length=200)
     password: str = Field(min_length=1, max_length=200)
+
+
+# --- Provider costs, profit and platform keys -------------------------------
+class ProviderRateOut(BaseModel):
+    id: int
+    kind: str
+    match: str
+    label: str
+    unit: str
+    price_in_paise: float
+    price_out_paise: float | None = None
+    price_audio_in_paise: float | None = None
+    price_audio_out_paise: float | None = None
+    is_active: bool
+
+
+class ProviderRateIn(BaseModel):
+    kind: str = Field(pattern="^(phone|stt|tts|llm|live)$")
+    match: str = Field(min_length=1, max_length=128)
+    label: str = Field(min_length=1, max_length=128)
+    price_in_paise: float = Field(ge=0, le=10_000_000)
+    price_out_paise: float | None = Field(default=None, ge=0, le=10_000_000)
+    price_audio_in_paise: float | None = Field(default=None, ge=0, le=10_000_000)
+    price_audio_out_paise: float | None = Field(default=None, ge=0, le=10_000_000)
+    is_active: bool = True
+
+
+class ProfitRow(BaseModel):
+    calls: int
+    seconds: int
+    revenue_paise: int
+    cost_paise: int
+    margin_paise: int
+
+
+class ProfitTotals(ProfitRow):
+    calls_without_cost: int = 0
+
+
+class ProfitDay(ProfitRow):
+    day: datetime
+
+
+class ProfitCustomer(ProfitRow):
+    organization_id: int
+    name: str
+
+
+class ProfitTopups(BaseModel):
+    count: int
+    wallet_paise: int
+    gst_paise: int
+    collected_paise: int
+    est_gateway_fee_paise: int
+
+
+class UnpricedService(BaseModel):
+    service: str
+    calls: int
+
+
+class ProfitReportOut(BaseModel):
+    since: datetime
+    until: datetime
+    totals: ProfitTotals
+    daily: list[ProfitDay]
+    customers: list[ProfitCustomer]
+    topups: ProfitTopups
+    cost_by_service_paise: dict[str, int]
+    unpriced: list[UnpricedService]
+    gateway_fee_bps: int
+
+
+class PlatformKeySourceOut(BaseModel):
+    uuid: str
+    name: str
+    provider: str
+    configured_credentials: list[str]
+
+
+class PlatformKeySharedOut(BaseModel):
+    source_connection_uuid: str
+    connection_uuid: str
+    name: str
+    provider: str
+    is_active: bool
+    created_at: datetime | None = None
+
+
+class PlatformKeysOut(BaseModel):
+    platform_pays_providers: bool | None = None
+    shared: list[PlatformKeySharedOut]
+
+
+class ShareKeysIn(BaseModel):
+    connection_uuids: list[str] = Field(min_length=1, max_length=20)
+    copy_default_setup: bool = True
+
+
+class ShareKeysOut(BaseModel):
+    shared: int
+    default_setup_uuid: str | None = None
+
+
+class PlatformPaysIn(BaseModel):
+    platform_pays_providers: bool

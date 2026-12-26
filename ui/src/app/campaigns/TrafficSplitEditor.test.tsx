@@ -38,7 +38,8 @@ describe('TrafficSplitEditor', () => {
         expect(mocks.versions).not.toHaveBeenCalled();
         mocks.auth.loading = false;
         view.rerender(<Editor initial={initial} />);
-        await waitFor(() => expect(mocks.agents).toHaveBeenCalledTimes(1));
+        // One request for active agents, one for archived ones.
+        await waitFor(() => expect(mocks.agents).toHaveBeenCalledTimes(2));
         expect(mocks.versions).toHaveBeenCalledWith({ path: { workflow_id: 1 } });
     });
 
@@ -64,7 +65,22 @@ describe('TrafficSplitEditor', () => {
         render(<Editor initial={[{ workflow_id: 0, weight: 100 }]} />);
         await screen.findByRole('alert');
         fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-        await waitFor(() => expect(mocks.agents).toHaveBeenCalledTimes(2));
+        await waitFor(() => expect(mocks.agents).toHaveBeenCalledTimes(4));
+    });
+
+    it('shows an archived agent only where the campaign already uses it', async () => {
+        mocks.agents.mockImplementation(async ({ query }) => ({
+            data: query.status === 'active'
+                ? [{ id: 1, name: 'Live' }]
+                : [{ id: 2, name: 'Old used' }, { id: 3, name: 'Old unused' }],
+        }));
+        render(<Editor initial={[{ workflow_id: 2, weight: 100 }]} />);
+        expect((await screen.findAllByText('Old used (#2) (archived)')).length).toBeGreaterThan(0);
+        Element.prototype.hasPointerCapture = vi.fn();
+        Element.prototype.scrollIntoView = vi.fn();
+        fireEvent.keyDown(screen.getAllByRole('combobox')[0], { key: 'Enter' });
+        const options = (await screen.findAllByRole('option')).map(option => option.textContent);
+        expect(options).toEqual(['Live (#1)', 'Old used (#2) (archived)']);
     });
 
     it('allows latest and pinned for one agent but rejects duplicate pairs', () => {

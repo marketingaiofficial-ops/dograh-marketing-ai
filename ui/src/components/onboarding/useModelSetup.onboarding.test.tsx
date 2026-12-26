@@ -6,6 +6,7 @@ import { OnboardingProvider } from '@/context/OnboardingContext';
 import { useModelSetup } from './useModelSetup';
 
 const mocks = vi.hoisted(() => ({ read: vi.fn(), proceed: vi.fn(), status: 'missing' }));
+vi.mock('@/components/yvos/BrandingContext', () => ({ useBrandName: () => 'YourVoiceOS' }));
 vi.mock('@/client/sdk.gen', () => ({ getUserOnboardingStateApiV1UserOnboardingStateGet: mocks.read }));
 vi.mock('@/lib/auth', () => ({ useAuth: () => ({ user: { id: '1' }, isAuthenticated: true, loading: false }) }));
 vi.mock('@/context/AppConfigContext', () => ({ useAppConfig: () => ({ config: { deploymentMode: 'oss' } }) }));

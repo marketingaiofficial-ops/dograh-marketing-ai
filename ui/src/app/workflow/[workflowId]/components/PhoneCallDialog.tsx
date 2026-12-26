@@ -42,6 +42,7 @@ import {
 } from "@/components/ui/select";
 import { useUserConfig } from "@/context/UserConfigContext";
 import { detailFromError } from "@/lib/apiError";
+import { withOurName } from "@/lib/ourName";
 
 interface PhoneCallDialogProps {
     open: boolean;
@@ -376,7 +377,7 @@ export const PhoneCallDialog = ({
                 <DialogHeader>
                     <DialogTitle>Connect phone service</DialogTitle>
                     <DialogDescription>
-                        Dograh doesn&apos;t sell phone numbers or minutes. Choose how
+                        YourVoiceOS doesn&apos;t sell phone numbers or minutes. Choose how
                         this agent should place and receive calls.
                     </DialogDescription>
                 </DialogHeader>
@@ -410,7 +411,7 @@ export const PhoneCallDialog = ({
                         <div className="space-y-1">
                             <h3 className="text-sm font-medium">Bring your own SIP</h3>
                             <p className="text-sm text-muted-foreground">
-                                Already have a SIP trunk or a PBX? Point it at Dograh and
+                                Already have a SIP trunk or a PBX? Point it at YourVoiceOS and
                                 keep your existing carrier and numbers.
                                 {sipConfig
                                     ? ` “${sipConfig.name}” is provisioned and waiting for your carrier details.`
@@ -418,7 +419,7 @@ export const PhoneCallDialog = ({
                             </p>
                             {sipConfig && blockedReason && (
                                 <p className="text-sm text-amber-600 dark:text-amber-500">
-                                    {blockedReason}
+                                    {withOurName(blockedReason)}
                                 </p>
                             )}
                         </div>
@@ -464,7 +465,7 @@ export const PhoneCallDialog = ({
                         <SelectContent>
                             {telephonyConfigs.map((config) => (
                                 <SelectItem key={config.id} value={String(config.id)}>
-                                    {config.name} ({config.provider})
+                                    {withOurName(config.name)} ({config.provider})
                                     {config.is_default_outbound ? " - default" : ""}
                                     {!isCallable(config) ? " - setup incomplete" : ""}
                                 </SelectItem>
@@ -475,8 +476,8 @@ export const PhoneCallDialog = ({
                         <p className="text-xs text-amber-600 dark:text-amber-500">
                             {selectedConfig?.inactive
                                 ? "This configuration is disabled after repeated connection failures."
-                                : selectedConfig?.outbound_blocked_reason ??
-                                  "This configuration is not ready for outbound calls."}{" "}
+                                : withOurName(selectedConfig?.outbound_blocked_reason ??
+                                  "This configuration is not ready for outbound calls.")}{" "}
                             <button
                                 type="button"
                                 className="underline"

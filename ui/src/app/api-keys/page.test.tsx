@@ -9,9 +9,13 @@ const state = vi.hoisted(() => ({
     getApiKeys: vi.fn(),
     getServiceKeys: vi.fn(),
     createServiceKey: vi.fn(),
+    canManageKeys: true,
 }));
 
 vi.mock('@/lib/auth', () => ({ useAuth: () => state.auth }));
+vi.mock('@/context/AccessContext', () => ({
+    useAccess: () => ({ ready: true, can: () => state.canManageKeys }),
+}));
 vi.mock('@/context/AppConfigContext', () => ({ useAppConfig: () => state.appConfig }));
 vi.mock('@/hooks/useOrganizationTimezone', () => ({ useOrganizationTimezone: () => 'UTC' }));
 vi.mock('@/lib/logger', () => ({ default: { debug: vi.fn() } }));
@@ -29,12 +33,23 @@ const verificationMessage = 'Verify your email before creating a service key';
 
 beforeEach(() => {
     vi.resetAllMocks();
+    state.canManageKeys = true;
     state.appConfig.config = { deploymentMode: 'cloud' };
     state.appConfig.loading = false;
     state.auth.getAccessToken.mockResolvedValue('access-token');
     state.getApiKeys.mockResolvedValue({ data: [] });
     state.getServiceKeys.mockResolvedValue({ data: [] });
     state.createServiceKey.mockResolvedValue({ error: { detail: verificationMessage } });
+});
+
+describe('roles', () => {
+    it('tells Developers and Members that API keys are for Admins, without asking for keys', async () => {
+        state.canManageKeys = false;
+        render(<APIKeysPage />);
+        expect(await screen.findByText(/Only Admins of this workspace can see and create API keys/)).toBeDefined();
+        expect(screen.queryByRole('button', { name: 'Create New Key' })).toBeNull();
+        expect(state.getApiKeys).not.toHaveBeenCalled();
+    });
 });
 
 describe('deployment-specific key management', () => {

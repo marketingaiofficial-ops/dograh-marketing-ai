@@ -6,7 +6,7 @@
  * API checks this on every admin route as well.
  */
 
-import { Activity, ArrowLeft, Building2, LayoutDashboard, PhoneCall, Tags, Users } from 'lucide-react';
+import { Activity, ArrowLeft, Building2, IndianRupee, LayoutDashboard, PhoneCall, Tags, Users } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { type ReactNode, useEffect, useState } from 'react';
@@ -20,6 +20,7 @@ const NAV = [
     { href: '/admin', label: 'Overview', icon: LayoutDashboard, exact: true },
     { href: '/admin/customers', label: 'Customers', icon: Building2 },
     { href: '/admin/plans', label: 'Plans', icon: Tags },
+    { href: '/admin/profit', label: 'Profit', icon: IndianRupee },
     { href: '/admin/users', label: 'Users', icon: Users },
     { href: '/admin/calls', label: 'Calls', icon: PhoneCall },
     { href: '/admin/system', label: 'System', icon: Activity },

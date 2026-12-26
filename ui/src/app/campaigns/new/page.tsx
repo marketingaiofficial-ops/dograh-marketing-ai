@@ -28,6 +28,7 @@ import {
 } from '@/components/ui/select';
 import { detailFromError } from '@/lib/apiError';
 import { useAuth } from '@/lib/auth';
+import { withOurName } from "@/lib/ourName";
 
 import CampaignAdvancedSettings, { getTimezoneValue, type TimeSlot } from '../CampaignAdvancedSettings';
 import CsvUploadSelector from '../CsvUploadSelector';
@@ -390,7 +391,7 @@ export default function NewCampaignPage() {
                                                         key={config.id}
                                                         value={config.id.toString()}
                                                     >
-                                                        {config.name} ({config.provider})
+                                                        {withOurName(config.name)} ({config.provider})
                                                         {config.is_default_outbound ? ' - default' : ''}
                                                     </SelectItem>
                                                 ))

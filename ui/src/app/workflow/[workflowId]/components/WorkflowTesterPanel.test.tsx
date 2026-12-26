@@ -8,6 +8,7 @@ const { createRunMock, markActionCompletedMock, createChatMock } = vi.hoisted(()
 }));
 const setup = vi.hoisted(() => ({ status: 'connected', dismissed: false }));
 
+vi.mock("@/components/yvos/BrandingContext", () => ({ useBrandName: () => "YourVoiceOS" }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('@/context/AppConfigContext', () => ({ useAppConfig: () => ({ config: { deploymentMode: 'oss' } }) }));
 vi.mock('@/context/DograhAccountContext', () => ({ useDograhAccount: () => ({ status: setup.status, refresh: vi.fn() }) }));

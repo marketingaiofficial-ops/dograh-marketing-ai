@@ -1,3 +1,5 @@
+import { withOurName } from "./ourName";
+
 /**
  * Extract a human-readable message from a backend error response.
  *
@@ -8,6 +10,10 @@
  * be rendered or thrown directly.
  */
 export function detailFromError(err: unknown, fallback = "Request failed"): string {
+    return withOurName(readDetail(err, fallback));
+}
+
+function readDetail(err: unknown, fallback: string): string {
     if (typeof err === "string") return err;
     const e = err as { detail?: unknown };
     if (typeof e?.detail === "string") return e.detail;

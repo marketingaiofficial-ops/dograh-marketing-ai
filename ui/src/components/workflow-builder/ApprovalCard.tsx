@@ -5,6 +5,7 @@ import { useId, useState } from 'react';
 import type { BuilderInterrupt, BuilderToolApproval } from '@/client/types.gen';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
+import { withOurName } from '@/lib/ourName';
 
 const CATEGORY_LABELS: Record<string, string> = {
     http_api: 'API call',
@@ -87,7 +88,7 @@ export function ApprovalCard({ interrupt, disabled, onSubmit }: {
                 <h2 className="font-semibold break-words">{interrupt.title ?? 'Approve this change'}</h2>
                 {category && <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">{CATEGORY_LABELS[category] ?? category}</span>}
             </div>
-            {interrupt.plain_language && <p className="whitespace-pre-wrap break-words text-muted-foreground">{interrupt.plain_language}</p>}
+            {interrupt.plain_language && <p className="whitespace-pre-wrap break-words text-muted-foreground">{withOurName(interrupt.plain_language)}</p>}
         </header>
         {!!details.length && <dl className="divide-y rounded-lg border">
             {details.map((detail, index) => <div key={index} className="grid gap-1 px-3 py-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
@@ -98,7 +99,7 @@ export function ApprovalCard({ interrupt, disabled, onSubmit }: {
             </div>)}
         </dl>}
         {(interrupt.warning || typeof interrupt.used_by_count === 'number') && <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs leading-5">
-            {interrupt.warning}{typeof interrupt.used_by_count === 'number' ? ` Used by ${interrupt.used_by_count} ${interrupt.used_by_count === 1 ? 'agent' : 'agents'}.` : ''}
+            {interrupt.warning && withOurName(interrupt.warning)}{typeof interrupt.used_by_count === 'number' ? ` Used by ${interrupt.used_by_count} ${interrupt.used_by_count === 1 ? 'agent' : 'agents'}.` : ''}
         </div>}
         {tool && <details className="group">
             <summary className="cursor-pointer text-xs font-medium text-muted-foreground hover:text-foreground">Tool definition</summary>

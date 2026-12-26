@@ -135,16 +135,15 @@ export default function InvoicesPage() {
             </Button>}>
             {isOssMode ? (
                 <p className="text-muted-foreground">
-                    Invoices for credits bought on{" "}
+                    Invoices for model credits are kept by our model service.{" "}
                     <a
                         href="https://app.dograh.com/billing/invoices"
                         target="_blank"
                         rel="noopener noreferrer"
                         className="font-medium text-foreground underline underline-offset-2"
                     >
-                        app.dograh.com
-                    </a>{" "}
-                    are available there.
+                        Open your invoices
+                    </a>
                 </p>
             ) : fetchError ? (
                 <p role="alert" className="py-8 text-center text-destructive">{fetchError}</p>

@@ -17,6 +17,7 @@ import {
 } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
+import { withOurName } from "@/lib/ourName";
 
 export type TimeSlot = { day_of_week: number; start_time: string; end_time: string };
 
@@ -147,7 +148,7 @@ export default function CampaignAdvancedSettings({
                 )}
                 {outboundBlockedReason && (
                     <p className="text-sm text-amber-600 dark:text-amber-400">
-                        {outboundBlockedReason}{' '}
+                        {withOurName(outboundBlockedReason)}{' '}
                         <Link href="/telephony-configurations" className="underline font-medium">Open Telephony Configuration</Link>.
                     </p>
                 )}

@@ -37,13 +37,13 @@ it('opens the assistant for the page, on the agent the page is about', () => {
     mocks.pathname = '/workflow/12/runs';
     render(<AssistantLauncher />);
     expect(screen.queryByTestId('assistant')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Ask Dograh' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ask YourVoiceOS' }));
     expect(JSON.parse(screen.getByTestId('assistant').textContent ?? '')).toEqual({ surface: 'assistant', workflowId: 12 });
 });
 
 it('opens with no agent on a general page', () => {
     render(<AssistantLauncher />);
-    fireEvent.click(screen.getByRole('button', { name: 'Ask Dograh' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ask YourVoiceOS' }));
     expect(JSON.parse(screen.getByTestId('assistant').textContent ?? '')).toEqual({ surface: 'assistant' });
 });
 
@@ -52,7 +52,7 @@ it('starts the panel afresh when the page moves to another agent', () => {
     // say), so it must not be carried from one agent to the next.
     mocks.pathname = '/workflow/12/runs';
     const view = render(<AssistantLauncher />);
-    fireEvent.click(screen.getByRole('button', { name: 'Ask Dograh' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ask YourVoiceOS' }));
     expect(JSON.parse(screen.getByTestId('assistant').textContent ?? '').workflowId).toBe(12);
     const first = screen.getByTestId('assistant');
     mocks.pathname = '/workflow/13/runs';
@@ -66,7 +66,7 @@ it('starts the panel afresh when the page moves to another agent', () => {
 it('tells the page which agent the assistant saved a change to', async () => {
     mocks.pathname = '/workflow/12/settings';
     render(<AssistantLauncher />);
-    fireEvent.click(screen.getByRole('button', { name: 'Ask Dograh' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ask YourVoiceOS' }));
     const heard = vi.fn();
     window.addEventListener(AGENT_SAVED_EVENT, heard);
     try {

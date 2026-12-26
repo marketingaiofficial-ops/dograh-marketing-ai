@@ -110,7 +110,7 @@ export function EmailDograhAccountConnect({ initialEmail, ready, onConnected, on
             if (id !== generation.current) return;
             if (verification.error || !verification.data) throw new Error(detailFromError(verification.error, "Unable to verify the code."));
             teamId = verification.data.selected_team?.id ?? null;
-            if (!teamId) throw new Error("Unable to find your selected Dograh account. Please try again.");
+            if (!teamId) throw new Error("Unable to find your selected account. Please try again.");
             setVerifiedTeam(teamId);
         }
         const response = await confirmDograhEmailConnect({ body: { device_code: request.device_code, team_id: teamId }, signal });
@@ -123,7 +123,7 @@ export function EmailDograhAccountConnect({ initialEmail, ready, onConnected, on
         await onConnected();
     });
 
-    if (step === "connected") return <p role="status" className="text-sm">Connected to {result?.team_name || "your Dograh account"}. Dograh models will use this account&apos;s credits.</p>;
+    if (step === "connected") return <p role="status" className="text-sm">Connected to {result?.team_name || "your account"}. Your models will use this account&apos;s credits.</p>;
 
     return <div className="space-y-4 rounded-lg border p-4">
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
@@ -133,7 +133,7 @@ export function EmailDograhAccountConnect({ initialEmail, ready, onConnected, on
         </form>}
         {step === "code" && <form className="space-y-3" onSubmit={event => { event.preventDefault(); void verify(); }}>
             <p className="text-sm">{verifiedTeam
-                ? busy ? "Email verified. Connecting your Dograh account…" : "Your email is verified. Retry to finish connecting."
+                ? busy ? "Email verified. Connecting your account…" : "Your email is verified. Retry to finish connecting."
                 : <>Enter the 6-digit code we sent to {email.trim()}.</>}</p>
             {!verifiedTeam && <div className="space-y-2"><Label htmlFor="dograh-email-code">Verification code</Label><Input id="dograh-email-code" autoComplete="one-time-code" inputMode="numeric" autoFocus maxLength={6} pattern="[0-9]{6}" required value={code} onChange={event => setCode(event.target.value)} disabled={busy} className="font-mono tracking-widest" /></div>}
             <div className="flex flex-wrap gap-2"><Button type="submit" disabled={busy || code.length !== 6}>{busy && <Loader2 className="h-4 w-4 animate-spin" />}{verifiedTeam ? busy ? "Connecting…" : "Retry connection" : "Verify email"}</Button>

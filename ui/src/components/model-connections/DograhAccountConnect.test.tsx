@@ -28,7 +28,7 @@ describe("local connection readiness", () => {
         const view = render(<DograhAccountConnectFlow onConnected={vi.fn()} />);
         const send = screen.getByRole("button", { name: "Send verification code" }) as HTMLButtonElement;
         expect(send.disabled).toBe(true);
-        expect(screen.getByText("Select an organization to connect Dograh models.")).toBeDefined();
+        expect(screen.getByText("Select an organization to connect models.")).toBeDefined();
         fireEvent.click(send);
         expect(startDograhEmailConnect).not.toHaveBeenCalled();
 

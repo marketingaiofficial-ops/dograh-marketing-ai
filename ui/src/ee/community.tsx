@@ -18,7 +18,7 @@ export function EnterpriseNotice({ children }: { children: ReactNode }) {
         <p className="text-muted-foreground">
             This install runs the Community edition.{" "}
             <a href={ENTERPRISE_UPGRADE_DOC_URL} target="_blank" rel="noreferrer" className="underline underline-offset-4">
-                Upgrade it to Dograh Enterprise
+                Upgrade it to the Enterprise edition
             </a>{" "}
             with a licence key.
         </p>
@@ -27,7 +27,7 @@ export function EnterpriseNotice({ children }: { children: ReactNode }) {
 
 export const InvitationsSection: FC<{ roles: RoleInfo[] | null }> = () => (
     <PageSection title="Invitations">
-        <EnterpriseNotice>Inviting members is included in Dograh Enterprise.</EnterpriseNotice>
+        <EnterpriseNotice>Inviting members is included in the Enterprise edition.</EnterpriseNotice>
     </PageSection>
 );
 
@@ -35,7 +35,7 @@ export const AcceptInvitation: FC<{ token: string }> = () => (
     <div className="space-y-2 text-center">
         <h1 className="text-2xl font-semibold tracking-tight">Workspace invitation</h1>
         <p className="text-sm leading-6 text-muted-foreground">
-            This installation needs Dograh Enterprise to accept workspace invitations.
+            This installation needs the Enterprise edition to accept workspace invitations.
         </p>
     </div>
 );
@@ -53,7 +53,7 @@ export function MemberRoleSelect(props: {
 
 /** Role changes are an Enterprise route; Community shows roles as text. */
 export const changeMemberRole: (userId: number, role: string) => Promise<{ error?: unknown }> =
-    async () => ({ error: { detail: "Changing roles is included in Dograh Enterprise." } });
+    async () => ({ error: { detail: "Changing roles is included in the Enterprise edition." } });
 
 export function LicenseSection() {
     const { access } = useAccess();
@@ -62,7 +62,7 @@ export function LicenseSection() {
     return (
         <div id="licence" className="scroll-mt-24">
             <PageSection title="Licence">
-                <p className="text-sm">This installation runs Dograh Community. To activate Dograh Enterprise, follow the{" "}
+                <p className="text-sm">This installation runs the Community edition. To activate the Enterprise edition, follow the{" "}
                     <a href={ENTERPRISE_UPGRADE_DOC_URL} target="_blank" rel="noreferrer" className="underline underline-offset-4">
                         Enterprise upgrade guide
                     </a>.
