@@ -54,6 +54,14 @@ Put reusable or multi-step orchestration, business rules, external calls, and su
 ./scripts/migrate.sh                     # Run migrations
 ```
 
+## Saved Secrets (encryption at rest, fork)
+
+Columns that hold customers' keys use `EncryptedJSON` (`api/db/secret_columns.py`): with `YVOS_SECRETS_KEY` set, secret strings are locked in Postgres and opened again when a row is read through the models. Without it they are stored readable, as before.
+
+- A new column that stores credentials uses `EncryptedJSON`. A new telephony provider's `account_id_credential_field` goes into `TELEPHONY_LOOKUP_FIELDS`, because inbound routing compares it in SQL.
+- SQL and migrations see the locked text. Before a migration that reads one of these columns, or before going back to a version without encryption, stop the app and run `python -m api.db.yvos_secrets decrypt`; afterwards run `encrypt`.
+- Losing `YVOS_SECRETS_KEY` means every saved key has to be entered again. Keep a copy away from the database backups.
+
 ## Cross-Worker State Sync
 
 When an API endpoint updates in-memory state (e.g. cached credentials, config objects), that change only affects the worker process that handled the request. With multiple FastAPI workers, **use `WorkerSyncManager`** (`services/worker_sync/`) to propagate changes to all workers via Redis pub/sub instead of updating local state directly.

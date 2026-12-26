@@ -26,6 +26,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import declarative_base, relationship
 
 from api.constants import DEFAULT_CAMPAIGN_RETRY_CONFIG
+from api.db.secret_columns import NAMED, TELEPHONY, EncryptedJSON
 
 from ..enums import (
     CallType,
@@ -176,11 +177,11 @@ class BuilderConversationModel(Base):
     turn_trace = Column(String(64), nullable=True)
     # The agent before this conversation changed it, for "restore".
     start_revision = Column(String(64), nullable=True)
-    start_definition = Column(JSONB, nullable=True)
+    start_definition = Column(EncryptedJSON(NAMED, jsonb=True), nullable=True)
     # The agent as this conversation last saved it.
     end_revision = Column(String(64), nullable=True)
     # The agent before this conversation's latest save, for "undo".
-    undo_definition = Column(JSONB, nullable=True)
+    undo_definition = Column(EncryptedJSON(NAMED, jsonb=True), nullable=True)
     changes = Column(JSONB, nullable=False, server_default=text("'{}'::jsonb"))
     transcript = Column(JSONB, nullable=True)
     created_at = Column(
@@ -290,7 +291,7 @@ class UserConfigurationModel(Base):
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
     key = Column(String, nullable=False)
-    configuration = Column(JSON, nullable=False, default=dict)
+    configuration = Column(EncryptedJSON(NAMED), nullable=False, default=dict)
     last_validated_at = Column(DateTime(timezone=True), nullable=True)
 
     __table_args__ = (
@@ -480,7 +481,7 @@ class OrganizationConfigurationModel(Base):
         Integer, ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False
     )
     key = Column(String, nullable=False)
-    value = Column(JSON, nullable=False, default=dict)
+    value = Column(EncryptedJSON(NAMED), nullable=False, default=dict)
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
     updated_at = Column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
     last_validated_at = Column(DateTime(timezone=True), nullable=True)
@@ -510,7 +511,7 @@ class ProviderConnectionModel(Base):
     )
     name = Column(String(128), nullable=False)
     provider = Column(String(64), nullable=False)
-    credentials = Column(JSON, nullable=False, default=dict)
+    credentials = Column(EncryptedJSON(), nullable=False, default=dict)
     connection_settings = Column(JSON, nullable=False, default=dict)
     revision = Column(Integer, nullable=False, default=1)
     is_active = Column(Boolean, nullable=False, default=True)
@@ -548,7 +549,7 @@ class TelephonyConfigurationModel(Base):
     )
     name = Column(String(64), nullable=False)
     provider = Column(String(32), nullable=False)
-    credentials = Column(JSON, nullable=False, default=dict)
+    credentials = Column(EncryptedJSON(TELEPHONY), nullable=False, default=dict)
     is_default_outbound = Column(
         Boolean, nullable=False, default=False, server_default=text("false")
     )
@@ -750,7 +751,7 @@ class IntegrationModel(Base):
     created_by = Column(Integer, ForeignKey("users.id"))
     is_active = Column(Boolean, default=True, nullable=False)
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
-    connection_details = Column(JSON, nullable=False, default=dict)
+    connection_details = Column(EncryptedJSON(), nullable=False, default=dict)
     action = Column(String, nullable=False, default=IntegrationAction.ALL_CALLS.value)
 
     # Relationships
@@ -761,7 +762,7 @@ class WorkflowDefinitionModel(Base):
     __tablename__ = "workflow_definitions"
     id = Column(Integer, primary_key=True, index=True)
     workflow_hash = Column(String, nullable=True)  # Legacy, no longer used
-    workflow_json = Column(JSON, nullable=False, default=dict)
+    workflow_json = Column(EncryptedJSON(NAMED), nullable=False, default=dict)
     workflow_id = Column(Integer, ForeignKey("workflows.id"), nullable=True)
     is_current = Column(
         Boolean, default=False, nullable=False, server_default=text("false")
@@ -790,7 +791,10 @@ class WorkflowDefinitionModel(Base):
 
     # Full behavioral snapshot (moved from WorkflowModel to enable versioning)
     workflow_configurations = Column(
-        JSON, nullable=False, default=dict, server_default=text("'{}'::json")
+        EncryptedJSON(NAMED),
+        nullable=False,
+        default=dict,
+        server_default=text("'{}'::json"),
     )
     template_context_variables = Column(
         JSON, nullable=False, default=dict, server_default=text("'{}'::json")
@@ -870,11 +874,14 @@ class WorkflowModel(Base):
     # once set: "builder" | "template" | "blank". NULL on pre-existing rows
     # (read back as "unknown"/best-effort). See api/utils/workflow_origin.py.
     created_via = Column(String(16), nullable=True)
-    workflow_definition = Column(JSON, nullable=False, default=dict)
+    workflow_definition = Column(EncryptedJSON(NAMED), nullable=False, default=dict)
     template_context_variables = Column(JSON, nullable=False, default=dict)
     call_disposition_codes = Column(JSON, nullable=False, default=dict)
     workflow_configurations = Column(
-        JSON, nullable=False, default=dict, server_default=text("'{}'::json")
+        EncryptedJSON(NAMED),
+        nullable=False,
+        default=dict,
+        server_default=text("'{}'::json"),
     )
     runs = relationship("WorkflowRunModel", back_populates="workflow")
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
@@ -1431,7 +1438,7 @@ class ExternalCredentialModel(Base):
     # - bearer_token: {"token": "value"}
     # - basic_auth: {"username": "user", "password": "value"}
     # - custom_header: {"header_name": "X-Custom", "header_value": "value"}
-    credential_data = Column(JSON, nullable=False, default=dict)
+    credential_data = Column(EncryptedJSON(), nullable=False, default=dict)
 
     # Audit fields
     created_by = Column(Integer, ForeignKey("users.id"), nullable=False)
