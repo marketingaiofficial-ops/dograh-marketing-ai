@@ -135,15 +135,7 @@ export default function InvoicesPage() {
             </Button>}>
             {isOssMode ? (
                 <p className="text-muted-foreground">
-                    Invoices for model credits are kept by our model service.{" "}
-                    <a
-                        href="https://app.dograh.com/billing/invoices"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="font-medium text-foreground underline underline-offset-2"
-                    >
-                        Open your invoices
-                    </a>
+                    Invoices for model credits are not shown here yet. Ask your YourVoiceOS contact for a copy.
                 </p>
             ) : fetchError ? (
                 <p role="alert" className="py-8 text-center text-destructive">{fetchError}</p>

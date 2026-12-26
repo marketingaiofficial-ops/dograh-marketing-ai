@@ -9,6 +9,7 @@ from api.constants import (
     SENTRY_DSN,
 )
 from api.logging_config import ENVIRONMENT, setup_logging
+from api.services.yvos.our_name import use_our_name, with_our_name
 
 # Set up logging and get the listener for cleanup
 setup_logging()
@@ -143,7 +144,7 @@ async def handle_mps_unavailable_error(
 
     return JSONResponse(
         status_code=503,
-        content={"detail": MPS_UNAVAILABLE_PUBLIC_MESSAGE},
+        content={"detail": with_our_name(MPS_UNAVAILABLE_PUBLIC_MESSAGE)},
     )
 
 
@@ -168,6 +169,10 @@ def _add_auth_rate_limit_middleware() -> None:
 
 
 _add_auth_rate_limit_middleware()
+
+
+use_our_name(app)
+
 
 # Configure CORS.
 # OSS is typically deployed with UI and API behind a single reverse proxy

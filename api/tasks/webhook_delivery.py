@@ -118,6 +118,9 @@ def _log_webhook_request(
             if key.lower()
             in {
                 "content-type",
+                "x-yourvoiceos-delivery-id",
+                "x-yourvoiceos-workflow-run-id",
+                "x-yourvoiceos-delivery-attempt",
                 "x-dograh-delivery-id",
                 "x-dograh-workflow-run-id",
                 "x-dograh-delivery-attempt",
@@ -210,9 +213,11 @@ async def _build_headers(delivery: WebhookDeliveryModel, attempt: int) -> dict:
             headers[key] = value
 
     # Stable idempotency signal so the receiver can dedupe retried deliveries.
-    headers["X-Dograh-Delivery-Id"] = delivery.delivery_uuid
-    headers["X-Dograh-Workflow-Run-Id"] = str(delivery.workflow_run_id)
-    headers["X-Dograh-Delivery-Attempt"] = str(attempt)
+    # Sent under our name and, for receivers set up earlier, the old one.
+    for prefix in ("X-YourVoiceOS", "X-Dograh"):
+        headers[f"{prefix}-Delivery-Id"] = delivery.delivery_uuid
+        headers[f"{prefix}-Workflow-Run-Id"] = str(delivery.workflow_run_id)
+        headers[f"{prefix}-Delivery-Attempt"] = str(attempt)
     return headers
 
 

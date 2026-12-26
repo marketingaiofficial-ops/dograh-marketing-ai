@@ -6,6 +6,7 @@ import { getDefaultModelConfiguration, getModelConnectionCatalog, listNamedModel
 import { useOrgConfig } from "@/context/OrgConfigContext";
 import { detailFromError } from "@/lib/apiError";
 import { useAuth } from "@/lib/auth";
+import { metadataWithOurName } from "@/lib/ourName";
 
 import type { ModelConnectionCatalog, NamedModelConfiguration, ProviderConnection } from "./types";
 
@@ -13,7 +14,7 @@ import type { ModelConnectionCatalog, NamedModelConfiguration, ProviderConnectio
 function withOurName(catalog: ModelConnectionCatalog): ModelConnectionCatalog {
     const services = Object.fromEntries(Object.entries(catalog.services ?? {}).map(([role, providers]) => [role,
         providers?.dograh ? { ...providers, dograh: { ...providers.dograh, title: "YourVoiceOS" } } : providers]));
-    return { ...catalog, services };
+    return metadataWithOurName({ ...catalog, services });
 }
 
 export function useModelConnections({ includeArchived = false }: { includeArchived?: boolean } = {}) {

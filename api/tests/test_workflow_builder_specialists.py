@@ -222,8 +222,8 @@ async def test_a_request_goes_to_the_specialist_whose_job_it_is():
     # with what was said before: the request is not passed on in other words.
     telephony = prompt_of(conversation, 1)
     assert telephony == builder_instructions(SPECS, "telephony")
-    assert telephony.startswith("# Dograh telephony specialist")
-    assert "## How telephony works in Dograh" in telephony
+    assert telephony.startswith("# YourVoiceOS telephony specialist")
+    assert "## How telephony works in YourVoiceOS" in telephony
     assert "wf.edge" not in telephony and "## Plan a new agent" not in telephony
     assert set(conversation.model.tool_names(1)) == TELEPHONY
     assert conversation.model.seen[1][1].content == opening
@@ -766,7 +766,7 @@ async def test_unmet_needs_are_recorded_with_where_to_get_help():
         message="Start my campaign", current_workflow=SAVED
     )
     result = results(conversation)[0]
-    assert result["recorded"] and result["support_url"].startswith("https://")
+    assert result["recorded"] and result["docs_url"].endswith("/help")
     assert current["receipts"] == [
         {
             "kind": "unsupported_request",

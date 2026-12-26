@@ -1,6 +1,7 @@
 """Conversation timing across real child-worker, TTS and output queues."""
 
 import asyncio
+import gc
 from types import SimpleNamespace
 
 import pytest
@@ -44,6 +45,15 @@ from api.services.pipecat.worker_runner import (
 from api.services.workflow.agent_transfer import TransferPhase
 from api.services.workflow.pipecat_engine import PipecatEngine
 from pipecat.tests import MockLLMService, MockTTSService
+
+
+@pytest.fixture(autouse=True)
+def no_garbage_collection_pause():
+    """Late in a full run one full collection stops the event loop for about
+    0.75 s, longer than the deadlines here. Collect between tests instead."""
+    gc.disable()
+    yield
+    gc.enable()
 
 
 class ControlledLLM(MockLLMService):

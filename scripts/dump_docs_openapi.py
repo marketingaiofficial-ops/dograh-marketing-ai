@@ -18,6 +18,7 @@ logger.remove()
 from fastapi.openapi.utils import get_openapi  # noqa: E402
 
 from api.app import app  # noqa: E402
+from api.services.yvos.our_name import openapi_with_our_name  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 OUTPUT = REPO_ROOT / "docs" / "api-reference" / "openapi.json"
@@ -36,13 +37,14 @@ def community_spec() -> dict:
         if not getattr(route, "endpoint", None)
         or not route.endpoint.__module__.startswith("api.ee.")
     ]
-    return get_openapi(
+    spec = get_openapi(
         title=app.title,
         version=app.version,
         description=app.description,
         routes=routes,
         servers=app.servers,
     )
+    return openapi_with_our_name(spec)
 
 
 def main() -> None:

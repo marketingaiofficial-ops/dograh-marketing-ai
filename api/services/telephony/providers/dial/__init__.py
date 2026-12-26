@@ -21,6 +21,7 @@ from typing import Any, Dict
 from fastapi import HTTPException
 from loguru import logger
 
+from api.constants import UI_APP_URL
 from api.services.telephony.registry import (
     ProviderSpec,
     ProviderUIField,
@@ -45,8 +46,8 @@ _SERVER_MANAGED_FIELDS = (
 )
 
 _SELF_HOSTED_ACCESS_USE_CASE = (
-    "Voice agents built on Dograh (https://dograh.com), an open-source voice "
-    "AI platform. Dograh runs the speech pipeline and receives the raw call "
+    "Voice agents built on YourVoiceOS, a voice "
+    "AI platform. YourVoiceOS runs the speech pipeline and receives the raw call "
     "audio through Self-Hosted audio mode."
 )
 
@@ -91,7 +92,7 @@ async def _require_self_hosted_access(client: DialClient) -> None:
     if access in (None, "none"):
         try:
             await client.request_self_hosted_access(
-                _SELF_HOSTED_ACCESS_USE_CASE, "https://dograh.com"
+                _SELF_HOSTED_ACCESS_USE_CASE, str(UI_APP_URL)
             )
         except DialAPIError as e:
             raise _setup_error(

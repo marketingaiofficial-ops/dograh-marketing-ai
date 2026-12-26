@@ -183,7 +183,7 @@ describe('verified email service key onboarding', () => {
         state.provider = provider;
         state.config!.deploymentMode = 'oss';
         render(<GetServiceKeyPage />);
-        expect(screen.getByRole('link', { name: 'Continue' }).getAttribute('href')).toBe('https://app.dograh.com/get-service-key');
+        expect(screen.getByRole('link', { name: 'Open Models' }).getAttribute('href')).toBe('/model-configurations');
         expect(screen.queryByLabelText('Email')).toBeNull();
         expect(screen.queryByRole('button', { name: 'Create service key' })).toBeNull();
         expect(state.sendEmail).not.toHaveBeenCalled();
@@ -208,7 +208,7 @@ describe('verified email service key onboarding', () => {
         else state.config!.backendStatus = 'unreachable';
         render(<GetServiceKeyPage />);
         expect(screen.queryByRole('button', { name: 'Create service key' })).toBeNull();
-        expect(screen.queryByRole('link', { name: 'Continue' })).toBeNull();
+        expect(screen.queryByRole('link', { name: 'Open Models' })).toBeNull();
         fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
         expect(state.refreshConfig).toHaveBeenCalledOnce();
         expect(state.createKey).not.toHaveBeenCalled();
