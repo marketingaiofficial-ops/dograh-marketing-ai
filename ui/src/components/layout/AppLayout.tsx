@@ -106,7 +106,8 @@ const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
           <WorkspaceSetupGate />
           <div className="flex min-h-screen w-full">
             <AppSidebar />
-            <SidebarInset className="flex-1">
+            {/* min-w-0: wide tables scroll in their own box instead of pushing the page past the edge. */}
+            <SidebarInset className="min-w-0 flex-1">
               <BackendStatusBanner />
               {!isWorkflowEditor && <AppHeader />}
 
