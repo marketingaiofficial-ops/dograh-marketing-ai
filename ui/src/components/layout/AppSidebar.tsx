@@ -16,6 +16,7 @@ import {
   PanelLeft,
   Phone,
   Plug,
+  ScrollText,
   Settings,
   ShieldCheck,
   TrendingUp,
@@ -181,6 +182,12 @@ const NAV_SECTIONS: SidebarNavSection[] = [
         url: "/analytics",
         permission: Perm.CALLS_READ,
         icon: FileText,
+      },
+      {
+        title: "Audit logs",
+        url: "/audit-logs",
+        permission: Perm.ORG_MANAGE,
+        icon: ScrollText,
       },
       {
         title: "Workspace",
