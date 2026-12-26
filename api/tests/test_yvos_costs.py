@@ -547,6 +547,26 @@ async def test_new_workspaces_get_wallet_and_platform_keys_automatically(
     assert named.name == platform_keys.DEFAULT_SETUP_NAME
     copies = {s["source_connection_uuid"]: s["connection_uuid"] for s in shared}
     assert named.configuration["tts"]["provider_connection_uuid"] == copies[sarvam.uuid]
+    # A named customer setup is used instead of the admin's own default.
+    custom = await db_session.create_named_model_configuration(
+        admin_org.id,
+        name="Customer voice",
+        configuration={
+            "version": 3,
+            "mode": "pipeline",
+            "llm": {**_sel(google), "model": "gemini-2.5-flash-lite"},
+            "stt": _sel(sarvam),
+            "tts": _sel(sarvam),
+        },
+    )
+    monkeypatch.setenv("YVOS_PLATFORM_CUSTOMER_SETUP_UUID", custom.uuid)
+    _, org2 = await _make_user(db_session, "yv_auto_cust2")
+    await billing.sweep()
+    default2 = await db_session.get_configuration(
+        org2.id, "MODEL_CONFIGURATION_DEFAULT_UUID"
+    )
+    named2 = await db_session.get_named_model_configuration(org2.id, default2.value)
+    assert named2.configuration["llm"]["model"] == "gemini-2.5-flash-lite"
     # The admin's own workspace is never set up as a customer, and a second
     # sweep shares nothing again.
     assert await platform_keys.list_shared(admin_org.id) == []

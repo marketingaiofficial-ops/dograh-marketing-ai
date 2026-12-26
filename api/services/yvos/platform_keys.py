@@ -78,16 +78,29 @@ async def list_shared(organization_id: int) -> list[dict[str, Any]]:
 async def _copy_default_setup(
     platform_org_id: int, organization_id: int, mapping: dict[str, str]
 ) -> str | None:
-    """Copy the admin's default model setup when every connection it uses was
-    shared, and make it the customer's default if they have none."""
-    source = await get_default_model_configuration(platform_org_id)
+    """Copy the admin's customer setup (YVOS_PLATFORM_CUSTOMER_SETUP_UUID, else
+    their default setup) when every connection it uses was shared, and make
+    it the customer's default if they have none."""
+    setup_uuid = config.platform_customer_setup_uuid()
+    if setup_uuid:
+        source = await db_client.get_named_model_configuration(
+            platform_org_id, setup_uuid
+        )
+        if source is None:
+            logger.warning(
+                f"[yvos keys] customer setup {setup_uuid} not found in org "
+                f"{platform_org_id}; no Platform voice setup copied"
+            )
+            return None
+    else:
+        source = await get_default_model_configuration(platform_org_id)
     if source is None:
         return None
-    config = deepcopy(source.configuration)
-    selections = [config.get(role) for role in ROLES]
+    setup = deepcopy(source.configuration)
+    selections = [setup.get(role) for role in ROLES]
     selections += [
         rule.get("target")
-        for rule in (config.get("llm_fallback") or {}).get("rules", [])
+        for rule in (setup.get("llm_fallback") or {}).get("rules", [])
     ]
     for selection in selections:
         if not isinstance(selection, dict):
@@ -102,7 +115,7 @@ async def _copy_default_setup(
             return None
         selection["provider_connection_uuid"] = mapping[uuid]
     row = await db_client.create_named_model_configuration(
-        organization_id, name=DEFAULT_SETUP_NAME, configuration=config
+        organization_id, name=DEFAULT_SETUP_NAME, configuration=setup
     )
     if await get_default_model_configuration(organization_id) is None:
         await db_client.set_default_named_model_configuration(
