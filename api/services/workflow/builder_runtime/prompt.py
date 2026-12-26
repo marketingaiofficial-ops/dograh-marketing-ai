@@ -16,6 +16,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 from api.services.workflow.authoring.sdk_reference import core_sdk_reference
+from api.services.yvos.our_name import with_our_name
 
 from .registry import (
     ASSISTANT,
@@ -87,7 +88,7 @@ def _system_prompt(holder: str, mcp_names: frozenset[str]) -> str:
             "[[NOT_AVAILABLE]]": not_available_list,
         },
     )
-    return re.sub(r"\n{3,}", "\n\n", text)
+    return with_our_name(re.sub(r"\n{3,}", "\n\n", text))
 
 
 def system_prompt(mcp_names, holder: str = ASSISTANT) -> str:

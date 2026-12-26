@@ -87,7 +87,7 @@ def from_tool_failure(name: str, message: str) -> dict:
             code="timeout",
         )
     return tool_error(
-        f"`{name}` failed on Dograh's side. This is not caused by the arguments. "
+        f"`{name}` failed on our side. This is not caused by the arguments. "
         "Do not retry more than once; tell the user it could not be done.",
         kind=TRANSIENT,
         code="tool_failed",

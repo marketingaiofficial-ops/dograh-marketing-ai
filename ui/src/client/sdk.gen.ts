@@ -955,14 +955,14 @@ export const reactivateApiKeyApiV1UserApiKeysApiKeyIdReactivatePut = <ThrowOnErr
  * List the models a saved provider connection can use for a role.
  *
  * Providers with a list-models API are asked live with the connection's key;
- * others, or a failed request, return Dograh's built-in list.
+ * others, or a failed request, return YourVoiceOS's built-in list.
  */
 export const getModelsApiV1UserConfigurationsModelsProviderGet = <ThrowOnError extends boolean = false>(options: Options<GetModelsApiV1UserConfigurationsModelsProviderGetData, ThrowOnError>): RequestResult<GetModelsApiV1UserConfigurationsModelsProviderGetResponses, GetModelsApiV1UserConfigurationsModelsProviderGetErrors, ThrowOnError> => (options.client ?? client).get<GetModelsApiV1UserConfigurationsModelsProviderGetResponses, GetModelsApiV1UserConfigurationsModelsProviderGetErrors, ThrowOnError>({ url: '/api/v1/user/configurations/models/{provider}', ...options });
 
 /**
  * Get Voices
  *
- * Get voices from Dograh's managed catalog or a saved provider connection.
+ * Get voices from YourVoiceOS's managed catalog or a saved provider connection.
  *
  * External providers require provider_connection_uuid for an active connection
  * in the selected organization. Model and language filtering depends on the
@@ -1276,7 +1276,7 @@ export const unarchiveToolApiV1ToolsToolUuidUnarchivePost = <ThrowOnError extend
 /**
  * Get Current Organization Context
  *
- * Return organization-scoped configuration signals owned by Dograh.
+ * Return organization-scoped configuration signals owned by YourVoiceOS.
  */
 export const getCurrentOrganizationContextApiV1OrganizationsContextGet = <ThrowOnError extends boolean = false>(options?: Options<GetCurrentOrganizationContextApiV1OrganizationsContextGetData, ThrowOnError>): RequestResult<GetCurrentOrganizationContextApiV1OrganizationsContextGetResponses, GetCurrentOrganizationContextApiV1OrganizationsContextGetErrors, ThrowOnError> => (options?.client ?? client).get<GetCurrentOrganizationContextApiV1OrganizationsContextGetResponses, GetCurrentOrganizationContextApiV1OrganizationsContextGetErrors, ThrowOnError>({ url: '/api/v1/organizations/context', ...options });
 

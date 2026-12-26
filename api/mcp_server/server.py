@@ -27,8 +27,9 @@ from api.mcp_server.tools.tool_edit import get_tool, update_tool
 from api.mcp_server.tools.voice_prompting_guide import get_voice_prompting_guide
 from api.mcp_server.tools.workflow_authoring_guide import get_workflow_authoring_guide
 from api.mcp_server.tools.workflows import get_workflow, list_workflows
+from api.services.yvos.our_name import with_our_name
 
-mcp = FastMCP("dograh", instructions=DOGRAH_MCP_INSTRUCTIONS)
+mcp = FastMCP("yourvoiceos", instructions=with_our_name(DOGRAH_MCP_INSTRUCTIONS))
 
 for _tool in (
     create_workflow,

@@ -27,6 +27,7 @@ from fastapi import HTTPException
 
 from api.mcp_server.auth import authenticate_mcp_request
 from api.mcp_server.tracing import traced_tool
+from api.services.yvos.our_name import OUR_NAME, guide_with_our_name
 
 DOCS_SEARCH_MAX_LIMIT = 25
 DOCS_LIST_MAX_DEPTH = 3
@@ -348,7 +349,7 @@ def _build_doc_page(
     if file_path is None:
         return None
     try:
-        contents = file_path.read_text(encoding="utf-8")
+        contents = guide_with_our_name(file_path.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError):
         return None
 
@@ -679,7 +680,8 @@ async def search_docs(query: str, limit: int = 5) -> list[dict]:
     if limit < 1:
         raise ValueError("`limit` must be at least 1.")
 
-    terms = _tokenize_query(query)
+    # The guides are indexed under our name; the old one still finds them.
+    terms = _tokenize_query(re.sub("dograh", OUR_NAME, query, flags=re.IGNORECASE))
     if not terms:
         raise ValueError(
             "`query` must contain at least one non-stopword alphanumeric term."
