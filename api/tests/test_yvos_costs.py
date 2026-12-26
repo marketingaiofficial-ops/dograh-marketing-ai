@@ -492,6 +492,14 @@ async def test_new_workspaces_get_wallet_and_platform_keys_automatically(
         credentials={"api_key": "g-auto-secret"},
         connection_settings={},
     )
+    # The admin's Dograh key is never given to customers (our keys only).
+    await db_session.create_provider_connection(
+        admin_org.id,
+        name="Dograh",
+        provider="dograh",
+        credentials={"api_key": "dgr-auto-secret"},
+        connection_settings={},
+    )
     setup = await db_session.create_named_model_configuration(
         admin_org.id,
         name="Voice",

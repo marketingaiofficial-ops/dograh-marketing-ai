@@ -174,7 +174,12 @@ async def auto_share_new_workspaces() -> int:
     platform_org_id = config.platform_keys_org_id()
     if not (config.billing_auto_enabled() and platform_org_id):
         return 0
-    sources = [s["uuid"] for s in await list_sources(platform_org_id)]
+    skip = config.platform_keys_skip_providers()
+    sources = [
+        s["uuid"]
+        for s in await list_sources(platform_org_id)
+        if str(s["provider"]).lower() not in skip
+    ]
     if not sources:
         return 0
     done = 0
