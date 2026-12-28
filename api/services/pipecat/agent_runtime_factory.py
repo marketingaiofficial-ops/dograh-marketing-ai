@@ -43,6 +43,7 @@ from api.services.workflow.agent_runtime import AgentRuntime, new_visit_id
 from api.services.workflow.dto import ReactFlowDTO
 from api.services.workflow.run_creation import definition_to_run
 from api.services.workflow.workflow_graph import WorkflowGraph
+from api.services.yvos.backup_voice import enable as enable_backup_voice
 from pipecat.observers.base_observer import BaseObserver
 from pipecat.pipeline.worker import PipelineWorker
 from pipecat.services.stt_service import STTService
@@ -362,6 +363,11 @@ class AgentRuntimeFactory:
         call's conversation trace, and that trace only exists from the moment
         the call pipeline starts.
         """
+        await enable_backup_voice(
+            runtime,
+            organization_id=self._organization_id,
+            audio_config=self._audio_config,
+        )
         if runtime.worker is not None or runtime.retired:
             return
 
