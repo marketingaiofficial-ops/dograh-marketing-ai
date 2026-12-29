@@ -15,9 +15,9 @@ from __future__ import annotations
 import asyncio
 import html
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from email.message import EmailMessage
-from email.utils import formatdate, make_msgid, parseaddr
+from email.utils import formataddr, formatdate, make_msgid, parseaddr
 
 from loguru import logger
 
@@ -57,6 +57,12 @@ def role_help(role: str | None) -> str:
     return ROLE_HELP.get((role or "").lower(), "")
 
 
+def _is_dark(color: str) -> bool:
+    """Whether white text can be read on this #RRGGBB colour."""
+    r, g, b = (int(color[i : i + 2], 16) for i in (1, 3, 5))
+    return (299 * r + 587 * g + 114 * b) / 1000 < 150
+
+
 @dataclass
 class Email:
     subject: str
@@ -68,17 +74,42 @@ class Email:
         "You are getting this email because of your YourVoiceOS account. "
         "If you did not expect it, you can ignore it."
     )
+    product: str = PRODUCT
+    color: str = BRAND_COLOR
+    reply_to: str | None = None
+
+    def branded(self, brand: dict | None) -> "Email":
+        """This email in a white-label customer's name (``branding.email_brand``)."""
+        name = (brand or {}).get("brand_name")
+        if not name:
+            return self
+
+        def ours(text: str) -> str:
+            return text.replace(PRODUCT, name)
+
+        return replace(
+            self,
+            subject=ours(self.subject),
+            heading=ours(self.heading),
+            lines=[ours(line) for line in self.lines],
+            footer=ours(self.footer),
+            product=name,
+            color=brand.get("primary_color") or BRAND_COLOR,
+            reply_to=brand.get("support_email"),
+        )
 
     def text(self) -> str:
         parts = [self.heading, ""]
         parts += [line for line in self.lines]
         if self.button_url:
             parts += ["", f"{self.button_text}: {self.button_url}"]
-        parts += ["", "-- ", f"{PRODUCT}", self.footer]
+        parts += ["", "-- ", self.product, self.footer]
         return "\n".join(parts) + "\n"
 
     def html(self) -> str:
         esc = html.escape
+        on_button = "#ffffff" if _is_dark(self.color) else "#111111"
+        accent = self.color if _is_dark(self.color) else "#334155"
         body = "".join(
             f'<p style="margin:0 0 14px;font-size:15px;line-height:1.55;color:#334155">{esc(line)}</p>'
             for line in self.lines
@@ -88,12 +119,12 @@ class Email:
             url = esc(self.button_url, quote=True)
             button = (
                 '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:22px 0 8px">'
-                f'<tr><td style="border-radius:8px;background:{BRAND_COLOR}">'
+                f'<tr><td style="border-radius:8px;background:{self.color}">'
                 f'<a href="{url}" style="display:inline-block;padding:12px 22px;font-size:15px;'
-                f'font-weight:600;color:#ffffff;text-decoration:none;border-radius:8px">{esc(self.button_text or "Open")}</a>'
+                f'font-weight:600;color:{on_button};text-decoration:none;border-radius:8px">{esc(self.button_text or "Open")}</a>'
                 "</td></tr></table>"
                 '<p style="margin:12px 0 0;font-size:12px;line-height:1.5;color:#64748b">'
-                f'Or copy this link: <a href="{url}" style="color:{BRAND_COLOR};word-break:break-all">{url}</a></p>'
+                f'Or copy this link: <a href="{url}" style="color:{accent};word-break:break-all">{url}</a></p>'
             )
         return (
             '<!DOCTYPE html><html><head><meta charset="utf-8">'
@@ -103,7 +134,7 @@ class Email:
             '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f1f5f9;padding:28px 12px">'
             '<tr><td align="center">'
             '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">'
-            f'<tr><td style="padding:0 4px 14px;font-family:Menlo,Consolas,monospace;font-size:13px;letter-spacing:3px;color:{BRAND_COLOR}">{PRODUCT.upper()}</td></tr>'
+            f'<tr><td style="padding:0 4px 14px;font-family:Menlo,Consolas,monospace;font-size:13px;letter-spacing:3px;color:{accent}">{esc(self.product.upper())}</td></tr>'
             '<tr><td style="background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:30px 28px">'
             f'<h1 style="margin:0 0 18px;font-size:21px;line-height:1.3;color:#0f172a">{esc(self.heading)}</h1>'
             f"{body}{button}"
@@ -116,14 +147,18 @@ class Email:
         message = EmailMessage()
         message["Subject"] = self.subject
         sender = os.environ["SMTP_FROM"]
-        message["From"] = sender
+        message["From"] = (
+            sender
+            if self.product == PRODUCT
+            else formataddr((self.product, parseaddr(sender)[1]))
+        )
         message["To"] = to
         # Headers mail providers expect from a well-behaved sender. Missing
         # Date/Message-ID is a common spam signal.
         message["Date"] = formatdate(localtime=False, usegmt=True)
         domain = parseaddr(sender)[1].rpartition("@")[2] or None
         message["Message-ID"] = make_msgid(domain=domain)
-        reply_to = os.getenv("SMTP_REPLY_TO")
+        reply_to = self.reply_to or os.getenv("SMTP_REPLY_TO")
         if reply_to:
             message["Reply-To"] = reply_to
         message.set_content(self.text())

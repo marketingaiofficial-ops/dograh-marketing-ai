@@ -55,7 +55,7 @@ export function BrandingForm({ value, onChange, disabled, domainHint }: {
         <div className="grid gap-4 md:grid-cols-2">
             <div className="space-y-1">
                 <Label htmlFor="yvos-brand-name">Brand name</Label>
-                <Input id="yvos-brand-name" placeholder="YourVoiceOS" value={value.brand_name ?? ''} maxLength={60} onChange={(e) => set({ brand_name: e.target.value })} disabled={disabled} />
+                <Input id="yvos-brand-name" data-keep-name placeholder="YourVoiceOS" value={value.brand_name ?? ''} maxLength={60} onChange={(e) => set({ brand_name: e.target.value })} disabled={disabled} />
             </div>
             <div className="space-y-1">
                 <Label htmlFor="yvos-brand-color">Brand colour</Label>
@@ -114,7 +114,7 @@ export function BrandingForm({ value, onChange, disabled, domainHint }: {
             </div>
             <div className="flex items-center gap-3 self-start pt-6">
                 <Switch id="yvos-hide-powered" checked={!!value.hide_powered_by} onCheckedChange={(v) => set({ hide_powered_by: v })} disabled={disabled} />
-                <Label htmlFor="yvos-hide-powered">Hide &quot;Powered by YourVoiceOS&quot; on the sign-in page</Label>
+                <Label htmlFor="yvos-hide-powered" data-keep-name>Hide &quot;Powered by YourVoiceOS&quot; on the sign-in page</Label>
             </div>
         </div>
     );

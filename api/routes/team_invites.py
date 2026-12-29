@@ -71,7 +71,7 @@ from api.services.team_invite_email import (
     links_are_public,
     send_invitation_email,
 )
-from api.services.yvos import emails
+from api.services.yvos import branding, emails
 from api.utils.auth import create_jwt_token, hash_password
 
 router = APIRouter(prefix="/team", tags=["team"], route_class=SecretSafeRoute)
@@ -218,6 +218,7 @@ async def create_invitation(
                 role=role.value.capitalize(),
                 inviter=context.user.email,
                 token=token,
+                organization_id=context.organization_id,
             )
         except Exception as exc:  # noqa: BLE001 - any SMTP failure
             logger.warning("Invitation email to {} failed: {}", email, exc)
@@ -335,7 +336,7 @@ async def change_member_role(
                 old=previous,
                 new=role.value,
                 by=context.user.email,
-            ),
+            ).branded(await branding.email_brand(context.organization_id)),
         )
     return MemberResponse(
         user_id=member.user_id,
@@ -412,7 +413,7 @@ async def _accept(token: str, user: UserModel):
                         invitation.organization_id,
                     ),
                     role=invitation.role,
-                ),
+                ).branded(await branding.email_brand(invitation.organization_id)),
             )
     return invitation
 

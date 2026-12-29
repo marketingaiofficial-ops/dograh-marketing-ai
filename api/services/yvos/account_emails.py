@@ -26,7 +26,7 @@ from api.db.yvos_client import yvos_db
 from api.schemas.auth import MIN_PASSWORD_LENGTH
 from api.services.auth.password import MAX_PASSWORD_BYTES
 from api.services.team_invite_email import email_enabled
-from api.services.yvos import emails
+from api.services.yvos import branding, emails
 from api.utils.auth import hash_password
 
 WELCOME = "welcome"
@@ -72,7 +72,7 @@ async def sweep() -> dict[str, int]:
             name=None,
             workspace=user["workspace"],
             joined_by_invite=bool(user["role"]) and user["role"] != "owner",
-        )
+        ).branded(await branding.email_brand(user["organization_id"]))
         try:
             await emails.send(user["email"], email)
             out["welcome"] += 1
@@ -124,7 +124,7 @@ async def request_reset(email: str) -> None:
         user.email,
         emails.password_reset(
             url=url, minutes=int(RESET_LIFETIME.total_seconds() // 60)
-        ),
+        ).branded(await branding.email_brand(user.selected_organization_id)),
     )
 
 
@@ -156,4 +156,9 @@ async def confirm_reset(token: str, new_password: str) -> None:
         is None
     ):
         raise ResetError("The password changed at the same moment. Ask for a new link.")
-    await emails.notify(user.email, emails.password_changed())
+    await emails.notify(
+        user.email,
+        emails.password_changed().branded(
+            await branding.email_brand(user.selected_organization_id)
+        ),
+    )

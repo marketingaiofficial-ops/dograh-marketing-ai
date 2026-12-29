@@ -58,13 +58,19 @@ def _send(message: EmailMessage) -> None:
 
 
 async def send_invitation_email(
-    *, to: str, workspace: str, role: str, inviter: str | None, token: str
+    *,
+    to: str,
+    workspace: str,
+    role: str,
+    inviter: str | None,
+    token: str,
+    organization_id: int | None = None,
 ) -> None:
     """Send the invitation (HTML with a button, plus plain text). Raises on
     any SMTP failure."""
-    from api.services.yvos import emails
+    from api.services.yvos import branding, emails
 
     email = emails.invitation(
         workspace=workspace, role=role, inviter=inviter, url=accept_url(token)
     )
-    await emails.send(to, email)
+    await emails.send(to, email.branded(await branding.email_brand(organization_id)))

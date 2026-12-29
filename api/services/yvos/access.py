@@ -81,6 +81,7 @@ async def _invite(admin, organization_id: int, name: str, email: str) -> dict:
                 role="Owner",
                 inviter=admin.email,
                 token=token,
+                organization_id=organization_id,
             )
             emailed = True
         except Exception as exc:  # noqa: BLE001 - the admin still has the link

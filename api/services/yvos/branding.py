@@ -19,7 +19,9 @@ from typing import Any
 from urllib.parse import urlparse
 
 import httpx
+from loguru import logger
 
+from api.constants import BACKEND_API_ENDPOINT, PUBLIC_BASE_URL, UI_APP_URL
 from api.db.yvos_client import yvos_db
 
 _HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
@@ -74,7 +76,8 @@ def _clean_link(value: str | None, label: str) -> str | None:
 
 def clean_branding(data: dict[str, Any]) -> dict[str, Any]:
     out: dict[str, Any] = {}
-    name = (data.get("brand_name") or "").strip()
+    # One line of plain text: it is also used in email subjects.
+    name = " ".join((data.get("brand_name") or "").split())
     if name:
         if len(name) > 60:
             raise BrandingError("Brand name must be 60 characters or fewer.")
@@ -120,6 +123,20 @@ def clean_domain(domain: str | None) -> str | None:
     return value
 
 
+def our_hosts() -> set[str]:
+    """The platform's own addresses. No customer's brand may ever claim them:
+    it would show on everybody's sign-in page."""
+    hosts = set()
+    for url in (UI_APP_URL, BACKEND_API_ENDPOINT, PUBLIC_BASE_URL):
+        try:
+            host = urlparse(str(url or "")).hostname
+        except ValueError:
+            host = None
+        if host:
+            hosts.add(host.lower())
+    return hosts
+
+
 async def is_enabled(organization_id: int) -> bool:
     settings = await yvos_db.get_org_settings(organization_id)
     return bool(settings and settings.white_label_enabled)
@@ -131,6 +148,22 @@ async def get_branding(organization_id: int) -> dict[str, Any]:
     branding["custom_domain"] = settings.custom_domain if settings else None
     branding["white_label_enabled"] = bool(settings and settings.white_label_enabled)
     return branding
+
+
+async def email_brand(organization_id: int | None) -> dict[str, Any] | None:
+    """The brand for emails about this workspace, or None for our own. Never
+    raises: an email in our name is better than no email."""
+    if organization_id is None:
+        return None
+    try:
+        settings = await yvos_db.get_org_settings(organization_id)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Brand for workspace {} not loaded: {}", organization_id, exc)
+        return None
+    if settings is None or not settings.white_label_enabled:
+        return None
+    brand = settings.branding or {}
+    return dict(brand) if brand.get("brand_name") else None
 
 
 async def set_enabled(organization_id: int, enabled: bool) -> dict[str, Any]:
@@ -148,6 +181,10 @@ async def save_branding(organization_id: int, data: dict[str, Any]) -> dict[str,
     branding = clean_branding(data)
     domain = clean_domain(data.get("custom_domain"))
     if domain:
+        if domain in our_hosts():
+            raise BrandingError(
+                "That is the platform's own address. Use a domain you own."
+            )
         other = await yvos_db.get_org_settings_by_domain(domain)
         if other is not None and other.organization_id != organization_id:
             raise BrandingError("That domain is already used by another workspace.")
@@ -162,6 +199,8 @@ async def public_branding_for_host(host: str | None) -> dict[str, Any]:
     if not host:
         return {}
     domain = host.split(":")[0].strip().lower()
+    if domain in our_hosts():
+        return {}
     settings = await yvos_db.get_org_settings_by_domain(domain)
     if settings is None or not settings.white_label_enabled:
         return {}
