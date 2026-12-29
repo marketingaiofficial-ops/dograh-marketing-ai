@@ -61,12 +61,6 @@ def platform_keys_skip_providers() -> set[str]:
     return {p.strip().lower() for p in raw.split(",") if p.strip()}
 
 
-def backup_voice_enabled() -> bool:
-    """Whether calls may switch to a backup voice provider. It also needs a
-    model setup named "Backup voice" (see backup_voice.py)."""
-    return _bool("YVOS_BACKUP_VOICE", True)
-
-
 def opening_credit_paise() -> int:
     return max(0, _int("YVOS_BILLING_OPENING_CREDIT_PAISE", 0))
 
