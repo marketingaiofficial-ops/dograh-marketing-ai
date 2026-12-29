@@ -7,6 +7,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from api.schemas.auth import SignupRequest
+
 
 # --- Billing -------------------------------------------------------------
 class PlanOut(BaseModel):
@@ -135,6 +137,8 @@ class CustomerOut(BaseModel):
     low_balance: bool = False
     suspended: bool = False
     white_label: bool = False
+    # Signed up on this white-label customer's page.
+    signed_up_under: int | None = None
     calls_this_period: int = 0
     # Real call time, billed or not.
     seconds_this_period: int = 0
@@ -152,6 +156,8 @@ class WhiteLabelCustomerOut(CustomerOut):
     support_email: str | None = None
     custom_domain: str | None = None
     hide_powered_by: bool = False
+    # Workspaces that signed up on this customer's page.
+    signups: int = 0
     invoices: int = 0
     invoiced_paise: int = 0
 
@@ -199,6 +205,8 @@ class BrandingIn(BaseModel):
     privacy_url: str | None = None
     terms_url: str | None = None
     hide_powered_by: bool = False
+    # Whether new people can sign up on this customer's own address.
+    allow_signup: bool = True
     custom_domain: str | None = None
 
 
@@ -210,9 +218,25 @@ class BrandingOut(BaseModel):
     privacy_url: str | None = None
     terms_url: str | None = None
     hide_powered_by: bool = False
+    allow_signup: bool = True
     custom_domain: str | None = None
     # Workspace view only; set by a platform admin. Public lookups leave it out.
     white_label_enabled: bool = False
+    # The brand of the white-label customer this workspace signed up with.
+    inherited: bool = False
+
+
+class BrandSignupIn(SignupRequest):
+    host: str | None = Field(default=None, max_length=253)
+
+
+class BrandAccountOut(BaseModel):
+    """Somebody who signed up on a white-label customer's page."""
+
+    organization_id: int
+    name: str | None = None
+    owner_email: str | None = None
+    created_at: datetime | None = None
 
 
 class DomainCheckOut(BaseModel):

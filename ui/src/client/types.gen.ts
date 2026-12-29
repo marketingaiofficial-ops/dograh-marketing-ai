@@ -873,6 +873,52 @@ export type BodyTranscribeAudioApiV1WorkflowRecordingsTranscribePost = {
 };
 
 /**
+ * BrandAccountOut
+ *
+ * Somebody who signed up on a white-label customer's page.
+ */
+export type BrandAccountOut = {
+    /**
+     * Organization Id
+     */
+    organization_id: number;
+    /**
+     * Name
+     */
+    name?: string | null;
+    /**
+     * Owner Email
+     */
+    owner_email?: string | null;
+    /**
+     * Created At
+     */
+    created_at?: string | null;
+};
+
+/**
+ * BrandSignupIn
+ */
+export type BrandSignupIn = {
+    /**
+     * Email
+     */
+    email: string;
+    /**
+     * Password
+     */
+    password: string;
+    /**
+     * Name
+     */
+    name?: string | null;
+    /**
+     * Host
+     */
+    host?: string | null;
+};
+
+/**
  * BrandingIn
  */
 export type BrandingIn = {
@@ -904,6 +950,10 @@ export type BrandingIn = {
      * Hide Powered By
      */
     hide_powered_by?: boolean;
+    /**
+     * Allow Signup
+     */
+    allow_signup?: boolean;
     /**
      * Custom Domain
      */
@@ -943,6 +993,10 @@ export type BrandingOut = {
      */
     hide_powered_by?: boolean;
     /**
+     * Allow Signup
+     */
+    allow_signup?: boolean;
+    /**
      * Custom Domain
      */
     custom_domain?: string | null;
@@ -950,6 +1004,10 @@ export type BrandingOut = {
      * White Label Enabled
      */
     white_label_enabled?: boolean;
+    /**
+     * Inherited
+     */
+    inherited?: boolean;
 };
 
 /**
@@ -2714,6 +2772,10 @@ export type CustomerOut = {
      * White Label
      */
     white_label?: boolean;
+    /**
+     * Signed Up Under
+     */
+    signed_up_under?: number | null;
     /**
      * Calls This Period
      */
@@ -10027,6 +10089,10 @@ export type WhiteLabelCustomerOut = {
      */
     white_label?: boolean;
     /**
+     * Signed Up Under
+     */
+    signed_up_under?: number | null;
+    /**
      * Calls This Period
      */
     calls_this_period?: number;
@@ -10070,6 +10136,10 @@ export type WhiteLabelCustomerOut = {
      * Hide Powered By
      */
     hide_powered_by?: boolean;
+    /**
+     * Signups
+     */
+    signups?: number;
     /**
      * Invoices
      */
@@ -22198,6 +22268,47 @@ export type PutBrandingApiV1YvosBrandingPutResponses = {
 
 export type PutBrandingApiV1YvosBrandingPutResponse = PutBrandingApiV1YvosBrandingPutResponses[keyof PutBrandingApiV1YvosBrandingPutResponses];
 
+export type BrandingSignupsApiV1YvosBrandingSignupsGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/yvos/branding/signups';
+};
+
+export type BrandingSignupsApiV1YvosBrandingSignupsGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type BrandingSignupsApiV1YvosBrandingSignupsGetError = BrandingSignupsApiV1YvosBrandingSignupsGetErrors[keyof BrandingSignupsApiV1YvosBrandingSignupsGetErrors];
+
+export type BrandingSignupsApiV1YvosBrandingSignupsGetResponses = {
+    /**
+     * Response Branding Signups Api V1 Yvos Branding Signups Get
+     *
+     * Successful Response
+     */
+    200: Array<BrandAccountOut>;
+};
+
+export type BrandingSignupsApiV1YvosBrandingSignupsGetResponse = BrandingSignupsApiV1YvosBrandingSignupsGetResponses[keyof BrandingSignupsApiV1YvosBrandingSignupsGetResponses];
+
 export type CheckBrandingDomainApiV1YvosBrandingDomainCheckGetData = {
     body?: never;
     headers?: {
@@ -24325,6 +24436,35 @@ export type PublicBrandingApiV1PublicYvosBrandingGetResponses = {
 };
 
 export type PublicBrandingApiV1PublicYvosBrandingGetResponse = PublicBrandingApiV1PublicYvosBrandingGetResponses[keyof PublicBrandingApiV1PublicYvosBrandingGetResponses];
+
+export type BrandSignupHereApiV1PublicYvosSignupPostData = {
+    body: BrandSignupIn;
+    path?: never;
+    query?: never;
+    url: '/api/v1/public/yvos/signup';
+};
+
+export type BrandSignupHereApiV1PublicYvosSignupPostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type BrandSignupHereApiV1PublicYvosSignupPostError = BrandSignupHereApiV1PublicYvosSignupPostErrors[keyof BrandSignupHereApiV1PublicYvosSignupPostErrors];
+
+export type BrandSignupHereApiV1PublicYvosSignupPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: AuthResponse;
+};
+
+export type BrandSignupHereApiV1PublicYvosSignupPostResponse = BrandSignupHereApiV1PublicYvosSignupPostResponses[keyof BrandSignupHereApiV1PublicYvosSignupPostResponses];
 
 export type PasswordResetAvailableApiV1PublicYvosPasswordResetGetData = {
     body?: never;

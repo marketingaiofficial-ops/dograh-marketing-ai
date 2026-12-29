@@ -154,6 +154,7 @@ class AuthRateLimitMiddleware:
         self._login = f"{api_prefix}/auth/login"
         self._signups = {
             f"{api_prefix}/auth/signup",
+            f"{api_prefix}/public/yvos/signup",
             f"{api_prefix}/team/invitations/signup",
         }
         self._reset = f"{api_prefix}/public/yvos/password-reset"

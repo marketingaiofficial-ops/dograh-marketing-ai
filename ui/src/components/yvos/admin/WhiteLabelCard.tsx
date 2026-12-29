@@ -55,7 +55,7 @@ export function WhiteLabelCard({ detail, name, onToggle }: {
                         <p className="text-muted-foreground">
                             {ours ? (
                                 <>
-                                    Your part for this free address: in Cloudflare, open your tunnel, then Routes, Add route, Published application. Add{' '}
+                                    Your part for this free address: in Cloudflare, open the tunnel that already runs your own address (not a new one), then Routes, Add route, Published application. Add{' '}
                                     <span className="break-all font-mono text-foreground">{b.custom_domain}</span> with the service URL{' '}
                                     <span className="font-mono text-foreground">http://ui:3010</span>. The customer has nothing to add.
                                 </>

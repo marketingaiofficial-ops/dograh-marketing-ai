@@ -322,3 +322,96 @@ async def test_admin_section_is_for_platform_admins_only(db_session):
             "users?white_label=true",
         ):
             assert (await client.get(f"{ADMIN}/{path}")).status_code == 403, path
+
+
+# ---------------------------------------------------------------------- #
+# Sign-up on a white-label customer's own address
+# ---------------------------------------------------------------------- #
+SIGNUP = f"{API}/public/yvos/signup"
+
+
+async def _sign_up(anon, email, **more):
+    r = await anon.post(
+        SIGNUP, json={"email": email, "password": "newpass12345", **more}
+    )
+    return r
+
+
+async def test_sign_up_on_a_brands_address_keeps_the_brand(db_session, monkeypatch):
+    admin, _ = await _person(db_session, "wlu_admin", superuser=True)
+    chosen, org = await _person(db_session, "wlu_chosen")
+    stranger, _ = await _person(db_session, "wlu_other")
+    async with _client(admin) as client:
+        await _give(client, org)
+    async with _client(chosen) as client:
+        assert (await client.put(MINE, json=BRAND)).json()["allow_signup"] is True
+
+    async def connected(domain):
+        return "not_connected"
+
+    monkeypatch.setattr(branding, "_domain_status", connected)
+    async with _client() as anon:
+        r = await _sign_up(anon, "wlu_new@example.com", host="App.Acme.in:443")
+        assert r.status_code == 200, r.text
+        new_org = r.json()["user"]["organization_id"]
+        assert new_org != org.id  # their own workspace
+        r2 = await _sign_up(anon, "wlu_ours@example.com", host="ours.example")
+        plain_org = r2.json()["user"]["organization_id"]
+        assert (await _sign_up(anon, "wlu_new@example.com")).status_code == 409
+
+    new = await db_session.get_user_by_email("wlu_new@example.com")
+    plain = await db_session.get_user_by_email("wlu_ours@example.com")
+    async with _client(new) as client:
+        mine = (await client.get(MINE)).json()
+        assert (mine["brand_name"], mine["inherited"]) == ("Acme Voice", True)
+        assert mine["white_label_enabled"] is False and mine["custom_domain"] is None
+        assert (await client.put(MINE, json=BRAND)).status_code == 403
+        assert (await client.get(f"{MINE}/signups")).json() == []
+    async with _client(plain) as client:
+        mine = (await client.get(MINE)).json()
+        assert mine["brand_name"] is None and mine["inherited"] is False
+    assert (await branding.email_brand(new_org))["brand_name"] == "Acme Voice"
+    assert await branding.email_brand(plain_org) is None
+
+    async with _client(chosen) as client:
+        rows = (await client.get(f"{MINE}/signups")).json()
+        assert [(a["organization_id"], a["owner_email"]) for a in rows] == [
+            (new_org, "wlu_new@example.com")
+        ]
+    async with _client(stranger) as client:
+        assert (await client.get(f"{MINE}/signups")).json() == []
+    async with _client(admin) as client:
+        rows = (await client.get(f"{ADMIN}/customers")).json()
+        under = {c["organization_id"]: c["signed_up_under"] for c in rows}
+        assert under[new_org] == org.id and under[plain_org] is None
+        made = next(c for c in rows if c["organization_id"] == new_org)
+        assert (made["members"], made["owner_email"]) == (1, "wlu_new@example.com")
+        rows = (await client.get(f"{ADMIN}/white-label/customers")).json()
+        assert next(c for c in rows if c["organization_id"] == org.id)["signups"] == 1
+
+        # Without white label the brand is gone everywhere.
+        await _give(client, org, enabled=False)
+    async with _client(new) as client:
+        mine = (await client.get(MINE)).json()
+        assert mine["brand_name"] is None and mine["inherited"] is False
+    assert await branding.email_brand(new_org) is None
+
+
+async def test_a_brand_can_close_its_sign_up(db_session, monkeypatch):
+    admin, _ = await _person(db_session, "wlc_admin", superuser=True)
+    chosen, org = await _person(db_session, "wlc_chosen")
+    async with _client(admin) as client:
+        await _give(client, org)
+    async with _client(chosen) as client:
+        r = await client.put(MINE, json={**BRAND, "allow_signup": False})
+        assert r.json()["allow_signup"] is False
+    async with _client() as anon:
+        shown = await anon.get(f"{API}/public/yvos/branding?host=app.acme.in")
+        assert shown.json()["allow_signup"] is False
+        r = await _sign_up(anon, "wlc_new@example.com", host="app.acme.in")
+        assert r.status_code == 403
+        assert await db_session.get_user_by_email("wlc_new@example.com") is None
+        # The platform switch closes it for everybody.
+        monkeypatch.setattr("api.routes.auth.ENABLE_SIGNUP", False)
+        r = await _sign_up(anon, "wlc_new@example.com")
+        assert r.status_code == 403

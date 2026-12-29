@@ -208,6 +208,7 @@ export function CustomersPanel({ showPlans = true, detailHref, initialFilter }: 
                                                 <div className="text-xs text-muted-foreground">
                                                     #{c.organization_id} · {c.members} member{c.members === 1 ? "" : "s"}
                                                     {c.deleted ? " · deleted" : ""}
+                                                    {c.signed_up_under != null && ` · signed up with ${customers.find((o) => o.organization_id === c.signed_up_under)?.name || `workspace ${c.signed_up_under}`}`}
                                                 </div>
                                             </TableCell>
                                             <TableCell className="text-sm">{c.owner_email ?? (

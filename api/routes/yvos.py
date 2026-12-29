@@ -13,6 +13,7 @@ import csv
 import io
 import json
 import os
+from collections import Counter
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from functools import lru_cache
@@ -22,20 +23,25 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, StreamingResponse
+from loguru import logger
 
 from api.db import db_client
 from api.db.models import UserModel
 from api.db.yvos_access_client import yvos_access_db
 from api.db.yvos_client import yvos_db
 from api.enums import WORKFLOW_RUN_MODES_BY_CHANNEL
+from api.routes import auth
 from api.routes.yvos_admin_access import router as admin_access_router
 from api.routes.yvos_audit import MAX_EXPORT_ROWS, _cell
+from api.schemas.auth import AuthResponse, SignupRequest
 from api.schemas.yvos import (
     AdjustIn,
     BillingAccountOut,
     BillingProfileIn,
+    BrandAccountOut,
     BrandingIn,
     BrandingOut,
+    BrandSignupIn,
     ChangePlanIn,
     CustomerOut,
     CustomerTermsIn,
@@ -86,6 +92,7 @@ from api.services.authz.permissions import Perm
 from api.services.yvos import (
     account_emails,
     billing,
+    brand_signup,
     branding,
     call_limits,
     config,
@@ -350,7 +357,7 @@ async def get_branding(
     context: AuthContext = Depends(get_auth_context),
     _user: UserModel = Depends(require()),
 ) -> BrandingOut:
-    return BrandingOut(**await branding.get_branding(context.organization_id))
+    return BrandingOut(**await branding.shown_branding(context.organization_id))
 
 
 @router.put("/branding", response_model=BrandingOut)
@@ -369,6 +376,20 @@ async def put_branding(
         raise HTTPException(status_code=403, detail=str(exc))
     except branding.BrandingError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.get("/branding/signups", response_model=list[BrandAccountOut])
+async def branding_signups(
+    context: AuthContext = Depends(get_auth_context),
+    _user: UserModel = Depends(require(Perm.ORG_MANAGE)),
+) -> list[BrandAccountOut]:
+    """Who signed up on this white-label customer's own address."""
+    if not await branding.is_enabled(context.organization_id):
+        return []
+    return [
+        BrandAccountOut(**a)
+        for a in await brand_signup.accounts_under(context.organization_id)
+    ]
 
 
 @router.get("/branding/domain-check", response_model=DomainCheckOut)
@@ -395,6 +416,32 @@ async def public_branding(
 ) -> BrandingOut:
     lookup = host or (request.headers.get("host") if request else None)
     return BrandingOut(**await branding.public_branding_for_host(lookup))
+
+
+@public_router.post(
+    "/signup",
+    response_model=AuthResponse,
+    dependencies=[Depends(require_local_auth)],
+)
+async def brand_signup_here(body: BrandSignupIn) -> AuthResponse:
+    """The normal sign-up, which also remembers whose sign-up page it was."""
+    owner_id, allowed = await brand_signup.brand_owner_for_host(body.host)
+    if not allowed:
+        raise HTTPException(status_code=403, detail="Signup is disabled")
+    made = await auth.signup(
+        SignupRequest(**body.model_dump(include=set(SignupRequest.model_fields)))
+    )
+    if owner_id is not None:
+        try:
+            await brand_signup.remember(made.user.organization_id, owner_id)
+        except Exception as exc:  # noqa: BLE001 - the account exists by now
+            logger.error(
+                "Workspace {} signed up under {}, not saved: {}",
+                made.user.organization_id,
+                owner_id,
+                exc,
+            )
+    return made
 
 
 # Password reset by email (local sign-in only). Public: the emailed one-time
@@ -470,9 +517,11 @@ async def admin_list_customers(
     _user: UserModel = Depends(get_superuser),
 ) -> list[CustomerOut]:
     invited = await yvos_access_db.invited_owners()
+    under = await brand_signup.brand_owners()
     return [
         CustomerOut(
             **c,
+            signed_up_under=under.get(c["organization_id"]),
             invited_owner_email=(
                 None
                 if c["owner_email"]
@@ -492,8 +541,10 @@ async def admin_white_label_customers(
 ) -> list[WhiteLabelCustomerOut]:
     """Customers with white label on: their brand, use, plan and invoices."""
     brands = await yvos_db.white_label_customers()
+    everyone = await admin_list_customers(timezone, user)
+    signups = Counter(c.signed_up_under for c in everyone if not c.deleted)
     out = []
-    for c in await admin_list_customers(timezone, user):
+    for c in everyone:
         extra = brands.get(c.organization_id)
         if extra is None or c.deleted:
             continue
@@ -501,6 +552,7 @@ async def admin_white_label_customers(
         out.append(
             WhiteLabelCustomerOut(
                 **c.model_dump(),
+                signups=signups[c.organization_id],
                 **extra,
                 **{
                     k: saved[k]

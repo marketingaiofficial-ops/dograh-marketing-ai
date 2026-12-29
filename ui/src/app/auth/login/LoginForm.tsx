@@ -10,9 +10,11 @@ import { AuthShell } from "@/components/auth/AuthShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useBrand } from "@/components/yvos/BrandingContext";
 import { ForgotPasswordLink } from "@/components/yvos/ForgotPasswordLink";
 
 export function LoginForm({ signupEnabled }: { signupEnabled: boolean }) {
+  const { brand, ready } = useBrand();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -87,13 +89,14 @@ export function LoginForm({ signupEnabled }: { signupEnabled: boolean }) {
         </Button>
       </form>
 
-      {signupEnabled && (
-        <p className="text-center text-sm text-muted-foreground">
-          Don&apos;t have an account?{" "}
-          <Link href="/auth/signup" className="text-primary underline-offset-4 hover:underline">
-            Sign up
-          </Link>
-        </p>
+      {/* YourVoiceOS: a white-label customer can close sign-up on their address. */}
+      {signupEnabled && ready && brand?.allow_signup !== false && (
+        <div className="space-y-3 text-center">
+          <p className="text-sm text-muted-foreground">Don&apos;t have an account?</p>
+          <Button asChild variant="outline" className="w-full">
+            <Link href="/auth/signup">Sign up</Link>
+          </Button>
+        </div>
       )}
     </AuthShell>
   );

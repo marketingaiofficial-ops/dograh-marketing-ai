@@ -24,6 +24,7 @@ from loguru import logger
 
 from api.constants import BACKEND_API_ENDPOINT, PUBLIC_BASE_URL, UI_APP_URL
 from api.db.yvos_client import yvos_db
+from api.services.yvos import brand_signup
 
 _HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 _DOMAIN = re.compile(
@@ -43,6 +44,7 @@ FIELDS = (
     "privacy_url",
     "terms_url",
     "hide_powered_by",
+    "allow_signup",
 )
 # What anyone may see on the sign-in page of a custom domain.
 PUBLIC_FIELDS = (
@@ -52,6 +54,7 @@ PUBLIC_FIELDS = (
     "privacy_url",
     "terms_url",
     "hide_powered_by",
+    "allow_signup",
 )
 
 
@@ -113,6 +116,7 @@ def clean_branding(data: dict[str, Any]) -> dict[str, Any]:
         if link:
             out[field] = link
     out["hide_powered_by"] = bool(data.get("hide_powered_by"))
+    out["allow_signup"] = bool(data.get("allow_signup", True))
     return out
 
 
@@ -153,19 +157,44 @@ async def get_branding(organization_id: int) -> dict[str, Any]:
     return branding
 
 
+async def _settings_in_force(organization_id: int):
+    """Whose brand this workspace wears: its own, or that of the white-label
+    customer on whose page it signed up. None for our own."""
+    settings = await yvos_db.get_org_settings(organization_id)
+    if settings is not None and settings.white_label_enabled:
+        return settings
+    owner_id = await brand_signup.brand_owner_of(organization_id)
+    if owner_id is None:
+        return None
+    settings = await yvos_db.get_org_settings(owner_id)
+    return settings if settings and settings.white_label_enabled else None
+
+
+async def shown_branding(organization_id: int) -> dict[str, Any]:
+    """For the dashboard of this workspace. ``inherited``: the brand of the
+    white-label customer it signed up with, which it cannot change."""
+    settings = await _settings_in_force(organization_id)
+    if settings is None or settings.organization_id == organization_id:
+        return await get_branding(organization_id)
+    saved = settings.branding or {}
+    return {
+        **{k: saved[k] for k in FIELDS if saved.get(k) is not None},
+        "white_label_enabled": False,
+        "inherited": True,
+    }
+
+
 async def email_brand(organization_id: int | None) -> dict[str, Any] | None:
     """The brand for emails about this workspace, or None for our own. Never
     raises: an email in our name is better than no email."""
     if organization_id is None:
         return None
     try:
-        settings = await yvos_db.get_org_settings(organization_id)
+        settings = await _settings_in_force(organization_id)
     except Exception as exc:  # noqa: BLE001
         logger.warning("Brand for workspace {} not loaded: {}", organization_id, exc)
         return None
-    if settings is None or not settings.white_label_enabled:
-        return None
-    if not (settings.branding or {}).get("brand_name"):
+    if settings is None or not (settings.branding or {}).get("brand_name"):
         return None
     brand = dict(settings.branding)
     domain = settings.custom_domain

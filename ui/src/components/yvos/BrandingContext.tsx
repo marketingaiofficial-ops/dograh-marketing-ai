@@ -54,7 +54,8 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
             if (user) {
                 // Only when a platform admin turned white-label on.
                 const mine = await getBrandingApiV1YvosBrandingGet();
-                if (!mine.error && mine.data?.white_label_enabled) return mine.data;
+                // Or it signed up with a white-label customer and keeps that brand.
+                if (!mine.error && (mine.data?.white_label_enabled || mine.data?.inherited)) return mine.data;
             }
             // The brand of the domain this page is open on, also for a member
             // of a workspace without its own. Nothing on our own address.

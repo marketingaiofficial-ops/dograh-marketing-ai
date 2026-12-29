@@ -577,6 +577,42 @@ class YvosClient:
             )
             return [(inv, name) for inv, name in rows], int(total or 0)
 
+    async def accounts_with_owner(self, ids: list[int]) -> list[dict[str, Any]]:
+        """These workspaces with their owner, newest first, without deleted ones."""
+        async with _session() as s:
+            owner = (
+                select(func.min(UserModel.email))
+                .join(org_users, org_users.c.user_id == UserModel.id)
+                .where(
+                    org_users.c.organization_id == OrganizationModel.id,
+                    org_users.c.role == "owner",
+                )
+                .correlate(OrganizationModel)
+                .scalar_subquery()
+            )
+            rows = await s.execute(
+                select(
+                    OrganizationModel.id,
+                    OrganizationModel.name,
+                    owner,
+                    OrganizationModel.created_at,
+                )
+                .where(
+                    OrganizationModel.id.in_(ids),
+                    OrganizationModel.deleted_at.is_(None),
+                )
+                .order_by(OrganizationModel.id.desc())
+            )
+            return [
+                {
+                    "organization_id": org_id,
+                    "name": name,
+                    "owner_email": email,
+                    "created_at": created,
+                }
+                for org_id, name, email, created in rows
+            ]
+
     async def white_label_customers(self) -> dict[int, dict[str, Any]]:
         """Saved brand and invoice totals of each workspace with white label on."""
         async with _session() as s:

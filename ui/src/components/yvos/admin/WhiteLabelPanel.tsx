@@ -270,6 +270,7 @@ function CustomersTable({ customers, saving, onRemove }: {
                             <CustomerLink customer={c} />
                             {c.suspended && <Badge variant="destructive" className="ml-2">Suspended</Badge>}
                             <div className="text-xs text-muted-foreground">#{c.organization_id} · {c.members} member{c.members === 1 ? '' : 's'}</div>
+                            {!!c.signups && <div className="text-xs text-muted-foreground">{c.signups} sign-up{c.signups === 1 ? '' : 's'} on their page</div>}
                         </TableCell>
                         <TableCell>
                             {c.brand_name || c.logo_url ? (
