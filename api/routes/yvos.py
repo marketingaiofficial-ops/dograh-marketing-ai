@@ -9,22 +9,27 @@ webhook (HMAC signature).
 
 from __future__ import annotations
 
+import csv
+import io
 import json
 import os
 from datetime import UTC, date, datetime, time, timedelta
+from decimal import Decimal
 from functools import lru_cache
 from importlib import resources
-from typing import Annotated, Literal
+from typing import Annotated, Iterable, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, StreamingResponse
 
+from api.db import db_client
 from api.db.models import UserModel
 from api.db.yvos_access_client import yvos_access_db
 from api.db.yvos_client import yvos_db
 from api.enums import WORKFLOW_RUN_MODES_BY_CHANNEL
 from api.routes.yvos_admin_access import router as admin_access_router
+from api.routes.yvos_audit import MAX_EXPORT_ROWS, _cell
 from api.schemas.yvos import (
     AdjustIn,
     BillingAccountOut,
@@ -33,6 +38,7 @@ from api.schemas.yvos import (
     BrandingOut,
     ChangePlanIn,
     CustomerOut,
+    CustomerTermsIn,
     EnableBillingIn,
     InvoiceOut,
     LedgerEntryOut,
@@ -77,6 +83,7 @@ from api.services.yvos import (
     account_emails,
     billing,
     branding,
+    call_limits,
     config,
     costs,
     data_deletion,
@@ -84,6 +91,7 @@ from api.services.yvos import (
     platform_keys,
     suspension,
 )
+from api.services.yvos.audit import record_platform_export
 from api.services.yvos.invoices import render_invoice_html
 
 router = APIRouter(prefix="/yvos", tags=["yourvoiceos"])
@@ -151,7 +159,7 @@ async def _account_out(
     account = await yvos_db.get_billing_account(organization_id)
     if account is None:
         return BillingAccountOut(enabled=False)
-    plan = await yvos_db.get_plan(account.plan_id)
+    plan = billing.customer_plan(await yvos_db.get_plan(account.plan_id), account)
     usage = await yvos_db.usage_summary(organization_id, month or _month_start())
     return BillingAccountOut(
         enabled=True,
@@ -516,6 +524,31 @@ async def admin_change_plan(
     return await _account_out(organization_id)
 
 
+@admin_router.put(
+    "/customers/{organization_id}/terms", response_model=WorkspaceDetailOut
+)
+async def admin_set_customer_terms(
+    organization_id: int,
+    body: CustomerTermsIn,
+    _user: UserModel = Depends(get_superuser),
+) -> WorkspaceDetailOut:
+    """This customer's own price per minute and number of calls at once."""
+    organization = await db_client.get_organization_by_id(organization_id)
+    if organization is None:
+        raise HTTPException(status_code=404, detail="Workspace not found.")
+    account = await yvos_db.get_billing_account(organization_id)
+    if account is None and body.own_price_paise is not None:
+        raise HTTPException(
+            status_code=409, detail="Turn on billing first, then set a price."
+        )
+    if account is not None:
+        await yvos_db.update_billing_account(
+            organization_id, own_price_paise=body.own_price_paise
+        )
+    await call_limits.set_limit(organization_id, body.call_limit)
+    return await _workspace_detail_out(organization_id)
+
+
 @admin_router.post(
     "/customers/{organization_id}/adjust", response_model=BillingAccountOut
 )
@@ -640,19 +673,14 @@ async def admin_users(
     return PlatformUserPage(users=[PlatformUserOut(**u) for u in users], total=total)
 
 
-@admin_router.get("/calls", response_model=PlatformCallPage)
-async def admin_calls(
-    limit: int = Query(50, ge=1, le=200),
-    offset: int = Query(0, ge=0),
+def _call_filters(
     organization_id: int | None = Query(None, description="Only this customer"),
     channel: Literal["telephony", "web", "chat"] | None = Query(None),
     search: str | None = Query(None, max_length=100),
     start: date | None = Query(None, description="First day, YYYY-MM-DD"),
     end: date | None = Query(None, description="Last day, YYYY-MM-DD"),
     timezone: str = Query("UTC", description="IANA time zone for days and months"),
-    _user: UserModel = Depends(get_superuser),
-) -> PlatformCallPage:
-    """Every call and chat on the platform, newest first."""
+) -> dict:
     tz = _zone(timezone)
     if start and end and end < start:
         raise HTTPException(status_code=400, detail="End date is before start date.")
@@ -661,16 +689,150 @@ async def admin_calls(
         until = datetime.combine(end + timedelta(days=1), time.min, tz) if end else None
     except OverflowError:
         raise HTTPException(status_code=400, detail="That date is out of range.")
-    calls, total = await yvos_db.list_platform_calls(
-        limit,
-        offset,
-        organization_id=organization_id,
-        modes=WORKFLOW_RUN_MODES_BY_CHANNEL[channel] if channel else None,
-        search=search,
-        since=since,
-        until=until,
-    )
+    return {
+        "organization_id": organization_id,
+        "modes": WORKFLOW_RUN_MODES_BY_CHANNEL[channel] if channel else None,
+        "search": search,
+        "since": since,
+        "until": until,
+    }
+
+
+@admin_router.get("/calls", response_model=PlatformCallPage)
+async def admin_calls(
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+    filters: dict = Depends(_call_filters),
+    _user: UserModel = Depends(get_superuser),
+) -> PlatformCallPage:
+    """Every call and chat on the platform, newest first."""
+    calls, total = await yvos_db.list_platform_calls(limit, offset, **filters)
     return PlatformCallPage(calls=[PlatformCallOut(**c) for c in calls], total=total)
+
+
+def _csv(name: str, header: list[str], rows: Iterable[Iterable]) -> StreamingResponse:
+    out = io.StringIO()
+    out.write("\ufeff")  # So Excel reads names in Indian languages correctly.
+    writer = csv.writer(out)
+    writer.writerow(header)
+    writer.writerows(
+        # Numbers stay numbers, so a negative balance can be added up.
+        [_cell(v) if isinstance(v, str) else v for v in row]
+        for row in rows
+    )
+    return StreamingResponse(
+        iter([out.getvalue()]),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="{name}.csv"',
+            "Cache-Control": "no-store",
+        },
+    )
+
+
+def _amount(paise: int | None) -> Decimal | None:
+    return None if paise is None else Decimal(paise).scaleb(-2)
+
+
+def _local(at: datetime | None, zone: ZoneInfo) -> str:
+    return at.astimezone(zone).strftime("%Y-%m-%d %H:%M:%S") if at else ""
+
+
+@admin_router.get("/calls.csv", response_class=StreamingResponse)
+async def admin_calls_csv(
+    filters: dict = Depends(_call_filters),
+    timezone: str = Query("UTC", description="IANA time zone for days and months"),
+    user: UserModel = Depends(get_superuser),
+) -> StreamingResponse:
+    """The filtered calls as a spreadsheet file, newest first."""
+    calls, _ = await yvos_db.list_platform_calls(MAX_EXPORT_ROWS, 0, **filters)
+    await record_platform_export(user, "Calls", len(calls))
+    zone = _zone(timezone)
+    return _csv(
+        "calls",
+        [
+            "Call ID",
+            "Date & time",
+            "Customer",
+            "Agent",
+            "Channel",
+            "Direction",
+            "Phone number",
+            "Seconds",
+            "Outcome",
+            "Charged (INR)",
+        ],
+        (
+            (
+                c["id"],
+                _local(c["created_at"], zone),
+                c["organization_name"] or c["organization_id"],
+                c["agent"],
+                c["mode"],
+                c["call_type"],
+                c["phone_number"],
+                c["seconds"],
+                c["outcome"],
+                _amount(c["charged_paise"]),
+            )
+            for c in calls
+        ),
+    )
+
+
+@admin_router.get("/customers.csv", response_class=StreamingResponse)
+async def admin_customers_csv(
+    timezone: str = Query("UTC", description="IANA time zone for days and months"),
+    user: UserModel = Depends(get_superuser),
+) -> StreamingResponse:
+    """Every customer with this month's use, as a spreadsheet file."""
+    customers = await admin_list_customers(timezone, user)
+    await record_platform_export(user, "Customers", len(customers))
+    zone = _zone(timezone)
+
+    def status(c: CustomerOut) -> str:
+        if c.deleted:
+            return "Deleted"
+        if c.suspended:
+            return "Suspended"
+        return "Paused: wallet empty" if c.paused else "Active"
+
+    return _csv(
+        "customers",
+        [
+            "ID",
+            "Workspace",
+            "Owner",
+            "Since",
+            "Status",
+            "Members",
+            "Plan",
+            "Own price per minute (INR)",
+            "Balance (INR)",
+            "Calls this month",
+            "Minutes this month",
+            "Charged this month (INR)",
+            "Last call",
+        ],
+        (
+            (
+                c.organization_id,
+                c.name,
+                c.owner_email,
+                _local(c.created_at, zone),
+                status(c),
+                c.members,
+                c.plan_name,
+                _amount(c.own_price_paise),
+                _amount(c.balance_paise),
+                c.calls_this_period,
+                round(c.seconds_this_period / 60, 1),
+                _amount(c.spent_paise_this_period),
+                _local(c.last_call_at, zone),
+            )
+            for c in customers
+        ),
+    )
 
 
 @admin_router.post("/users/{user_id}/login-as", response_model=LoginAsOut)
@@ -707,8 +869,12 @@ async def _workspace_detail_out(
     invited = (await yvos_access_db.invited_owners(organization_id)).get(
         organization_id, (None, None)
     )
+    account = await yvos_db.get_billing_account(organization_id)
     return WorkspaceDetailOut(
         **detail,
+        own_price_paise=account.own_price_paise if account else None,
+        call_limit=await call_limits.get(organization_id),
+        default_call_limit=call_limits.DEFAULT,
         invited_owner_email=None if has_owner else invited[0],
         owner_invite_expires_at=None if has_owner else invited[1],
         live_calls=await _live_calls(organization_id),

@@ -2,11 +2,12 @@
 
 // YourVoiceOS (fork add-on): every call and chat on the platform.
 
-import { RefreshCw } from 'lucide-react';
+import { Download, RefreshCw } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { toast } from 'sonner';
 
-import { adminCallsApiV1YvosAdminCallsGet, adminListCustomersApiV1YvosAdminCustomersGet } from '@/client/sdk.gen';
+import { adminCallsApiV1YvosAdminCallsGet, adminCallsCsvApiV1YvosAdminCallsCsvGet, adminListCustomersApiV1YvosAdminCustomersGet } from '@/client/sdk.gen';
 import type { CustomerOut, PlatformCallOut } from '@/client/types.gen';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -14,6 +15,7 @@ import { Input } from '@/components/ui/input';
 import { AdminCallsTable } from '@/components/yvos/admin/AdminCallsTable';
 import { AdminPage } from '@/components/yvos/admin/AdminShell';
 import { Pager } from '@/components/yvos/admin/Pager';
+import { saveBlob } from '@/components/yvos/format';
 import { detailFromError } from '@/lib/apiError';
 import { getLocalTimezone } from '@/lib/dateTime';
 
@@ -22,6 +24,15 @@ const SELECT = 'h-9 min-w-0 max-w-full rounded-md border border-input bg-backgro
 
 type Channel = 'telephony' | 'web' | 'chat';
 type Filters = { customer: string; channel: Channel | ''; start: string; end: string; search: string };
+
+const toQuery = (f: Filters) => ({
+    timezone: getLocalTimezone(),
+    ...(f.customer ? { organization_id: Number(f.customer) } : {}),
+    ...(f.channel ? { channel: f.channel } : {}),
+    ...(f.search ? { search: f.search } : {}),
+    ...(f.start ? { start: f.start } : {}),
+    ...(f.end ? { end: f.end } : {}),
+});
 
 export default function AdminCallsPage() {
     return (
@@ -41,22 +52,14 @@ function AdminCalls() {
     const [total, setTotal] = useState(0);
     const [error, setError] = useState<string | null>(null);
     const [loading, setLoading] = useState(true);
+    const [downloading, setDownloading] = useState(false);
     const latest = useRef(0);
 
     const load = useCallback(async () => {
         const turn = ++latest.current;
         setLoading(true);
         const res = await adminCallsApiV1YvosAdminCallsGet({
-            query: {
-                limit: PAGE,
-                offset,
-                timezone: getLocalTimezone(),
-                ...(filters.customer ? { organization_id: Number(filters.customer) } : {}),
-                ...(filters.channel ? { channel: filters.channel } : {}),
-                ...(filters.search ? { search: filters.search } : {}),
-                ...(filters.start ? { start: filters.start } : {}),
-                ...(filters.end ? { end: filters.end } : {}),
-            },
+            query: { limit: PAGE, offset, ...toQuery(filters) },
         });
         // A slower answer to an older filter must not replace the newer one.
         if (turn !== latest.current) return;
@@ -77,6 +80,14 @@ function AdminCalls() {
         void adminListCustomersApiV1YvosAdminCustomersGet().then((res) => setCustomers(res.data ?? []));
     }, []);
 
+    const download = async () => {
+        setDownloading(true);
+        const res = await adminCallsCsvApiV1YvosAdminCallsCsvGet({ query: toQuery(filters), parseAs: 'blob' });
+        setDownloading(false);
+        if (res.error || !res.data) toast.error(detailFromError(res.error, 'Could not download the calls.'));
+        else saveBlob(res.data as unknown as Blob, 'calls.csv');
+    };
+
     const change = (part: Partial<Filters>) => {
         setOffset(0);
         setFilters((f) => ({ ...f, ...part }));
@@ -88,9 +99,12 @@ function AdminCalls() {
             title="Calls"
             description="Every call and chat of every customer, newest first."
             actions={
-                <Button variant="outline" size="icon" aria-label="Refresh" onClick={() => void load()}>
-                    <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-                </Button>
+                <div className="flex gap-2">
+                    <Button variant="outline" disabled={downloading || total === 0} onClick={() => void download()}><Download className="mr-1 h-4 w-4" />Download CSV</Button>
+                    <Button variant="outline" size="icon" aria-label="Refresh" onClick={() => void load()}>
+                        <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+                    </Button>
+                </div>
             }
         >
             <div className="mb-4 flex flex-wrap items-center gap-2">

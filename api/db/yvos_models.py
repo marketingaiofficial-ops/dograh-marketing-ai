@@ -105,6 +105,8 @@ class YvosBillingAccountModel(Base):
         Integer, ForeignKey("organizations.id", ondelete="CASCADE"), primary_key=True
     )
     plan_id = Column(Integer, ForeignKey("yvos_billing_plans.id"), nullable=False)
+    # A price agreed with this customer; the plan's price when empty.
+    own_price_paise = Column(Integer, nullable=True)
     balance_paise = Column(BigInteger, nullable=False, default=0)
     low_balance_paise = Column(BigInteger, nullable=False, default=10000)
     paused = Column(Boolean, nullable=False, default=False)

@@ -157,6 +157,22 @@ async def _write(
     )
 
 
+async def record_platform_export(user, what: str, rows: int) -> None:
+    """A platform admin downloaded a list; shown in their own workspace's log."""
+    if not enabled() or not user.selected_organization_id:
+        return
+    await _quietly(
+        _write(
+            Actor(user.id, user.email, None, "platform_admin"),
+            user.selected_organization_id,
+            "platform",
+            "exported",
+            name=f"{what} ({rows} rows)",
+        ),
+        "log an export",
+    )
+
+
 async def record_export(user, organization_id: int, filters: dict, rows: int) -> None:
     """A download of the audit log itself, listed under Exports."""
     await yvos_audit_db.add(

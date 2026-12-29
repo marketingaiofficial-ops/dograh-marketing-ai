@@ -24,6 +24,7 @@ import hashlib
 import hmac
 import math
 from datetime import UTC, datetime
+from types import SimpleNamespace
 from typing import Any
 
 import httpx
@@ -59,6 +60,22 @@ def compute_charge(duration_seconds: float | None, plan) -> tuple[int, int]:
     billed = int(math.ceil(float(duration_seconds) / increment) * increment)
     amount = int(math.ceil(billed * int(plan.price_per_minute_paise) / 60))
     return billed, amount
+
+
+def customer_plan(plan, account):
+    """The plan as this customer pays it: with their own price, if they have one."""
+    own = getattr(account, "own_price_paise", None)
+    if plan is None or own is None:
+        return plan
+    return SimpleNamespace(
+        id=plan.id,
+        name=plan.name,
+        description=plan.description,
+        price_per_minute_paise=own,
+        billing_increment_seconds=plan.billing_increment_seconds,
+        is_default=plan.is_default,
+        is_active=plan.is_active,
+    )
 
 
 def split_gst(taxable_paise: int, buyer_state: str | None) -> dict[str, int]:
@@ -261,7 +278,7 @@ async def charge_run(
             return False
         accounts_by_org[org_id] = account
         if plan is None:
-            plan = await yvos_db.get_plan(account.plan_id)
+            plan = customer_plan(await yvos_db.get_plan(account.plan_id), account)
             plans_by_org[org_id] = plan
     billed, amount = compute_charge(_duration_seconds(run["usage_info"]), plan)
     cost_paise, cost_detail = provider_cost(run, account, rates)

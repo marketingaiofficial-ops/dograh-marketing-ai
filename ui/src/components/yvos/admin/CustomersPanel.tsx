@@ -6,7 +6,7 @@
  * add or remove credit, manage per-minute plans.
  */
 
-import { Plus, RefreshCw } from "lucide-react";
+import { Download, Plus, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -15,6 +15,7 @@ import {
     adminAdjustBalanceApiV1YvosAdminCustomersOrganizationIdAdjustPost,
     adminChangePlanApiV1YvosAdminCustomersOrganizationIdPlanPut,
     adminCreatePlanApiV1YvosAdminPlansPost,
+    adminCustomersCsvApiV1YvosAdminCustomersCsvGet,
     adminEnableBillingApiV1YvosAdminCustomersOrganizationIdBillingPost,
     adminListCustomersApiV1YvosAdminCustomersGet,
     adminListPlansApiV1YvosAdminPlansGet,
@@ -31,7 +32,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { minutesFromSeconds, perMinute, rupees } from "@/components/yvos/format";
+import { minutesFromSeconds, perMinute, rupees, saveBlob } from "@/components/yvos/format";
 import { detailFromError } from "@/lib/apiError";
 import { useAuth } from "@/lib/auth";
 import { getLocalTimezone } from "@/lib/dateTime";
@@ -116,10 +117,17 @@ export function CustomersPanel({ showPlans = true, detailHref, initialFilter }: 
         await load();
     };
 
+    const download = async () => {
+        const res = await adminCustomersCsvApiV1YvosAdminCustomersCsvGet({ query: { timezone: getLocalTimezone() }, parseAs: "blob" });
+        if (res.error || !res.data) toast.error(detailFromError(res.error, "Could not download the list."));
+        else saveBlob(res.data as unknown as Blob, "customers.csv");
+    };
+
     return (
         <>
             <div className="mb-4 flex flex-wrap justify-end gap-2">
                 {!showPlans && <Button onClick={() => setAdding(true)}><Plus className="mr-1 h-4 w-4" />Add customer</Button>}
+                {!showPlans && <Button variant="outline" onClick={() => void download()}><Download className="mr-1 h-4 w-4" />Download CSV</Button>}
                 <Button variant="outline" onClick={() => void sweep()}>Charge finished calls now</Button>
                 <Button variant="outline" size="icon" aria-label="Refresh" onClick={() => void load()}>
                     <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
@@ -187,6 +195,7 @@ export function CustomersPanel({ showPlans = true, detailHref, initialFilter }: 
                                             )}</TableCell>
                                             <TableCell className="text-sm">
                                                 {c.billing_enabled ? (c.plan_name ?? "-") : <Badge variant="secondary">Billing off</Badge>}
+                                                {c.billing_enabled && c.own_price_paise != null && <div className="text-xs text-muted-foreground">own price {perMinute(c.own_price_paise)}</div>}
                                             </TableCell>
                                             <TableCell className="text-right">
                                                 {c.billing_enabled ? rupees(c.balance_paise) : "-"}

@@ -47,6 +47,7 @@ class BillingAccountOut(BaseModel):
     balance_paise: int | None = None
     low_balance_paise: int | None = None
     paused: bool = False
+    # With the customer's own price in it, if they have one.
     plan: PlanOut | None = None
     billing_name: str | None = None
     billing_email: str | None = None
@@ -126,6 +127,8 @@ class CustomerOut(BaseModel):
     billing_enabled: bool = False
     plan_id: int | None = None
     plan_name: str | None = None
+    # Agreed with this customer; None means the plan's price.
+    own_price_paise: int | None = None
     balance_paise: int | None = None
     paused: bool = False
     low_balance: bool = False
@@ -142,6 +145,14 @@ class CustomerOut(BaseModel):
 class EnableBillingIn(BaseModel):
     plan_id: int | None = None
     opening_credit_paise: int | None = Field(default=None, ge=0)
+
+
+class CustomerTermsIn(BaseModel):
+    """What was agreed with one customer. None means the usual: the plan's
+    price, or the platform's normal number of calls at once."""
+
+    own_price_paise: int | None = Field(ge=0, le=10_000_000)
+    call_limit: int | None = Field(ge=1, le=1000)
 
 
 class ChangePlanIn(BaseModel):
@@ -289,6 +300,10 @@ class WorkspaceDetailOut(BaseModel):
     # Set while the owner has been invited but has not joined yet.
     invited_owner_email: str | None = None
     owner_invite_expires_at: datetime | None = None
+    # Agreed with this customer; None means the usual price or limit.
+    own_price_paise: int | None = None
+    call_limit: int | None = None
+    default_call_limit: int
     members: list[WorkspaceMemberOut]
     agents: int
     api_keys: int

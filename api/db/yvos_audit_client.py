@@ -330,6 +330,29 @@ class YvosAuditClient:
         return Snapshot(str(item_id), name, {}) if name else None
 
     @staticmethod
+    async def _customer_terms(s, organization_id, item_id) -> Snapshot | None:
+        """The price and call limit agreed with one customer."""
+        from api.services.yvos import call_limits
+
+        organization = await s.get(m.OrganizationModel, organization_id)
+        if organization is None:
+            return None
+        account = await s.get(
+            YvosBillingAccountModel, organization_id, populate_existing=True
+        )
+        price = account.own_price_paise if account else None
+        return Snapshot(
+            str(organization_id),
+            organization.name,
+            {
+                "own_price_per_minute": None
+                if price is None
+                else f"₹{price / 100:.2f}",
+                "calls_at_once": await call_limits.get(organization_id),
+            },
+        )
+
+    @staticmethod
     async def _platform_user(s, organization_id, item_id) -> Snapshot | None:
         """A person's access to the platform, for platform admin routes."""
         user = await s.get(m.UserModel, int(item_id))
