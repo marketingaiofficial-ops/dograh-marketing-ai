@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useOffersModelAccount } from "@/components/yvos/ModelAccountOffer";
 import { cn } from "@/lib/utils";
 
 import { compatibleConnections, configurationForMode, configurationMode, dograhConfiguration, resetDependentFields, selectionForConnection } from "./configuration";
@@ -45,10 +46,11 @@ function listNames(names: string[]): string | undefined {
     return names.length > 3 ? `${names.slice(0, 3).join(", ")} and ${names.length - 3} more` : names.join(", ");
 }
 
-function ModeChoice({ value, onChange }: { value: ConfigurationEditorMode; onChange: (value: string) => void }) {
+function ModeChoice({ value, onChange, managed }: { value: ConfigurationEditorMode; onChange: (value: string) => void; managed: boolean }) {
     const id = useId();
-    return <RadioGroupPrimitive.Root aria-label="Mode" value={value} onValueChange={onChange} className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-        {MODES.map(option => <RadioGroupPrimitive.Item key={option.value} value={option.value} aria-labelledby={`${id}-${option.value}`} aria-describedby={`${id}-${option.value}-description`}
+    const modes = MODES.filter(option => managed || option.value !== "dograh");
+    return <RadioGroupPrimitive.Root aria-label="Mode" value={value} onValueChange={onChange} className={cn("grid grid-cols-1 gap-2", managed ? "sm:grid-cols-3" : "sm:grid-cols-2")}>
+        {modes.map(option => <RadioGroupPrimitive.Item key={option.value} value={option.value} aria-labelledby={`${id}-${option.value}`} aria-describedby={`${id}-${option.value}-description`}
             className="group flex items-start gap-3 rounded-lg border bg-card p-3 text-left outline-none transition-[color,border-color,box-shadow] hover:border-foreground/25 focus-visible:ring-[3px] focus-visible:ring-ring/50 data-[state=checked]:border-primary data-[state=checked]:ring-1 data-[state=checked]:ring-primary">
             <span className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border border-input group-data-[state=checked]:border-primary">
                 <RadioGroupPrimitive.Indicator className="size-2 rounded-full bg-primary" />
@@ -88,6 +90,7 @@ export function ConfigurationFields({ configuration, catalog, connections, onCha
     fields?: string[];
 }) {
     const compact = density === "compact";
+    const offersModelAccount = useOffersModelAccount();
     const [unconfiguredMode, setUnconfiguredMode] = useState<ConfigurationEditorMode>("cascade");
     // The tab the user opened; until then, the mode's first service.
     const [activeRole, setActiveRole] = useState<ServiceRole | null>(null);
@@ -239,7 +242,7 @@ export function ConfigurationFields({ configuration, catalog, connections, onCha
     };
 
     return <div ref={root} className={compact ? "space-y-3" : "space-y-4"}>
-        <ModeChoice value={mode} onChange={changeMode} />
+        <ModeChoice value={mode} onChange={changeMode} managed={offersModelAccount || mode === "dograh" || dograhConnections.length > 0} />
         {mode === "dograh" ? dograhPanel : <Tabs value={currentRole} onValueChange={value => setActiveRole(value as ServiceRole)} className="gap-0 overflow-hidden rounded-lg border bg-card">
             <TabsList aria-label="Services" className="flex h-auto w-full justify-start rounded-none border-b bg-transparent p-0">
                 {roles.map(role => {

@@ -30,6 +30,7 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table";
+import { useOffersModelAccount } from "@/components/yvos/ModelAccountOffer";
 import { YvosBillingSwitch } from "@/components/yvos/YvosBillingSwitch";
 import { useAccess } from "@/context/AccessContext";
 import { useAppConfig } from "@/context/AppConfigContext";
@@ -161,6 +162,7 @@ function DograhBillingPage() {
     const hasAppConfig = !configLoading && config !== null;
     const isOssMode = hasAppConfig && config.deploymentMode === "oss";
     const dograh = useDograhAccount(isOssMode);
+    const offersModelAccount = useOffersModelAccount();
     const checkingDograh = isOssMode && (dograh.isChecking || dograh.status === "loading");
     // The status describes the Dograh key the models run on. Billing belongs to
     // the account this workspace connected, which stays valid when that key is
@@ -305,6 +307,19 @@ function DograhBillingPage() {
 
     if (needsDograhConnection) {
         const reconnect = dograh.status === "invalid";
+        if (!reconnect && !offersModelAccount) {
+            return <PageLayout title="Billing" description="Balance, usage and invoices for this workspace." actions={refreshButton}>
+                <Card>
+                    <CardHeader>
+                        <CardTitle>No wallet yet</CardTitle>
+                        <CardDescription>There is nothing to pay here right now. When billing starts for this workspace, your balance, top-ups and invoices show up on this page.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <p className="text-sm text-muted-foreground">If you use your own provider keys, those providers bill you directly. <Link href="/provider-connections" className="underline">Manage provider keys</Link></p>
+                    </CardContent>
+                </Card>
+            </PageLayout>;
+        }
         return <PageLayout title="Billing" description={PAGE_DESCRIPTION} actions={refreshButton}>
             <Card>
                 <CardHeader>
