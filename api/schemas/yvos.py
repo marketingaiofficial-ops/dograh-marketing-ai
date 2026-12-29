@@ -126,9 +126,12 @@ class CustomerOut(BaseModel):
     plan_name: str | None = None
     balance_paise: int | None = None
     paused: bool = False
+    low_balance: bool = False
     suspended: bool = False
     white_label: bool = False
     calls_this_period: int = 0
+    # Real call time, billed or not.
+    seconds_this_period: int = 0
     billed_seconds_this_period: int = 0
     spent_paise_this_period: int = 0
     last_call_at: datetime | None = None
@@ -179,7 +182,7 @@ class PeriodCalls(BaseModel):
 
 
 class DailyCalls(BaseModel):
-    day: str  # YYYY-MM-DD (UTC)
+    day: str  # YYYY-MM-DD in the asked time zone
     calls: int
     seconds: int
 
@@ -239,6 +242,30 @@ class WorkspaceMemberOut(BaseModel):
     user_id: int
     email: str | None = None
     role: str | None = None
+    is_superuser: bool = False
+
+
+class PlatformCallOut(BaseModel):
+    id: int
+    workflow_id: int
+    agent: str | None = None
+    organization_id: int | None = None
+    organization_name: str | None = None
+    mode: str | None = None
+    call_type: str | None = None
+    is_completed: bool = False
+    seconds: int = 0
+    phone_number: str | None = None
+    outcome: str | None = None
+    recording_url: str | None = None
+    transcript_url: str | None = None
+    created_at: datetime | None = None
+    charged_paise: int | None = None
+
+
+class PlatformCallPage(BaseModel):
+    calls: list[PlatformCallOut]
+    total: int
 
 
 class WorkspaceCallOut(BaseModel):

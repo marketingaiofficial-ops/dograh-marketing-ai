@@ -718,3 +718,215 @@ async def test_admin_can_log_in_as_a_user(db_session, monkeypatch):
         assert (
             await c.post(f"/api/v1/yvos/admin/users/{admin.id}/login-as")
         ).status_code == 403
+
+
+# ---------------------------------------------------------------------- #
+# admin panel: calls list, Indian days, deleted workspaces
+# ---------------------------------------------------------------------- #
+async def _set_run(run_id: int, **fields):
+    from sqlalchemy import update
+
+    from api.db.models import WorkflowRunModel
+    from api.db.yvos_client import _session
+
+    async with _session() as s:
+        await s.execute(
+            update(WorkflowRunModel)
+            .where(WorkflowRunModel.id == run_id)
+            .values(**fields)
+        )
+        await s.commit()
+
+
+async def test_admin_calls_name_the_workspace_that_owns_the_agent(db_session):
+    admin, _ = await _make_user(db_session, "ac_admin", superuser=True)
+    user, org = await _make_user(db_session, "ac_cust")
+    _, phone = await _completed_run(db_session, user, org, 95)
+    _, chat = await _completed_run(db_session, user, org, 5, mode="textchat")
+    phone_id = phone.id
+    chat_id = chat.id
+    await _set_run(phone_id, initial_context={"called_number": "+91981_555"})
+    # The person who built the agent now has another workspace open.
+    other, _ = await db_session.get_or_create_organization_by_provider_id(
+        "ac_other_org", user.id
+    )
+    await db_session.update_user_selected_organization(user.id, other.id)
+
+    url = "/api/v1/yvos/admin/calls"
+    async with _client(user) as client:
+        assert (await client.get(url)).status_code == 403
+    async with _client(admin, superuser=True) as client:
+
+        async def ids(**params):
+            r = await client.get(url, params=params)
+            assert r.status_code == 200, r.text
+            return [c["id"] for c in r.json()["calls"]]
+
+        mine = {"organization_id": org.id}
+        r = await client.get(url, params=mine)
+        assert r.json()["total"] == 2
+        row = next(c for c in r.json()["calls"] if c["id"] == phone_id)
+        assert row["organization_id"] == org.id
+        assert row["seconds"] == 95 and row["phone_number"] == "+91981_555"
+        assert await ids(organization_id=other.id) == []
+        assert await ids(**mine, channel="chat") == [chat_id]
+        assert chat_id not in await ids(**mine, channel="web")
+        assert await ids(**mine, search="981_5") == [phone_id]
+        # % and _ are plain characters, not wildcards.
+        assert await ids(**mine, search="9_1_555") == []
+        assert await ids(**mine, search=f"#{chat_id}") == [chat_id]
+        assert await ids(**mine, search="99999999999999") == []
+        assert await ids(**mine, end="2020-01-01") == []
+        assert len(await ids(**mine, limit=1)) == 1
+        for bad in (
+            {"timezone": "Mars/Base"},
+            {"start": "2026-02-02", "end": "2026-02-01"},
+            {"end": "9999-12-31"},
+            {"channel": "fax"},
+        ):
+            r = await client.get(url, params=bad)
+            assert r.status_code in (400, 422), bad
+
+
+async def test_admin_overview_days_follow_the_asked_time_zone(db_session):
+    from datetime import datetime, timedelta
+    from zoneinfo import ZoneInfo
+
+    admin, _ = await _make_user(db_session, "tz_admin", superuser=True)
+    user, org = await _make_user(db_session, "tz_cust")
+    _, run = await _completed_run(db_session, user, org, 60)
+    india = ZoneInfo("Asia/Kolkata")
+    midnight = datetime.now(india).replace(hour=0, minute=0, second=0, microsecond=0)
+    # 00:30 yesterday in India is still the day before that in UTC.
+    moment = midnight - timedelta(days=1) + timedelta(minutes=30)
+    async with _client(admin, superuser=True) as client:
+
+        async def day_counts(tz):
+            r = await client.get("/api/v1/yvos/admin/overview", params={"timezone": tz})
+            assert r.status_code == 200, r.text
+            return {d["day"]: d["calls"] for d in r.json()["daily"]}
+
+        await _set_run(run.id, created_at=moment - timedelta(days=90))
+        india_before = await day_counts("Asia/Kolkata")
+        utc_before = await day_counts("UTC")
+        await _set_run(run.id, created_at=moment)
+        india_after = await day_counts("Asia/Kolkata")
+        utc_after = await day_counts("UTC")
+        india_day = moment.date().isoformat()
+        utc_day = moment.astimezone(ZoneInfo("UTC")).date().isoformat()
+        assert india_day != utc_day
+        assert india_after[india_day] == india_before[india_day] + 1
+        assert utc_after[utc_day] == utc_before[utc_day] + 1
+        for path in ("overview", "customers", f"customers/{org.id}", "profit"):
+            ok = await client.get(
+                f"/api/v1/yvos/admin/{path}", params={"timezone": "Asia/Kolkata"}
+            )
+            assert ok.status_code == 200, ok.text
+            bad = await client.get(
+                f"/api/v1/yvos/admin/{path}", params={"timezone": "nope"}
+            )
+            assert bad.status_code == 400
+
+
+async def test_admin_counts_leave_out_deleted_workspaces(db_session):
+    from datetime import UTC, datetime
+
+    from sqlalchemy import update
+
+    from api.db.models import OrganizationModel
+    from api.db.yvos_client import _session
+
+    admin, _ = await _make_user(db_session, "del_admin", superuser=True)
+    user, org = await _make_user(db_session, "del_cust")
+    plan = await yvos_db.save_plan(
+        None, name="Del", price_per_minute_paise=600, is_active=True
+    )
+    await billing.enable_billing(org.id, plan.id, 5000)
+    async with _client(admin, superuser=True) as client:
+        await client.post(
+            f"/api/v1/yvos/admin/customers/{org.id}/suspend", json={"reason": "x"}
+        )
+        before = (await client.get("/api/v1/yvos/admin/overview")).json()
+        async with _session() as s:
+            await s.execute(
+                update(OrganizationModel)
+                .where(OrganizationModel.id == org.id)
+                .values(deleted_at=datetime.now(UTC))
+            )
+            await s.commit()
+        after = (await client.get("/api/v1/yvos/admin/overview")).json()
+        for key in (
+            "workspaces",
+            "new_workspaces_this_month",
+            "suspended",
+            "billing_enabled",
+        ):
+            assert after[key] == before[key] - 1, key
+        assert after["wallet_total_paise"] == before["wallet_total_paise"] - 5000
+        rows = (await client.get("/api/v1/yvos/admin/customers")).json()
+        assert next(r for r in rows if r["organization_id"] == org.id)["deleted"]
+
+
+async def test_admin_workspace_detail_counts_only_what_is_in_use(db_session):
+    from sqlalchemy import update
+
+    from api.db.models import WorkflowModel
+    from api.db.yvos_client import _session
+
+    admin, _ = await _make_user(db_session, "use_admin", superuser=True)
+    user, org = await _make_user(db_session, "use_cust")
+    await db_session.add_user_to_organization(user.id, org.id, role="owner")
+    await _completed_run(db_session, user, org, 61)
+    async with _client(admin, superuser=True) as client:
+        path = f"/api/v1/yvos/admin/customers/{org.id}"
+        detail = (await client.get(path)).json()
+        assert detail["agents"] == 1
+        assert detail["members"][0]["is_superuser"] is False
+        rows = (await client.get("/api/v1/yvos/admin/customers")).json()
+        row = next(r for r in rows if r["organization_id"] == org.id)
+        # Billing is off, so nothing is billed, but the calls did happen.
+        assert row["seconds_this_period"] == 61
+        assert row["billed_seconds_this_period"] == 0
+        async with _session() as s:
+            await s.execute(
+                update(WorkflowModel)
+                .where(WorkflowModel.organization_id == org.id)
+                .values(status="archived")
+            )
+            await s.commit()
+        assert (await client.get(path)).json()["agents"] == 0
+
+
+async def test_default_plan_cannot_be_hidden(db_session):
+    admin, _ = await _make_user(db_session, "plan_admin", superuser=True)
+    body = {
+        "name": "P",
+        "price_per_minute_paise": 500,
+        "is_default": True,
+        "is_active": False,
+    }
+    async with _client(admin, superuser=True) as client:
+        r = await client.post("/api/v1/yvos/admin/plans", json=body)
+        assert r.status_code == 400 and "default" in r.json()["detail"].lower()
+
+
+async def test_admin_system_reports_worker_email_and_key_encryption(
+    db_session, monkeypatch
+):
+    from api.routes import yvos as routes
+
+    admin, _ = await _make_user(db_session, "sys_admin", superuser=True)
+
+    async def running():
+        return True
+
+    monkeypatch.setattr(routes, "_worker_running", running)
+    monkeypatch.setenv("SMTP_HOST", "smtp.example.com")
+    monkeypatch.setenv("SMTP_FROM", "a@example.com")
+    monkeypatch.delenv("YVOS_SECRETS_KEY", raising=False)
+    async with _client(admin, superuser=True) as client:
+        r = await client.get("/api/v1/yvos/admin/system")
+    checks = {c["name"]: c["ok"] for c in r.json()["checks"]}
+    assert checks["Background worker (billing, emails)"] is True
+    assert checks["Email sending"] is True
+    assert checks["Saved keys are encrypted"] is False

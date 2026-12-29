@@ -35,12 +35,25 @@ from api.db.yvos_models import (
     YvosPlatformConnectionModel,
     YvosProviderRateModel,
 )
+from api.enums import WorkflowStatus
 
 
 def _session():
     from api.db import db_client
 
     return db_client.async_session()
+
+
+def _like(value: str) -> str:
+    """A "contains" pattern where % and _ in the search mean themselves."""
+    escaped = value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return f"%{escaped}%"
+
+
+def _run_seconds():
+    return func.coalesce(
+        func.sum(WorkflowRunModel.usage_info["call_duration_seconds"].as_float()), 0
+    )
 
 
 class YvosClient:
@@ -561,7 +574,7 @@ class YvosClient:
                     select(
                         WorkflowModel.organization_id,
                         func.count(WorkflowRunModel.id),
-                        func.max(WorkflowRunModel.created_at),
+                        _run_seconds(),
                     )
                     .join(
                         WorkflowModel, WorkflowModel.id == WorkflowRunModel.workflow_id
@@ -571,7 +584,7 @@ class YvosClient:
                     .group_by(WorkflowModel.organization_id)
                 )
             ).all()
-            runs = {r[0]: (int(r[1]), r[2]) for r in run_rows}
+            runs = {r[0]: (int(r[1]), int(r[2] or 0)) for r in run_rows}
             last_rows = (
                 await s.execute(
                     select(
@@ -637,7 +650,13 @@ class YvosClient:
                         "paused": bool(acc.paused) if acc else False,
                         "suspended": org.id in suspended_ids,
                         "white_label": org.id in white_label_ids,
-                        "calls_this_period": runs.get(org.id, (0, None))[0],
+                        "low_balance": bool(
+                            acc
+                            and not acc.paused
+                            and acc.balance_paise <= acc.low_balance_paise
+                        ),
+                        "calls_this_period": runs.get(org.id, (0, 0))[0],
+                        "seconds_this_period": runs.get(org.id, (0, 0))[1],
                         "billed_seconds_this_period": spend.get(org.id, (0, 0))[0],
                         "spent_paise_this_period": spend.get(org.id, (0, 0))[1],
                         "last_call_at": last_call.get(org.id),
@@ -655,13 +674,12 @@ class YvosClient:
         month: datetime,
         days_back: datetime,
         exclude_modes: Iterable[str] = (),
+        tz_name: str = "UTC",
     ) -> dict[str, Any]:
-        """Platform-wide numbers for the admin overview."""
+        """Platform-wide numbers for the admin overview. Days are calendar
+        days in ``tz_name``; deleted workspaces are left out of the counts."""
         modes = list(exclude_modes)
-        duration = func.coalesce(
-            func.sum(WorkflowRunModel.usage_info["call_duration_seconds"].as_float()),
-            0,
-        )
+        duration = _run_seconds()
 
         def _calls(since: datetime):
             q = select(func.count(WorkflowRunModel.id), duration).where(
@@ -683,7 +701,8 @@ class YvosClient:
             )
             new_workspaces = await s.scalar(
                 select(func.count(OrganizationModel.id)).where(
-                    OrganizationModel.created_at >= month
+                    OrganizationModel.created_at >= month,
+                    OrganizationModel.deleted_at.is_(None),
                 )
             )
             calls = {}
@@ -691,7 +710,9 @@ class YvosClient:
                 count, secs = (await s.execute(_calls(since))).one()
                 calls[key] = {"calls": int(count or 0), "seconds": int(secs or 0)}
 
-            day = func.date_trunc("day", WorkflowRunModel.created_at)
+            day = func.date_trunc(
+                "day", func.timezone(tz_name, WorkflowRunModel.created_at)
+            )
             daily_q = (
                 select(day, func.count(WorkflowRunModel.id), duration)
                 .where(WorkflowRunModel.created_at >= days_back)
@@ -705,8 +726,17 @@ class YvosClient:
                 for r in (await s.execute(daily_q)).all()
             ]
 
+            live_orgs = select(OrganizationModel.id).where(
+                OrganizationModel.deleted_at.is_(None)
+            )
             accounts = list(
-                (await s.execute(select(YvosBillingAccountModel))).scalars()
+                (
+                    await s.execute(
+                        select(YvosBillingAccountModel).where(
+                            YvosBillingAccountModel.organization_id.in_(live_orgs)
+                        )
+                    )
+                ).scalars()
             )
             topups = await s.scalar(
                 select(
@@ -731,7 +761,8 @@ class YvosClient:
             )
             suspended = await s.scalar(
                 select(func.count(YvosOrgSettingsModel.organization_id)).where(
-                    YvosOrgSettingsModel.suspended_at.is_not(None)
+                    YvosOrgSettingsModel.suspended_at.is_not(None),
+                    YvosOrgSettingsModel.organization_id.in_(live_orgs),
                 )
             )
             return {
@@ -766,8 +797,7 @@ class YvosClient:
         async with _session() as s:
             q = select(UserModel)
             if search:
-                like = f"%{search.strip()}%"
-                q = q.where(UserModel.email.ilike(like))
+                q = q.where(UserModel.email.ilike(_like(search.strip()), escape="\\"))
             if organization_id is not None or role:
                 member = select(org_users.c.user_id)
                 if organization_id is not None:
@@ -828,10 +858,20 @@ class YvosClient:
             if org is None:
                 return None
             members = [
-                {"user_id": r[0], "email": r[1], "role": r[2]}
+                {
+                    "user_id": r[0],
+                    "email": r[1],
+                    "role": r[2],
+                    "is_superuser": bool(r[3]),
+                }
                 for r in (
                     await s.execute(
-                        select(UserModel.id, UserModel.email, org_users.c.role)
+                        select(
+                            UserModel.id,
+                            UserModel.email,
+                            org_users.c.role,
+                            UserModel.is_superuser,
+                        )
                         .join(UserModel, UserModel.id == org_users.c.user_id)
                         .where(org_users.c.organization_id == organization_id)
                         .order_by(UserModel.id)
@@ -840,7 +880,8 @@ class YvosClient:
             ]
             agents = await s.scalar(
                 select(func.count(WorkflowModel.id)).where(
-                    WorkflowModel.organization_id == organization_id
+                    WorkflowModel.organization_id == organization_id,
+                    WorkflowModel.status == WorkflowStatus.ACTIVE.value,
                 )
             )
             run_base = (
@@ -859,7 +900,8 @@ class YvosClient:
             )
             api_keys = await s.scalar(
                 select(func.count(APIKeyModel.id)).where(
-                    APIKeyModel.organization_id == organization_id
+                    APIKeyModel.organization_id == organization_id,
+                    APIKeyModel.archived_at.is_(None),
                 )
             )
             recent = [
@@ -905,6 +947,113 @@ class YvosClient:
                 "calls_this_month": int(calls_month or 0),
                 "recent_calls": recent,
             }
+
+    async def list_platform_calls(
+        self,
+        limit: int,
+        offset: int,
+        organization_id: int | None = None,
+        modes: Iterable[str] | None = None,
+        search: str | None = None,
+        since: datetime | None = None,
+        until: datetime | None = None,
+    ) -> tuple[list[dict[str, Any]], int]:
+        """Calls and chats of every workspace, newest first. The workspace is
+        the one that owns the agent, whoever built it."""
+        run, agent, org = WorkflowRunModel, WorkflowModel, OrganizationModel
+        where = []
+        if organization_id is not None:
+            where.append(agent.organization_id == organization_id)
+        if modes is not None:
+            where.append(run.mode.in_(list(modes)))
+        if since is not None:
+            where.append(run.created_at >= since)
+        if until is not None:
+            where.append(run.created_at < until)
+        text_search = (search or "").strip()
+        if text_search:
+            like = _like(text_search)
+            matches = [
+                agent.name.ilike(like, escape="\\"),
+                *(
+                    run.initial_context[key].as_string().ilike(like, escape="\\")
+                    for key in ("caller_number", "called_number", "phone_number")
+                ),
+            ]
+            number = text_search.lstrip("#")
+            if number.isascii() and number.isdigit() and int(number) <= 2**31 - 1:
+                matches.append(run.id == int(number))
+            where.append(or_(*matches))
+        async with _session() as s:
+            total = await s.scalar(
+                select(func.count(run.id))
+                .join(agent, agent.id == run.workflow_id)
+                .where(*where)
+            )
+            rows = (
+                await s.execute(
+                    select(
+                        run.id,
+                        run.workflow_id,
+                        agent.name,
+                        agent.organization_id,
+                        org.name,
+                        run.mode,
+                        run.call_type,
+                        run.is_completed,
+                        run.usage_info,
+                        run.initial_context,
+                        run.gathered_context,
+                        run.recording_url,
+                        run.transcript_url,
+                        run.created_at,
+                        YvosBillingLedgerModel.amount_paise,
+                    )
+                    .join(agent, agent.id == run.workflow_id)
+                    .outerjoin(org, org.id == agent.organization_id)
+                    .outerjoin(
+                        YvosBillingLedgerModel,
+                        YvosBillingLedgerModel.workflow_run_id == run.id,
+                    )
+                    .where(*where)
+                    .order_by(run.created_at.desc(), run.id.desc())
+                    .limit(limit)
+                    .offset(offset)
+                )
+            ).all()
+        out = []
+        for r in rows:
+            initial, gathered = r[9] or {}, r[10] or {}
+            call_type = getattr(r[6], "value", r[6])
+            other = (
+                initial.get("caller_number")
+                if call_type == "inbound"
+                else initial.get("called_number")
+            )
+            outcome = gathered.get("mapped_call_disposition")
+            out.append(
+                {
+                    "id": r[0],
+                    "workflow_id": r[1],
+                    "agent": r[2],
+                    "organization_id": r[3],
+                    "organization_name": r[4],
+                    "mode": r[5],
+                    "call_type": call_type,
+                    "is_completed": bool(r[7]),
+                    "seconds": int(
+                        float((r[8] or {}).get("call_duration_seconds") or 0)
+                    ),
+                    "phone_number": str(other or initial.get("phone_number") or "")
+                    or None,
+                    "outcome": str(outcome) if outcome else None,
+                    "recording_url": r[11],
+                    "transcript_url": r[12],
+                    "created_at": r[13],
+                    "charged_paise": -int(r[14]) if r[14] is not None else None,
+                }
+            )
+        return out, int(total or 0)
 
     async def ping(self) -> None:
         async with _session() as s:
@@ -1205,8 +1354,10 @@ class YvosClient:
             await s.commit()
             return bool(res.rowcount)
 
-    async def profit_report(self, since: datetime, until: datetime) -> dict[str, Any]:
-        """Call revenue, provider cost and margin, by day and by workspace,
+    async def profit_report(
+        self, since: datetime, until: datetime, tz_name: str = "UTC"
+    ) -> dict[str, Any]:
+        """Call revenue, provider cost and margin, by day (in ``tz_name``) and by workspace,
         plus money collected through top-ups (wallet amount, before GST)."""
         L = YvosBillingLedgerModel
         window = and_(L.created_at >= since, L.created_at < until)
@@ -1223,7 +1374,7 @@ class YvosClient:
                     )
                 )
             ).one()
-            day = func.date_trunc("day", L.created_at)
+            day = func.date_trunc("day", func.timezone(tz_name, L.created_at))
             daily = (
                 await s.execute(
                     select(day, func.count(L.id), seconds, revenue, cost)
