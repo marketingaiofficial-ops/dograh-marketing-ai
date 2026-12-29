@@ -240,7 +240,7 @@ export function AppSidebar() {
 
   const navSections = NAV_SECTIONS.map((section) => ({
     ...section,
-    items: section.items.filter((item) => (!item.permission || can(item.permission)) && (!item.whiteLabelOnly || !!brand)),
+    items: section.items.filter((item) => (!item.permission || can(item.permission)) && (!item.whiteLabelOnly || !!brand?.white_label_enabled)),
   })).filter((section) => section.items.length > 0);
 
   const handleMobileNavClick = () => {

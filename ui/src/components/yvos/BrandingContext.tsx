@@ -5,16 +5,18 @@
  * member sees their workspace's branding; anyone else on a custom domain sees
  * the branding saved for that domain. Falls back to YourVoiceOS.
  *
- * The provider loads it once and applies the name (browser tab), icon and
- * colour. Without a provider everything shows YourVoiceOS.
+ * The provider loads it once and applies the name (texts and browser tab),
+ * icon and colour. Without a provider everything shows YourVoiceOS.
  */
 
+import { usePathname } from 'next/navigation';
 import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from 'react';
 
 import { getBrandingApiV1YvosBrandingGet, publicBrandingApiV1PublicYvosBrandingGet } from '@/client/sdk.gen';
 import type { BrandingOut } from '@/client/types.gen';
 import { useAuth } from '@/lib/auth';
 import { brandColorCss } from '@/lib/brandColor';
+import { brandTexts, isOwnPage } from '@/lib/brandText';
 
 export const DEFAULT_BRAND_NAME = 'YourVoiceOS';
 const CHANGED_EVENT = 'yvos-branding-changed';
@@ -48,17 +50,20 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
     useEffect(() => {
         if (loading) return;
         let cancelled = false;
-        const request = user
-            ? getBrandingApiV1YvosBrandingGet()
-            : publicBrandingApiV1PublicYvosBrandingGet({ query: { host: window.location.hostname } });
-        void request
-            .then((res) => {
-                if (cancelled) return;
-                const loaded = res.error ? null : (res.data ?? null);
-                // Signed in: only when a platform admin turned white-label on.
-                // Public lookups only ever return a brand for such workspaces.
-                const shown = user ? loaded?.white_label_enabled : loaded?.brand_name || loaded?.logo_url || loaded?.primary_color;
-                setState({ brand: shown ? loaded : null, ready: true });
+        const load = async (): Promise<BrandingOut | null> => {
+            if (user) {
+                // Only when a platform admin turned white-label on.
+                const mine = await getBrandingApiV1YvosBrandingGet();
+                if (!mine.error && mine.data?.white_label_enabled) return mine.data;
+            }
+            // The brand of the domain this page is open on, also for a member
+            // of a workspace without its own. Nothing on our own address.
+            const { data } = await publicBrandingApiV1PublicYvosBrandingGet({ query: { host: window.location.hostname } });
+            return data?.brand_name || data?.logo_url || data?.primary_color ? data : null;
+        };
+        void load()
+            .then((brand) => {
+                if (!cancelled) setState({ brand, ready: true });
             })
             .catch(() => {
                 if (!cancelled) setState((s) => ({ ...s, ready: true }));
@@ -69,7 +74,12 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
     }, [loading, user, version]);
 
     const { brand } = state;
-    useBrandTab(brand?.brand_name, brand?.logo_url);
+    const ownPage = isOwnPage(usePathname() ?? '');
+    const name = ownPage ? null : brand?.brand_name;
+    useBrandTab(name, brand?.logo_url);
+    useEffect(() => {
+        if (name && !name.includes(DEFAULT_BRAND_NAME)) return brandTexts(document.body, name);
+    }, [name]);
     const css = useMemo(() => brandColorCss(brand?.primary_color), [brand?.primary_color]);
 
     return (
@@ -84,8 +94,13 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
 function useBrandTab(name: string | null | undefined, logo: string | null | undefined) {
     useEffect(() => {
         if (!name) return;
+        let ours = '';
+        let theirs = '';
         const apply = () => {
-            if (document.title.includes(DEFAULT_BRAND_NAME)) document.title = document.title.replaceAll(DEFAULT_BRAND_NAME, name);
+            if (!document.title.includes(DEFAULT_BRAND_NAME)) return;
+            ours = document.title;
+            theirs = ours.replaceAll(DEFAULT_BRAND_NAME, name);
+            document.title = theirs;
         };
         // A brand that contains our own name would be replaced forever.
         if (name.includes(DEFAULT_BRAND_NAME)) return;
@@ -93,7 +108,11 @@ function useBrandTab(name: string | null | undefined, logo: string | null | unde
         // Pages set their own title as people move around.
         const watch = new MutationObserver(apply);
         watch.observe(document.head, { childList: true, subtree: true, characterData: true });
-        return () => watch.disconnect();
+        return () => {
+            watch.disconnect();
+            // The brand was cleared or renamed while the page stays open.
+            if (theirs && document.title === theirs) document.title = ours;
+        };
     }, [name]);
 
     useEffect(() => {
@@ -150,7 +169,7 @@ export function BrandFooter() {
     return (
         <div className="space-y-2 text-center text-xs text-muted-foreground empty:hidden">
             <BrandLinks className="justify-center" />
-            {!brand.hide_powered_by && <p>Powered by {DEFAULT_BRAND_NAME}</p>}
+            {!brand.hide_powered_by && <p data-keep-name>Powered by {DEFAULT_BRAND_NAME}</p>}
         </div>
     );
 }

@@ -15,7 +15,7 @@ export default function WhiteLabelPage() {
         <PageLayout eyebrow="manage" title="White label" description="Show your own brand to your team instead of ours.">
             <div className="space-y-6">
                 <BrandingSection />
-                {ready && !brand && (
+                {ready && !brand?.white_label_enabled && (
                     <p className="text-sm text-muted-foreground">White label is not part of this workspace yet. Ask us if you want it.</p>
                 )}
             </div>

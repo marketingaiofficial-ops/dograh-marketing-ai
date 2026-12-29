@@ -126,3 +126,104 @@ async def test_the_domain_check_says_what_is_wrong(db_session, monkeypatch):
         assert await status() == "not_connected"
         answer = httpx.Response(302, headers={"location": "https://acme.in"})
         assert await status() == "not_connected"
+
+
+# ---------------------------------------------------------------------- #
+# The platform's own address, and emails in the customer's name
+# ---------------------------------------------------------------------- #
+class _Settings:
+    organization_id = 7
+    white_label_enabled = True
+    custom_domain = "voice.example.com"
+    branding = {
+        "brand_name": "Acme Voice",
+        "primary_color": "#ffe066",
+        "support_email": "help@acme.in",
+    }
+
+
+async def test_a_customer_cannot_claim_the_platforms_own_address(monkeypatch):
+    from unittest.mock import AsyncMock
+
+    import pytest
+
+    from api.services.yvos import branding
+
+    monkeypatch.setattr(branding, "UI_APP_URL", "https://Voice.example.com")
+    monkeypatch.setattr(branding, "yvos_db", AsyncMock())
+    branding.yvos_db.get_org_settings.return_value = _Settings()
+    branding.yvos_db.get_org_settings_by_domain.return_value = _Settings()
+
+    with pytest.raises(branding.BrandingError, match="own address"):
+        await branding.save_branding(7, {"custom_domain": "voice.example.com"})
+    branding.yvos_db.upsert_org_settings.assert_not_awaited()
+    # Even if such a row exists, everybody's sign-in page stays ours.
+    assert await branding.public_branding_for_host("voice.example.com:443") == {}
+    assert await branding.public_branding_for_host("other.example.com") != {}
+
+
+async def test_emails_wear_the_brand_only_while_white_label_is_on(monkeypatch):
+    from unittest.mock import AsyncMock
+
+    from api.services.yvos import branding, emails
+
+    monkeypatch.setenv("SMTP_FROM", "YourVoiceOS <team@example.com>")
+    monkeypatch.setattr(branding, "yvos_db", AsyncMock())
+    settings = _Settings()
+    branding.yvos_db.get_org_settings.return_value = settings
+    plain = emails.welcome(name=None, workspace="Shop", joined_by_invite=True)
+
+    message = plain.branded(await branding.email_brand(7)).message("a@example.com")
+    assert "YourVoiceOS" not in message.as_string()
+    assert "YOURVOICEOS" not in message.as_string()
+    assert message["Subject"] == "Welcome to Acme Voice"
+    assert message["From"] == "Acme Voice <team@example.com>"
+    assert message["Reply-To"] == "help@acme.in"
+    # Dark text on a light brand colour.
+    assert "color:#111111" in message.get_body(("html",)).get_content()
+
+    settings.white_label_enabled = False
+    assert plain.branded(await branding.email_brand(7)) is plain
+    branding.yvos_db.get_org_settings.side_effect = RuntimeError("database away")
+    assert await branding.email_brand(7) is None
+    assert await branding.email_brand(None) is None
+
+
+def test_brand_name_is_one_line_of_text():
+    from api.services.yvos.branding import clean_branding
+
+    assert clean_branding({"brand_name": " Acme\r\nBcc: x "})["brand_name"] == (
+        "Acme Bcc: x"
+    )
+
+
+async def test_email_links_use_the_customers_domain_only_once_it_works(monkeypatch):
+    from unittest.mock import AsyncMock
+
+    from api.services.yvos import branding, emails
+
+    monkeypatch.setattr(branding, "yvos_db", AsyncMock())
+    monkeypatch.setattr(branding, "_domain_works", {})
+    monkeypatch.setattr(emails, "UI_APP_URL", "https://ours.example.com")
+    branding.yvos_db.get_org_settings.return_value = _Settings()
+    status = AsyncMock(return_value="not_connected")
+    monkeypatch.setattr(branding, "_domain_status", status)
+    invite = emails.invitation(
+        workspace="Shop",
+        role="viewer",
+        inviter=None,
+        url=emails.app_url("/invite/abc"),
+    )
+
+    async def link() -> str:
+        return invite.branded(await branding.email_brand(7)).button_url
+
+    assert await link() == "https://ours.example.com/invite/abc"
+    status.return_value = "connected"
+    assert await link() == "https://ours.example.com/invite/abc"  # remembered
+    branding._domain_works.clear()
+    assert await link() == "https://voice.example.com/invite/abc"
+    branding._domain_works.clear()
+    status.side_effect = RuntimeError("no network")
+    assert await link() == "https://ours.example.com/invite/abc"
+    assert status.await_count == 3

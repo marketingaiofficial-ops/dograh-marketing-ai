@@ -13,7 +13,7 @@ import { useBrand } from './BrandingContext';
 export function WhiteLabelLink() {
     const { brand } = useBrand();
     const { can } = useAccess();
-    if (!brand || !can(Perm.ORG_MANAGE)) return null;
+    if (!brand?.white_label_enabled || !can(Perm.ORG_MANAGE)) return null;
     return (
         <Card>
             <CardHeader className="flex flex-col items-start justify-between gap-4 space-y-0 sm:flex-row">
