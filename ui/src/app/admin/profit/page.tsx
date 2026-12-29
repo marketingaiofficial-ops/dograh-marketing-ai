@@ -31,6 +31,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { AdminPage } from '@/components/yvos/admin/AdminShell';
 import { minutesFromSeconds, rupees } from '@/components/yvos/format';
 import { detailFromError } from '@/lib/apiError';
+import { formatCalendarDate, getLocalTimezone } from '@/lib/dateTime';
 
 const KINDS: Record<string, string> = {
     phone: 'Phone line',
@@ -67,7 +68,7 @@ export default function AdminProfitPage() {
     const load = useCallback(async () => {
         setLoading(true);
         const [p, r] = await Promise.all([
-            adminProfitApiV1YvosAdminProfitGet({ query: { days: Number(days) } }),
+            adminProfitApiV1YvosAdminProfitGet({ query: { days: Number(days), timezone: getLocalTimezone() } }),
             adminListRatesApiV1YvosAdminRatesGet(),
         ]);
         if (p.error) setError(detailFromError(p.error, 'Could not load the profit report.'));
@@ -159,7 +160,7 @@ export default function AdminProfitPage() {
                                 })}
                             </CardContent>
                         </Card>
-                        <Card className="lg:col-span-2">
+                        <Card className="min-w-0 lg:col-span-2">
                             <CardHeader>
                                 <CardTitle>By customer</CardTitle>
                             </CardHeader>
@@ -212,7 +213,7 @@ export default function AdminProfitPage() {
                                     <TableBody>
                                         {[...report.daily].reverse().map((d) => (
                                             <TableRow key={String(d.day)}>
-                                                <TableCell>{new Date(d.day).toLocaleDateString()}</TableCell>
+                                                <TableCell>{formatCalendarDate(String(d.day))}</TableCell>
                                                 <TableCell className="text-right">{d.calls}</TableCell>
                                                 <TableCell className="text-right">{rupees(d.revenue_paise)}</TableCell>
                                                 <TableCell className="text-right">{rupees(d.cost_paise)}</TableCell>
@@ -228,7 +229,7 @@ export default function AdminProfitPage() {
             )}
 
             <Card className="mt-6">
-                <CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0">
+                <CardHeader className="flex flex-col items-start justify-between gap-4 space-y-0 sm:flex-row">
                     <div>
                         <CardTitle>Provider rates</CardTitle>
                         <CardDescription>

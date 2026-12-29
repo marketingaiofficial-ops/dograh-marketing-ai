@@ -2659,6 +2659,10 @@ export type CustomerOut = {
      */
     paused?: boolean;
     /**
+     * Low Balance
+     */
+    low_balance?: boolean;
+    /**
      * Suspended
      */
     suspended?: boolean;
@@ -2670,6 +2674,10 @@ export type CustomerOut = {
      * Calls This Period
      */
     calls_this_period?: number;
+    /**
+     * Seconds This Period
+     */
+    seconds_this_period?: number;
     /**
      * Billed Seconds This Period
      */
@@ -5531,6 +5539,86 @@ export type PlanOut = {
      * Is Active
      */
     is_active: boolean;
+};
+
+/**
+ * PlatformCallOut
+ */
+export type PlatformCallOut = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Workflow Id
+     */
+    workflow_id: number;
+    /**
+     * Agent
+     */
+    agent?: string | null;
+    /**
+     * Organization Id
+     */
+    organization_id?: number | null;
+    /**
+     * Organization Name
+     */
+    organization_name?: string | null;
+    /**
+     * Mode
+     */
+    mode?: string | null;
+    /**
+     * Call Type
+     */
+    call_type?: string | null;
+    /**
+     * Is Completed
+     */
+    is_completed?: boolean;
+    /**
+     * Seconds
+     */
+    seconds?: number;
+    /**
+     * Phone Number
+     */
+    phone_number?: string | null;
+    /**
+     * Outcome
+     */
+    outcome?: string | null;
+    /**
+     * Recording Url
+     */
+    recording_url?: string | null;
+    /**
+     * Transcript Url
+     */
+    transcript_url?: string | null;
+    /**
+     * Created At
+     */
+    created_at?: string | null;
+    /**
+     * Charged Paise
+     */
+    charged_paise?: number | null;
+};
+
+/**
+ * PlatformCallPage
+ */
+export type PlatformCallPage = {
+    /**
+     * Calls
+     */
+    calls: Array<PlatformCallOut>;
+    /**
+     * Total
+     */
+    total: number;
 };
 
 /**
@@ -10568,6 +10656,10 @@ export type WorkspaceMemberOut = {
      * Role
      */
     role?: string | null;
+    /**
+     * Is Superuser
+     */
+    is_superuser?: boolean;
 };
 
 /**
@@ -21654,7 +21746,14 @@ export type AdminListCustomersApiV1YvosAdminCustomersGetData = {
         'X-API-Key'?: string | null;
     };
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Timezone
+         *
+         * IANA time zone for days and months
+         */
+        timezone?: string;
+    };
     url: '/api/v1/yvos/admin/customers';
 };
 
@@ -22137,7 +22236,14 @@ export type AdminOverviewApiV1YvosAdminOverviewGetData = {
         'X-API-Key'?: string | null;
     };
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Timezone
+         *
+         * IANA time zone for days and months
+         */
+        timezone?: string;
+    };
     url: '/api/v1/yvos/admin/overview';
 };
 
@@ -22225,6 +22331,86 @@ export type AdminUsersApiV1YvosAdminUsersGetResponses = {
 
 export type AdminUsersApiV1YvosAdminUsersGetResponse = AdminUsersApiV1YvosAdminUsersGetResponses[keyof AdminUsersApiV1YvosAdminUsersGetResponses];
 
+export type AdminCallsApiV1YvosAdminCallsGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: {
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Offset
+         */
+        offset?: number;
+        /**
+         * Organization Id
+         *
+         * Only this customer
+         */
+        organization_id?: number | null;
+        /**
+         * Channel
+         */
+        channel?: 'telephony' | 'web' | 'chat' | null;
+        /**
+         * Search
+         */
+        search?: string | null;
+        /**
+         * Start
+         *
+         * First day, YYYY-MM-DD
+         */
+        start?: string | null;
+        /**
+         * End
+         *
+         * Last day, YYYY-MM-DD
+         */
+        end?: string | null;
+        /**
+         * Timezone
+         *
+         * IANA time zone for days and months
+         */
+        timezone?: string;
+    };
+    url: '/api/v1/yvos/admin/calls';
+};
+
+export type AdminCallsApiV1YvosAdminCallsGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AdminCallsApiV1YvosAdminCallsGetError = AdminCallsApiV1YvosAdminCallsGetErrors[keyof AdminCallsApiV1YvosAdminCallsGetErrors];
+
+export type AdminCallsApiV1YvosAdminCallsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: PlatformCallPage;
+};
+
+export type AdminCallsApiV1YvosAdminCallsGetResponse = AdminCallsApiV1YvosAdminCallsGetResponses[keyof AdminCallsApiV1YvosAdminCallsGetResponses];
+
 export type AdminLoginAsApiV1YvosAdminUsersUserIdLoginAsPostData = {
     body?: never;
     headers?: {
@@ -22287,7 +22473,14 @@ export type AdminWorkspaceDetailApiV1YvosAdminCustomersOrganizationIdGetData = {
          */
         organization_id: number;
     };
-    query?: never;
+    query?: {
+        /**
+         * Timezone
+         *
+         * IANA time zone for days and months
+         */
+        timezone?: string;
+    };
     url: '/api/v1/yvos/admin/customers/{organization_id}';
 };
 
@@ -22674,6 +22867,12 @@ export type AdminProfitApiV1YvosAdminProfitGetData = {
          * Days
          */
         days?: number;
+        /**
+         * Timezone
+         *
+         * IANA time zone for days and months
+         */
+        timezone?: string;
     };
     url: '/api/v1/yvos/admin/profit';
 };

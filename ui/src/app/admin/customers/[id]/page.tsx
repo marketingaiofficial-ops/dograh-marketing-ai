@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 
 import {
+    adminCallsApiV1YvosAdminCallsGet,
     adminCustomerInvoicesApiV1YvosAdminCustomersOrganizationIdInvoicesGet,
     adminCustomerLedgerApiV1YvosAdminCustomersOrganizationIdLedgerGet,
     adminInvoiceHtmlApiV1YvosAdminInvoicesInvoiceIdGet,
@@ -17,7 +18,7 @@ import {
     adminUnsuspendWorkspaceApiV1YvosAdminCustomersOrganizationIdUnsuspendPost,
     adminWorkspaceDetailApiV1YvosAdminCustomersOrganizationIdGet,
 } from '@/client/sdk.gen';
-import type { CustomerOut, InvoiceOut, LedgerEntryOut, PlanOut, WorkspaceDetailOut } from '@/client/types.gen';
+import type { CustomerOut, InvoiceOut, LedgerEntryOut, PlanOut, PlatformCallOut, WorkspaceDetailOut } from '@/client/types.gen';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -26,12 +27,19 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
+import { AdminCallsTable } from '@/components/yvos/admin/AdminCallsTable';
 import { AdminPage } from '@/components/yvos/admin/AdminShell';
 import { type CustomerAction, CustomerActionDialog } from '@/components/yvos/admin/CustomersPanel';
 import { LoginAsButton } from '@/components/yvos/admin/LoginAsButton';
+import { Pager } from '@/components/yvos/admin/Pager';
 import { PlatformKeysCard } from '@/components/yvos/admin/PlatformKeysCard';
 import { KIND_LABELS, minutesFromSeconds, openHtmlInNewTab, perMinute, rupees } from '@/components/yvos/format';
+import { roleLabel } from '@/lib/access/permissions';
 import { detailFromError } from '@/lib/apiError';
+import { getLocalTimezone } from '@/lib/dateTime';
+
+const LEDGER_PAGE = 10;
+const MEMBERS_SHOWN = 10;
 
 export default function AdminWorkspacePage() {
     const params = useParams<{ id: string }>();
@@ -40,6 +48,10 @@ export default function AdminWorkspacePage() {
     const [customer, setCustomer] = useState<CustomerOut | null>(null);
     const [plans, setPlans] = useState<PlanOut[]>([]);
     const [ledger, setLedger] = useState<LedgerEntryOut[]>([]);
+    const [ledgerTotal, setLedgerTotal] = useState(0);
+    const [ledgerOffset, setLedgerOffset] = useState(0);
+    const [calls, setCalls] = useState<PlatformCallOut[]>([]);
+    const [allMembers, setAllMembers] = useState(false);
     const [invoices, setInvoices] = useState<InvoiceOut[]>([]);
     const [error, setError] = useState<string | null>(null);
     const [loading, setLoading] = useState(true);
@@ -50,11 +62,12 @@ export default function AdminWorkspacePage() {
         if (!Number.isFinite(orgId)) return;
         setLoading(true);
         const path = { organization_id: orgId };
-        const [d, c, p, l, i] = await Promise.all([
-            adminWorkspaceDetailApiV1YvosAdminCustomersOrganizationIdGet({ path }),
-            adminListCustomersApiV1YvosAdminCustomersGet(),
+        const timezone = getLocalTimezone();
+        const [d, c, p, r, i] = await Promise.all([
+            adminWorkspaceDetailApiV1YvosAdminCustomersOrganizationIdGet({ path, query: { timezone } }),
+            adminListCustomersApiV1YvosAdminCustomersGet({ query: { timezone } }),
             adminListPlansApiV1YvosAdminPlansGet(),
-            adminCustomerLedgerApiV1YvosAdminCustomersOrganizationIdLedgerGet({ path, query: { limit: 50 } }),
+            adminCallsApiV1YvosAdminCallsGet({ query: { organization_id: orgId, limit: 10 } }),
             adminCustomerInvoicesApiV1YvosAdminCustomersOrganizationIdInvoicesGet({ path }),
         ]);
         if (d.error) {
@@ -65,20 +78,39 @@ export default function AdminWorkspacePage() {
         }
         setCustomer((c.data ?? []).find((x) => x.organization_id === orgId) ?? null);
         setPlans(p.data ?? []);
-        setLedger(l.data?.entries ?? []);
+        setCalls(r.data?.calls ?? []);
         setInvoices(i.data ?? []);
         setLoading(false);
     }, [orgId]);
+
+    const loadLedger = useCallback(async () => {
+        if (!Number.isFinite(orgId)) return;
+        const res = await adminCustomerLedgerApiV1YvosAdminCustomersOrganizationIdLedgerGet({
+            path: { organization_id: orgId },
+            query: { limit: LEDGER_PAGE, offset: ledgerOffset },
+        });
+        if (res.error) return;
+        setLedger(res.data?.entries ?? []);
+        setLedgerTotal(res.data?.total ?? 0);
+    }, [orgId, ledgerOffset]);
 
     useEffect(() => {
         void load();
     }, [load]);
 
+    useEffect(() => {
+        void loadLedger();
+    }, [loadLedger]);
+
+    const reload = async () => {
+        await Promise.all([load(), loadLedger()]);
+    };
+
     const unsuspend = async () => {
         const res = await adminUnsuspendWorkspaceApiV1YvosAdminCustomersOrganizationIdUnsuspendPost({ path: { organization_id: orgId } });
         if (res.error) toast.error(detailFromError(res.error, 'Could not lift the suspension.'));
         else toast.success('Workspace can make calls again.');
-        await load();
+        await reload();
     };
 
     const setWhiteLabel = async (enabled: boolean) => {
@@ -110,7 +142,7 @@ export default function AdminWorkspacePage() {
             actions={
                 <div className="flex gap-2">
                     <Button variant="ghost" asChild><Link href="/admin/customers"><ArrowLeft className="mr-1 h-4 w-4" />All customers</Link></Button>
-                    <Button variant="outline" size="icon" aria-label="Refresh" onClick={() => void load()}>
+                    <Button variant="outline" size="icon" aria-label="Refresh" onClick={() => void reload()}>
                         <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
                     </Button>
                 </div>
@@ -121,7 +153,7 @@ export default function AdminWorkspacePage() {
                 <div className="space-y-6">
                     {detail.suspended ? (
                         <Card className="border-destructive/60">
-                            <CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0">
+                            <CardHeader className="flex flex-col items-start justify-between gap-4 space-y-0 sm:flex-row">
                                 <div>
                                     <CardTitle className="text-base text-destructive">Suspended: calls are blocked</CardTitle>
                                     <CardDescription>
@@ -148,7 +180,7 @@ export default function AdminWorkspacePage() {
                     </div>
 
                     <Card>
-                        <CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0">
+                        <CardHeader className="flex flex-col items-start justify-between gap-4 space-y-0 sm:flex-row">
                             <div>
                                 <CardTitle>Wallet</CardTitle>
                                 <CardDescription>
@@ -158,7 +190,7 @@ export default function AdminWorkspacePage() {
                                 </CardDescription>
                             </div>
                             {customer && (billing.enabled ? (
-                                <div className="flex gap-2">
+                                <div className="flex shrink-0 flex-wrap gap-2">
                                     <Button size="sm" variant="outline" onClick={() => setAction({ kind: 'adjust', customer })}>Add or remove credit</Button>
                                     <Button size="sm" variant="ghost" onClick={() => setAction({ kind: 'plan', customer })}>Change plan</Button>
                                 </div>
@@ -200,12 +232,13 @@ export default function AdminWorkspacePage() {
                                         )}
                                     </TableBody>
                                 </Table>
+                                {ledgerTotal > LEDGER_PAGE && <Pager offset={ledgerOffset} pageSize={LEDGER_PAGE} total={ledgerTotal} onChange={setLedgerOffset} />}
                             </CardContent>
                         )}
                     </Card>
 
                     <Card>
-                        <CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0">
+                        <CardHeader className="flex flex-col items-start justify-between gap-4 space-y-0 sm:flex-row">
                             <div>
                                 <CardTitle>White-label</CardTitle>
                                 <CardDescription>
@@ -242,7 +275,7 @@ export default function AdminWorkspacePage() {
                     <PlatformKeysCard orgId={orgId} />
 
                     <div className="grid gap-6 lg:grid-cols-2">
-                        <Card>
+                        <Card className="min-w-0">
                             <CardHeader className="flex flex-row items-center justify-between space-y-0">
                                 <CardTitle>Members</CardTitle>
                                 <Link href={`/admin/users?customer=${detail.organization_id}`} className="text-sm text-primary underline-offset-4 hover:underline">All users</Link>
@@ -250,12 +283,12 @@ export default function AdminWorkspacePage() {
                             <CardContent>
                                 <Table>
                                     <TableBody>
-                                        {detail.members.map((m) => (
+                                        {(allMembers ? detail.members : detail.members.slice(0, MEMBERS_SHOWN)).map((m) => (
                                             <TableRow key={m.user_id}>
                                                 <TableCell className="text-sm">{m.email ?? `User ${m.user_id}`}</TableCell>
-                                                <TableCell className="text-right text-sm capitalize text-muted-foreground">{m.role ?? '-'}</TableCell>
+                                                <TableCell className="text-right text-sm text-muted-foreground">{m.role ? roleLabel(m.role) : '-'}</TableCell>
                                                 <TableCell className="w-0 text-right">
-                                                    {m.email && m.role !== null && <LoginAsButton userId={m.user_id} email={m.email} />}
+                                                    {m.is_superuser ? <Badge className="whitespace-nowrap">Platform admin</Badge> : m.email && m.role !== null && <LoginAsButton userId={m.user_id} email={m.email} />}
                                                 </TableCell>
                                             </TableRow>
                                         ))}
@@ -264,9 +297,14 @@ export default function AdminWorkspacePage() {
                                         )}
                                     </TableBody>
                                 </Table>
+                                {detail.members.length > MEMBERS_SHOWN && (
+                                    <Button size="sm" variant="ghost" className="mt-2" onClick={() => setAllMembers((v) => !v)}>
+                                        {allMembers ? 'Show fewer' : `Show all ${detail.members.length}`}
+                                    </Button>
+                                )}
                             </CardContent>
                         </Card>
-                        <Card>
+                        <Card className="min-w-0">
                             <CardHeader><CardTitle>GST invoices</CardTitle></CardHeader>
                             <CardContent>
                                 <Table>
@@ -290,43 +328,22 @@ export default function AdminWorkspacePage() {
                     </div>
 
                     <Card>
-                        <CardHeader>
-                            <CardTitle>Recent calls</CardTitle>
-                            <CardDescription>The last 20 calls and chats of this workspace.</CardDescription>
+                        <CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0">
+                            <div>
+                                <CardTitle>Recent calls</CardTitle>
+                                <CardDescription>The last 10 calls and chats of this workspace.</CardDescription>
+                            </div>
+                            <Link href={`/admin/calls?customer=${detail.organization_id}`} className="shrink-0 text-sm text-primary underline-offset-4 hover:underline">All calls</Link>
                         </CardHeader>
                         <CardContent>
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>Call</TableHead>
-                                        <TableHead>Agent</TableHead>
-                                        <TableHead>Type</TableHead>
-                                        <TableHead className="text-right">Length</TableHead>
-                                        <TableHead>When</TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {detail.recent_calls.map((r) => (
-                                        <TableRow key={r.id}>
-                                            <TableCell className="text-sm">#{r.id}</TableCell>
-                                            <TableCell className="text-sm">{r.agent ?? `Agent ${r.workflow_id}`}</TableCell>
-                                            <TableCell className="text-sm">{r.mode ?? '-'}</TableCell>
-                                            <TableCell className="text-right text-sm">{minutesFromSeconds(Math.round(r.seconds ?? 0))}</TableCell>
-                                            <TableCell className="text-sm">{r.created_at ? new Date(r.created_at).toLocaleString() : '-'}</TableCell>
-                                        </TableRow>
-                                    ))}
-                                    {detail.recent_calls.length === 0 && (
-                                        <TableRow><TableCell colSpan={5} className="text-center text-sm text-muted-foreground">No calls yet.</TableCell></TableRow>
-                                    )}
-                                </TableBody>
-                            </Table>
+                            <AdminCallsTable calls={calls} showCustomer={false} />
                         </CardContent>
                     </Card>
                 </div>
             )}
 
-            <CustomerActionDialog action={action} plans={plans} onClose={() => setAction(null)} onDone={load} />
-            <SuspendDialog open={suspendOpen} orgId={orgId} name={name} onClose={() => setSuspendOpen(false)} onDone={load} />
+            <CustomerActionDialog action={action} plans={plans} onClose={() => setAction(null)} onDone={reload} />
+            <SuspendDialog open={suspendOpen} orgId={orgId} name={name} onClose={() => setSuspendOpen(false)} onDone={reload} />
         </AdminPage>
     );
 }

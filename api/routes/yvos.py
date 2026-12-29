@@ -10,14 +10,19 @@ webhook (HMAC signature).
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime, timedelta
-from typing import Annotated
+import os
+from datetime import UTC, date, datetime, time, timedelta
+from functools import lru_cache
+from importlib import resources
+from typing import Annotated, Literal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse
 
 from api.db.models import UserModel
 from api.db.yvos_client import yvos_db
+from api.enums import WORKFLOW_RUN_MODES_BY_CHANNEL
 from api.schemas.yvos import (
     AdjustIn,
     BillingAccountOut,
@@ -37,6 +42,8 @@ from api.schemas.yvos import (
     PeriodCalls,
     PlanIn,
     PlanOut,
+    PlatformCallOut,
+    PlatformCallPage,
     PlatformKeySharedOut,
     PlatformKeySourceOut,
     PlatformKeysOut,
@@ -60,6 +67,7 @@ from api.schemas.yvos import (
     WhiteLabelIn,
     WorkspaceDetailOut,
 )
+from api.services import team_invite_email
 from api.services.auth.depends import get_superuser, require_local_auth
 from api.services.authz.context import AuthContext, get_auth_context, require
 from api.services.authz.permissions import Perm
@@ -95,8 +103,25 @@ def _plan_out(plan) -> PlanOut | None:
     )
 
 
-def _month_start() -> datetime:
-    now = datetime.now(UTC)
+@lru_cache(maxsize=1)
+def _zone_aliases() -> dict[str, str]:
+    """Old zone names and what they are called now (Asia/Calcutta ->
+    Asia/Kolkata). Chrome in India still sends the old one, and the database
+    image only knows the new ones."""
+    data = resources.files("tzdata.zoneinfo").joinpath("tzdata.zi").read_text()
+    links = (line.split() for line in data.splitlines() if line.startswith("L "))
+    return {parts[2]: parts[1] for parts in links}
+
+
+def _zone(name: str) -> ZoneInfo:
+    try:
+        return ZoneInfo(_zone_aliases().get(name, name))
+    except (ZoneInfoNotFoundError, ValueError, OSError):
+        raise HTTPException(status_code=400, detail="Unknown timezone")
+
+
+def _month_start(tz: ZoneInfo | None = None) -> datetime:
+    now = datetime.now(tz or UTC)
     return now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
 
 
@@ -105,16 +130,26 @@ def _no_api_key(request: Request, what: str) -> None:
         raise HTTPException(status_code=403, detail=f"Sign in to {what}.")
 
 
+def _check_plan(body: PlanIn) -> None:
+    if body.is_default and not body.is_active:
+        raise HTTPException(
+            status_code=400,
+            detail="The default plan must be active: new workspaces use it.",
+        )
+
+
 def _billing_error(exc: billing.BillingError) -> HTTPException:
     return HTTPException(status_code=400, detail=str(exc))
 
 
-async def _account_out(organization_id: int) -> BillingAccountOut:
+async def _account_out(
+    organization_id: int, month: datetime | None = None
+) -> BillingAccountOut:
     account = await yvos_db.get_billing_account(organization_id)
     if account is None:
         return BillingAccountOut(enabled=False)
     plan = await yvos_db.get_plan(account.plan_id)
-    usage = await yvos_db.usage_summary(organization_id, _month_start())
+    usage = await yvos_db.usage_summary(organization_id, month or _month_start())
     return BillingAccountOut(
         enabled=True,
         balance_paise=int(account.balance_paise),
@@ -402,12 +437,13 @@ async def razorpay_webhook(
 # ====================================================================== #
 @admin_router.get("/customers", response_model=list[CustomerOut])
 async def admin_list_customers(
+    timezone: str = Query("UTC", description="IANA time zone for days and months"),
     _user: UserModel = Depends(get_superuser),
 ) -> list[CustomerOut]:
     return [
         CustomerOut(**c)
         for c in await yvos_db.list_customers(
-            _month_start(), exclude_modes=billing.UNBILLED_MODES
+            _month_start(_zone(timezone)), exclude_modes=billing.UNBILLED_MODES
         )
     ]
 
@@ -421,6 +457,7 @@ async def admin_list_plans(_user: UserModel = Depends(get_superuser)) -> list[Pl
 async def admin_create_plan(
     body: PlanIn, _user: UserModel = Depends(get_superuser)
 ) -> PlanOut:
+    _check_plan(body)
     return _plan_out(await yvos_db.save_plan(None, **body.model_dump()))
 
 
@@ -428,6 +465,7 @@ async def admin_create_plan(
 async def admin_update_plan(
     plan_id: int, body: PlanIn, _user: UserModel = Depends(get_superuser)
 ) -> PlanOut:
+    _check_plan(body)
     try:
         return _plan_out(await yvos_db.save_plan(plan_id, **body.model_dump()))
     except LookupError:
@@ -535,16 +573,19 @@ async def _live_calls(organization_id: int | None = None) -> int | None:
 
 @admin_router.get("/overview", response_model=PlatformOverviewOut)
 async def admin_overview(
+    timezone: str = Query("UTC", description="IANA time zone for days and months"),
     _user: UserModel = Depends(get_superuser),
 ) -> PlatformOverviewOut:
-    now = datetime.now(UTC)
+    tz = _zone(timezone)
+    now = datetime.now(tz)
     today = now.replace(hour=0, minute=0, second=0, microsecond=0)
     data = await yvos_db.platform_overview(
         today=today,
         week=today - timedelta(days=6),
-        month=_month_start(),
+        month=_month_start(tz),
         days_back=today - timedelta(days=29),
         exclude_modes=billing.UNBILLED_MODES,
+        tz_name=tz.key,
     )
     calls = data.pop("calls")
     # One entry per day for the last 30 days, zero where there were no calls.
@@ -587,6 +628,39 @@ async def admin_users(
     return PlatformUserPage(users=[PlatformUserOut(**u) for u in users], total=total)
 
 
+@admin_router.get("/calls", response_model=PlatformCallPage)
+async def admin_calls(
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+    organization_id: int | None = Query(None, description="Only this customer"),
+    channel: Literal["telephony", "web", "chat"] | None = Query(None),
+    search: str | None = Query(None, max_length=100),
+    start: date | None = Query(None, description="First day, YYYY-MM-DD"),
+    end: date | None = Query(None, description="Last day, YYYY-MM-DD"),
+    timezone: str = Query("UTC", description="IANA time zone for days and months"),
+    _user: UserModel = Depends(get_superuser),
+) -> PlatformCallPage:
+    """Every call and chat on the platform, newest first."""
+    tz = _zone(timezone)
+    if start and end and end < start:
+        raise HTTPException(status_code=400, detail="End date is before start date.")
+    try:
+        since = datetime.combine(start, time.min, tz) if start else None
+        until = datetime.combine(end + timedelta(days=1), time.min, tz) if end else None
+    except OverflowError:
+        raise HTTPException(status_code=400, detail="That date is out of range.")
+    calls, total = await yvos_db.list_platform_calls(
+        limit,
+        offset,
+        organization_id=organization_id,
+        modes=WORKFLOW_RUN_MODES_BY_CHANNEL[channel] if channel else None,
+        search=search,
+        since=since,
+        until=until,
+    )
+    return PlatformCallPage(calls=[PlatformCallOut(**c) for c in calls], total=total)
+
+
 @admin_router.post("/users/{user_id}/login-as", response_model=LoginAsOut)
 async def admin_login_as(
     user_id: int, admin: UserModel = Depends(get_superuser)
@@ -600,10 +674,19 @@ async def admin_login_as(
 
 @admin_router.get("/customers/{organization_id}", response_model=WorkspaceDetailOut)
 async def admin_workspace_detail(
-    organization_id: int, _user: UserModel = Depends(get_superuser)
+    organization_id: int,
+    timezone: str = Query("UTC", description="IANA time zone for days and months"),
+    _user: UserModel = Depends(get_superuser),
 ) -> WorkspaceDetailOut:
+    return await _workspace_detail_out(organization_id, _month_start(_zone(timezone)))
+
+
+async def _workspace_detail_out(
+    organization_id: int, month: datetime | None = None
+) -> WorkspaceDetailOut:
+    month = month or _month_start()
     detail = await yvos_db.workspace_detail(
-        organization_id, _month_start(), exclude_modes=billing.UNBILLED_MODES
+        organization_id, month, exclude_modes=billing.UNBILLED_MODES
     )
     if detail is None:
         raise HTTPException(status_code=404, detail="Workspace not found.")
@@ -614,7 +697,7 @@ async def admin_workspace_detail(
         suspended=bool(settings and settings.suspended_at),
         suspended_at=settings.suspended_at if settings else None,
         suspended_reason=settings.suspended_reason if settings else None,
-        billing=await _account_out(organization_id),
+        billing=await _account_out(organization_id, month),
         branding=BrandingOut(**await branding.get_branding(organization_id)),
     )
 
@@ -629,7 +712,7 @@ async def admin_suspend_workspace(
         await suspension.suspend(organization_id, body.reason.strip(), user.id)
     except suspension.SuspensionError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
-    return await admin_workspace_detail(organization_id, user)
+    return await _workspace_detail_out(organization_id)
 
 
 @admin_router.post(
@@ -639,7 +722,7 @@ async def admin_unsuspend_workspace(
     organization_id: int, user: UserModel = Depends(get_superuser)
 ) -> WorkspaceDetailOut:
     await suspension.unsuspend(organization_id)
-    return await admin_workspace_detail(organization_id, user)
+    return await _workspace_detail_out(organization_id)
 
 
 @admin_router.put(
@@ -652,7 +735,25 @@ async def admin_set_white_label(
     if await yvos_db.workspace_detail(organization_id, _month_start()) is None:
         raise HTTPException(status_code=404, detail="Workspace not found.")
     await branding.set_enabled(organization_id, body.enabled)
-    return await admin_workspace_detail(organization_id, user)
+    return await _workspace_detail_out(organization_id)
+
+
+async def _worker_running() -> bool:
+    """The worker renews this key itself; it expires when the worker stops."""
+    import redis.asyncio as aioredis
+    from arq.constants import default_queue_name, health_check_key_suffix
+
+    from api.constants import REDIS_URL
+
+    try:
+        async with aioredis.from_url(
+            REDIS_URL, socket_timeout=3, socket_connect_timeout=3
+        ) as client:
+            return bool(
+                await client.exists(default_queue_name + health_check_key_suffix)
+            )
+    except Exception:
+        return False
 
 
 @admin_router.get("/system", response_model=SystemStatusOut)
@@ -671,6 +772,34 @@ async def admin_system(_user: UserModel = Depends(get_superuser)) -> SystemStatu
             name="Redis (live calls)",
             ok=live is not None,
             detail=f"{live} live calls" if live is not None else "not reachable",
+        )
+    )
+    worker = await _worker_running()
+    checks.append(
+        SystemCheck(
+            name="Background worker (billing, emails)",
+            ok=bool(worker),
+            detail="Seen in the last hour"
+            if worker
+            else "Not running: calls are not charged and emails are not sent",
+        )
+    )
+    mail = team_invite_email.email_enabled()
+    checks.append(
+        SystemCheck(
+            name="Email sending",
+            ok=mail,
+            detail="Set up"
+            if mail
+            else "Not set up: invites and password resets are not emailed",
+        )
+    )
+    locked = bool(os.getenv("YVOS_SECRETS_KEY"))
+    checks.append(
+        SystemCheck(
+            name="Saved keys are encrypted",
+            ok=locked,
+            detail="On" if locked else "Off: YVOS_SECRETS_KEY is not set",
         )
     )
     return SystemStatusOut(
@@ -745,13 +874,17 @@ async def admin_delete_rate(
 @admin_router.get("/profit", response_model=ProfitReportOut)
 async def admin_profit(
     days: int = Query(30, ge=1, le=366),
+    timezone: str = Query("UTC", description="IANA time zone for days and months"),
     _user: UserModel = Depends(get_superuser),
 ) -> ProfitReportOut:
-    until = datetime.now(UTC)
+    tz = _zone(timezone)
+    until = datetime.now(tz)
     since = (until - timedelta(days=days - 1)).replace(
         hour=0, minute=0, second=0, microsecond=0
     )
-    report = await yvos_db.profit_report(since, until + timedelta(seconds=1))
+    report = await yvos_db.profit_report(
+        since, until + timedelta(seconds=1), tz_name=tz.key
+    )
     fee_bps = config.gateway_fee_bps()
     report["topups"]["est_gateway_fee_paise"] = int(
         round(report["topups"]["collected_paise"] * fee_bps / 10000)
