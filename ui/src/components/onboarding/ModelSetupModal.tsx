@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useBrandName } from '@/components/yvos/BrandingContext';
+import { useOffersModelAccount } from '@/components/yvos/ModelAccountOffer';
 
 export type ModelSetupChoice = 'dograh' | 'own_keys' | 'skipped';
 
@@ -30,6 +31,7 @@ type ModelSetupModalProps = {
 export function ModelSetupModal({ open, reconnect, onConnected, onDone, onCancel }: ModelSetupModalProps) {
     const router = useRouter();
     const brand = useBrandName();
+    const offered = useOffersModelAccount() || reconnect;
     const [connected, setConnected] = useState(false);
     // While a request waits for approval, only its Cancel ends it.
     const [pending, setPending] = useState(false);
@@ -46,7 +48,7 @@ export function ModelSetupModal({ open, reconnect, onConnected, onDone, onCancel
                 <DialogTitle>Set up AI models</DialogTitle>
                 <DialogDescription>
                     Your agents need large language models to hold a conversation.
-                    Choose where this installation gets them. You can change it later on the Models page.
+                    {offered ? 'Choose where this installation gets them.' : 'This workspace has none set up yet.'} You can change it later on the Models page.
                 </DialogDescription>
             </DialogHeader>
 
@@ -60,7 +62,7 @@ export function ModelSetupModal({ open, reconnect, onConnected, onDone, onCancel
                 </div>
                 <Button onClick={() => finish('dograh')}>Continue<ArrowRight className="h-4 w-4" /></Button>
             </div> : <div className="space-y-4">
-                <section aria-labelledby="model-setup-dograh" className="space-y-3 rounded-lg border border-primary/40 p-4">
+                {offered && <section aria-labelledby="model-setup-dograh" className="space-y-3 rounded-lg border border-primary/40 p-4">
                     <div>
                         <div className="flex items-center gap-2">
                             <h3 id="model-setup-dograh" className="font-medium">{reconnect ? `Reconnect ${brand} models` : `${brand} models`}</h3>
@@ -73,14 +75,14 @@ export function ModelSetupModal({ open, reconnect, onConnected, onDone, onCancel
                     <DograhAccountConnectFlow
                         onPendingChange={setPending}
                         onConnected={async () => { setConnected(true); await onConnected(); }} />
-                </section>
+                </section>}
 
                 <section aria-labelledby="model-setup-own-keys" className="space-y-3 rounded-lg border p-4">
                     <div>
                         <h3 id="model-setup-own-keys" className="font-medium">Your own provider keys</h3>
                         <p className="mt-1 text-sm text-muted-foreground">
                             Use API keys from LLM, voice and transcription providers you already have.
-                            You can build agents on the canvas with them. The AI agent builder needs {brand} models.
+                            You can build agents on the canvas with them.{offered && ` The AI agent builder needs ${brand} models.`}
                         </p>
                     </div>
                     <Button variant="outline" disabled={pending} onClick={() => finish('own_keys', '/provider-connections/new')}>Add provider keys</Button>

@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useOffersModelAccount } from "@/components/yvos/ModelAccountOffer";
 import { useAppConfig } from "@/context/AppConfigContext";
 import { useDograhAccount } from "@/context/DograhAccountContext";
 import { useOrgConfig } from "@/context/OrgConfigContext";
@@ -39,7 +40,8 @@ export default function ModelConfigurationsManager({ docsUrl }: { docsUrl?: stri
     const dograh = useDograhAccount(isOSS);
     // Keep the section after connecting here, so its confirmation stays visible.
     const [connectedHere, setConnectedHere] = useState(false);
-    const showConnect = isOSS && (connectedHere || dograh.status === "missing" || dograh.status === "invalid");
+    const offersModelAccount = useOffersModelAccount();
+    const showConnect = isOSS && (connectedHere || (dograh.status === "missing" && offersModelAccount) || dograh.status === "invalid");
     const [archive, setArchive] = useState<{ uuid: string; name: string } | null>(null);
     const [busy, setBusy] = useState(false);
     const [actionError, setActionError] = useState<string | null>(null);
@@ -62,7 +64,7 @@ export default function ModelConfigurationsManager({ docsUrl }: { docsUrl?: stri
     };
 
     return <PageLayout eyebrow="build" title="Models"
-        description={<>Create named model configurations using your <Link href="/provider-connections" className="underline">provider connections</Link> in Realtime, YourVoiceOS, or BYOK mode.
+        description={<>Create named model configurations using your <Link href="/provider-connections" className="underline">provider connections</Link> in {offersModelAccount ? "Realtime, YourVoiceOS, or BYOK" : "Realtime or BYOK"} mode.
             {docsUrl && <> <a href={docsUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 underline">Learn more<ExternalLink className="h-3 w-3" /></a></>}</>}
     >
         {showConnect && <DograhAccountConnect reconnect={!connectedHere && dograh.status === "invalid"}
