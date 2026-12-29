@@ -181,7 +181,7 @@ async def _public_addresses(domain: str) -> list[str]:
             ),
             timeout=5,
         )
-    except (OSError, UnicodeError, asyncio.TimeoutError):
+    except (OSError, UnicodeError):
         return []
     return sorted({str(item[4][0]) for item in found})
 

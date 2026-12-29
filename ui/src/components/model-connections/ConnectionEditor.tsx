@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { clearVoiceCache } from "@/components/VoiceSelector";
 import { clearVoiceInfoCache } from "@/components/VoiceSelectorModal";
+import { useOffersModelAccount } from "@/components/yvos/ModelAccountOffer";
 import { detailFromError } from "@/lib/apiError";
 
 import { connectionProviders, schemaDefaults } from "./configuration";
@@ -39,7 +40,11 @@ export function ConnectionEditor({ catalog, connection, onSaved, providerKeys, r
     /** Inside a dialog, which supplies the heading. */
     embedded?: boolean;
 }) {
-    const providers = forService(connectionProviders(catalog), catalog, providerKeys, role);
+    const offersModelAccount = useOffersModelAccount();
+    const allProviders = forService(connectionProviders(catalog), catalog, providerKeys, role);
+    // An existing connection stays editable, and a list asked for by name is kept.
+    const providers = offersModelAccount || connection || providerKeys ? allProviders
+        : Object.fromEntries(Object.entries(allProviders).filter(([key]) => key !== "dograh"));
     const initialProvider = connection?.provider || Object.keys(providers)[0] || "";
     const [provider, setProvider] = useState(initialProvider);
     const [name, setName] = useState(connection?.name || "");
