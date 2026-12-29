@@ -10,7 +10,8 @@
 #   Pull request that changes this build   build + every check, publishes nothing
 #   Actions tab -> "Run workflow"          the same, then publishes the images
 #
-# Published names (the tag is the commit they were built from):
+# Published names (the tag is the commit they were built from;
+# :latest is the same image and speeds up the next build):
 #   ghcr.io/marketingaiofficial-ops/yourvoiceos-api:<12-character commit>
 #   ghcr.io/marketingaiofficial-ops/yourvoiceos-ui:<12-character commit>
 #
@@ -36,7 +37,7 @@ permissions:
 
 concurrency:
   group: yvos-build-images-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   images:
@@ -63,8 +64,9 @@ jobs:
           commit="$(git rev-parse HEAD)"
           {
             echo "COMMIT=$commit"
-            echo "API=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/yourvoiceos-api:${commit:0:12}"
-            echo "UI=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/yourvoiceos-ui:${commit:0:12}"
+            echo "TAG=${commit:0:12}"
+            echo "API=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/yourvoiceos-api"
+            echo "UI=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/yourvoiceos-ui"
           } >> "$GITHUB_ENV"
 
       - name: Check the source for secrets
@@ -75,10 +77,22 @@ jobs:
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
           df -h /
 
+      - name: Sign in to GitHub's image store
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          REGISTRY_TOKEN: ${{ github.token }}
+        run: echo "$REGISTRY_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+
+      # Parts that did not change are taken from the last published image
+      # (:latest). The PC then downloads only what changed, not 2 GB each time,
+      # and the Python packages stay the same until requirements change. When
+      # there is no earlier image to reuse, everything is built fresh.
       - name: Build both images
         run: |
           build() {
-            docker build --platform linux/amd64 --file "$1/Dockerfile" --tag "$2" \
+            docker build --platform linux/amd64 --file "$1/Dockerfile" \
+              --tag "$2:$TAG" --tag "$2:latest" \
+              --cache-from "$2:latest" --build-arg BUILDKIT_INLINE_CACHE=1 \
               --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
               --label "org.opencontainers.image.revision=$COMMIT" .
           }
@@ -87,7 +101,7 @@ jobs:
 
       - name: Check every image layer for secrets
         run: |
-          for image in "$API" "$UI"; do
+          for image in "$API:$TAG" "$UI:$TAG"; do
             echo "== $image"
             docker save --output "$RUNNER_TEMP/image.tar" "$image"
             python3 scripts/yvos/check_no_secrets.py image "$RUNNER_TEMP/image.tar"
@@ -112,10 +126,10 @@ jobs:
             -e ENABLE_TELEMETRY=false
             -e OSS_JWT_SECRET=smoke-test-only
           )
-          docker run -d --name api --network smoke -p 8000:8000 "${settings[@]}" "$API"
+          docker run -d --name api --network smoke -p 8000:8000 "${settings[@]}" "$API:$TAG"
           docker run -d --name ui --network smoke -p 3010:3010 \
             -e HOSTNAME=0.0.0.0 -e BACKEND_URL=http://api:8000 -e NODE_ENV=oss \
-            -e ENABLE_TELEMETRY=false "$UI"
+            -e ENABLE_TELEMETRY=false "$UI:$TAG"
 
           answers() {
             for _ in $(seq 60); do
@@ -136,6 +150,10 @@ jobs:
           docker exec api python -c "import api.db.yvos_secrets, api.db.secret_columns"
           echo "OK the encrypted-keys code is in the image"
 
+          echo "::group::Python packages, to compare with the live image"
+          docker exec api python -c "from importlib.metadata import distributions as d; print(*sorted({x.name.lower() + '==' + x.version for x in d()}), sep=chr(10))"
+          echo "::endgroup::"
+
       - name: Show the logs if the app did not start
         if: failure()
         run: |
@@ -144,13 +162,15 @@ jobs:
 
       - name: Publish
         if: github.event_name == 'workflow_dispatch'
-        env:
-          REGISTRY_TOKEN: ${{ github.token }}
         run: |
-          echo "$REGISTRY_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
-          docker push "$API"
-          docker push "$UI"
-          docker logout ghcr.io
+          for image in "$API" "$UI"; do
+            docker push "$image:$TAG"
+            docker push "$image:latest"
+          done
+
+      - name: Sign out
+        if: always()
+        run: docker logout ghcr.io
 
       - name: Summary
         run: |
@@ -161,7 +181,7 @@ jobs:
               echo "Built and checked only. Nothing was published:"
             fi
             echo
-            docker image inspect --format '- `{{index .RepoTags 0}}`, {{.Size}} bytes' "$API" "$UI"
+            docker image inspect --format '- `{{index .RepoTags 0}}`, {{.Size}} bytes' "$API:$TAG" "$UI:$TAG"
             echo
             echo "Commit $COMMIT"
           } >> "$GITHUB_STEP_SUMMARY"
