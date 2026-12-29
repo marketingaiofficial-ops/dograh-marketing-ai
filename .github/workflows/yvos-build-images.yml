@@ -1,0 +1,167 @@
+# YourVoiceOS image builds (fork add-on; not part of upstream Dograh).
+#
+# Builds the two images marl's PC runs, api and ui, on GitHub's machines, so
+# the PC only has to download the finished version. Building on the PC fills
+# its small C: drive with several GB each time.
+#
+# It never touches the PC or the live site. Someone still has to pull the
+# images there, back up, and switch.
+#
+#   Pull request that changes this build   build + every check, publishes nothing
+#   Actions tab -> "Run workflow"          the same, then publishes the images
+#
+# Published names (the tag is the commit they were built from):
+#   ghcr.io/marketingaiofficial-ops/yourvoiceos-api:<12-character commit>
+#   ghcr.io/marketingaiofficial-ops/yourvoiceos-ui:<12-character commit>
+#
+# No secret is used: the images are built from a clean copy of this public
+# repository, and the only token is GitHub's own, used in the publish step.
+# scripts/yvos/check_no_secrets.py stops the run if a key, .env file or
+# database dump is found in the source or in any image layer.
+name: YourVoiceOS build images
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/yvos-build-images.yml"
+      - "scripts/yvos/check_no_secrets.py"
+      - "api/Dockerfile"
+      - "ui/Dockerfile"
+      - ".dockerignore"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: yvos-build-images-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  images:
+    # Only on marl's fork, never on upstream copies.
+    if: github.repository == 'marketingaiofficial-ops/dograh-marketing-ai'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    env:
+      DOCKER_BUILDKIT: "1"
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Get the public Pipecat dependency
+        run: git submodule update --init --recursive -- pipecat
+
+      - name: Name the images
+        run: |
+          commit="$(git rev-parse HEAD)"
+          {
+            echo "COMMIT=$commit"
+            echo "API=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/yourvoiceos-api:${commit:0:12}"
+            echo "UI=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/yourvoiceos-ui:${commit:0:12}"
+          } >> "$GITHUB_ENV"
+
+      - name: Check the source for secrets
+        run: python3 scripts/yvos/check_no_secrets.py source
+
+      - name: Make room on the build machine
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
+          df -h /
+
+      - name: Build both images
+        run: |
+          build() {
+            docker build --platform linux/amd64 --file "$1/Dockerfile" --tag "$2" \
+              --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+              --label "org.opencontainers.image.revision=$COMMIT" .
+          }
+          build api "$API"
+          build ui "$UI"
+
+      - name: Check every image layer for secrets
+        run: |
+          for image in "$API" "$UI"; do
+            echo "== $image"
+            docker save --output "$RUNNER_TEMP/image.tar" "$image"
+            python3 scripts/yvos/check_no_secrets.py image "$RUNNER_TEMP/image.tar"
+            rm "$RUNNER_TEMP/image.tar"
+          done
+
+      # An empty throwaway system. Nothing here is a real password.
+      - name: Start the images and open the app
+        run: |
+          docker network create smoke
+          docker run -d --name postgres --network smoke \
+            -e POSTGRES_PASSWORD=postgres pgvector/pgvector:pg17
+          docker run -d --name redis --network smoke redis:7
+          for _ in $(seq 30); do
+            docker exec postgres pg_isready -h localhost -U postgres && break
+            sleep 2
+          done
+
+          settings=(
+            -e DATABASE_URL=postgresql+asyncpg://postgres:postgres@postgres:5432/postgres
+            -e REDIS_URL=redis://redis:6379
+            -e ENABLE_TELEMETRY=false
+            -e OSS_JWT_SECRET=smoke-test-only
+          )
+          docker run -d --name api --network smoke -p 8000:8000 "${settings[@]}" "$API"
+          docker run -d --name ui --network smoke -p 3010:3010 \
+            -e HOSTNAME=0.0.0.0 -e BACKEND_URL=http://api:8000 -e NODE_ENV=oss \
+            -e ENABLE_TELEMETRY=false "$UI"
+
+          answers() {
+            for _ in $(seq 60); do
+              if curl --fail --silent --show-error --output /dev/null "$1"; then
+                echo "OK $1"
+                return 0
+              fi
+              sleep 5
+            done
+            echo "::error::$1 did not answer"
+            return 1
+          } 2>/dev/null
+          answers http://localhost:8000/api/v1/health
+          answers http://localhost:3010/auth/login
+
+          # The live database holds locked keys (PR 38). An image without this
+          # code must never reach the PC.
+          docker exec api python -c "import api.db.yvos_secrets, api.db.secret_columns"
+          echo "OK the encrypted-keys code is in the image"
+
+      - name: Show the logs if the app did not start
+        if: failure()
+        run: |
+          docker logs --tail 100 api || true
+          docker logs --tail 50 ui || true
+
+      - name: Publish
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          REGISTRY_TOKEN: ${{ github.token }}
+        run: |
+          echo "$REGISTRY_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker push "$API"
+          docker push "$UI"
+          docker logout ghcr.io
+
+      - name: Summary
+        run: |
+          {
+            if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+              echo "Published, not installed anywhere:"
+            else
+              echo "Built and checked only. Nothing was published:"
+            fi
+            echo
+            docker image inspect --format '- `{{index .RepoTags 0}}`, {{.Size}} bytes' "$API" "$UI"
+            echo
+            echo "Commit $COMMIT"
+          } >> "$GITHUB_STEP_SUMMARY"
