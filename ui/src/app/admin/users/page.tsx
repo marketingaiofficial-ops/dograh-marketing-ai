@@ -14,8 +14,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { AdminPage } from '@/components/yvos/admin/AdminShell';
 import { LoginAsButton } from '@/components/yvos/admin/LoginAsButton';
 import { Pager } from '@/components/yvos/admin/Pager';
+import { UserAccessMenu } from '@/components/yvos/admin/UserAccessMenu';
 import { roleLabel } from '@/lib/access/permissions';
 import { detailFromError } from '@/lib/apiError';
+import { useAuth } from '@/lib/auth';
 
 const PAGE = 50;
 const ROLES = ['owner', 'admin', 'editor', 'analyst', 'viewer'];
@@ -30,9 +32,12 @@ export default function AdminUsersPage() {
 
 function AdminUsers() {
     const params = useSearchParams();
+    const { user: signedIn } = useAuth();
+    const me = signedIn ? String(signedIn.id) : null;
     const [customers, setCustomers] = useState<CustomerOut[]>([]);
     const [customer, setCustomer] = useState(params.get('customer') ?? '');
     const [role, setRole] = useState('');
+    const [status, setStatus] = useState<'' | 'admins' | 'blocked'>('');
     const [users, setUsers] = useState<PlatformUserOut[]>([]);
     const [total, setTotal] = useState(0);
     const [offset, setOffset] = useState(0);
@@ -48,6 +53,7 @@ function AdminUsers() {
                 ...(query ? { search: query } : {}),
                 ...(customer ? { organization_id: Number(customer) } : {}),
                 ...(role ? { role } : {}),
+                ...(status ? { status } : {}),
             },
         });
         if (res.error) setError(detailFromError(res.error, 'Could not load users.'));
@@ -56,7 +62,7 @@ function AdminUsers() {
             setUsers(res.data?.users ?? []);
             setTotal(res.data?.total ?? 0);
         }
-    }, [offset, query, customer, role]);
+    }, [offset, query, customer, role, status]);
 
     useEffect(() => {
         void load();
@@ -73,7 +79,9 @@ function AdminUsers() {
             title="Users"
             description={selected
                 ? `${total} ${total === 1 ? 'person' : 'people'} in ${selected.name || `workspace ${selected.organization_id}`} (owner ${selected.owner_email ?? 'none'}).`
-                : `${total} people have an account on the platform.`}
+                : status || role || query
+                    ? `${total} ${total === 1 ? 'person matches' : 'people match'}.`
+                    : `${total} people have an account on the platform.`}
         >
             <div className="mb-3 flex flex-wrap gap-2">
                 <select
@@ -97,6 +105,16 @@ function AdminUsers() {
                 >
                     <option value="">All roles</option>
                     {ROLES.map((r) => <option key={r} value={r}>{roleLabel(r)}</option>)}
+                </select>
+                <select
+                    aria-label="Show"
+                    value={status}
+                    onChange={(e) => { setOffset(0); setStatus(e.target.value as typeof status); }}
+                    className="h-9 max-w-full rounded-md border border-input bg-background px-3 text-sm"
+                >
+                    <option value="">Everybody</option>
+                    <option value="admins">Platform admins</option>
+                    <option value="blocked">Blocked</option>
                 </select>
             </div>
             <form
@@ -129,8 +147,12 @@ function AdminUsers() {
                                         <div className="font-medium">
                                             {u.email ?? `User ${u.id}`}
                                             {u.is_superuser && <Badge className="ml-2">Platform admin</Badge>}
+                                            {u.blocked_at && <Badge variant="destructive" className="ml-2">Blocked</Badge>}
                                         </div>
-                                        <div className="text-xs text-muted-foreground">#{u.id}</div>
+                                        <div className="text-xs text-muted-foreground">
+                                            #{u.id}
+                                            {u.blocked_at && ` · ${u.blocked_reason} · since ${new Date(u.blocked_at).toLocaleDateString()}`}
+                                        </div>
                                     </TableCell>
                                     <TableCell className="text-sm">
                                         {u.workspaces.length === 0 ? (
@@ -150,9 +172,10 @@ function AdminUsers() {
                                     </TableCell>
                                     <TableCell className="text-sm">{u.created_at ? new Date(u.created_at).toLocaleDateString() : '-'}</TableCell>
                                     <TableCell className="text-right">
-                                        {!u.is_superuser && u.email && (
-                                            <LoginAsButton userId={u.id} email={u.email} />
-                                        )}
+                                        <div className="flex items-center justify-end gap-1">
+                                            {!u.is_superuser && u.email && <LoginAsButton userId={u.id} email={u.email} />}
+                                            {me && me !== String(u.id) && <UserAccessMenu user={u} onDone={load} />}
+                                        </div>
                                     </TableCell>
                                 </TableRow>
                             ))}

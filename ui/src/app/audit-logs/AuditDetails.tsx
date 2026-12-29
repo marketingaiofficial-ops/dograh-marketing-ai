@@ -12,14 +12,17 @@ import { detailFromError } from '@/lib/apiError';
 import { dateParts } from './auditLogs';
 
 /** One entry in full: who, how, from where, and every old and new value. */
-export function AuditDetails({ entry, timezone, onClose }: {
+export function AuditDetails({ entry, loaded, timezone, onClose }: {
     entry: AuditEntry | null;
+    /** The whole entry, when the caller already has it (the admin panel). */
+    loaded?: AuditEntryDetail | null;
     timezone: string;
     onClose: () => void;
 }) {
-    const [detail, setDetail] = useState<AuditEntryDetail | null>(null);
+    const [fetched, setDetail] = useState<AuditEntryDetail | null>(null);
     const [error, setError] = useState<string | null>(null);
-    const id = entry?.id;
+    const detail = loaded ?? fetched;
+    const id = loaded ? undefined : entry?.id;
 
     useEffect(() => {
         setDetail(null);

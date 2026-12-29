@@ -6,7 +6,7 @@
  * add or remove credit, manage per-minute plans.
  */
 
-import { RefreshCw } from "lucide-react";
+import { Plus, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -36,6 +36,8 @@ import { detailFromError } from "@/lib/apiError";
 import { useAuth } from "@/lib/auth";
 import { getLocalTimezone } from "@/lib/dateTime";
 
+import { AddCustomerDialog } from "./AddCustomerDialog";
+
 export type CustomerAction = { kind: "enable" | "adjust" | "plan"; customer: CustomerOut } | null;
 
 const toPaise = (value: string) => Math.round(Number(value || 0) * 100);
@@ -64,6 +66,7 @@ export function CustomersPanel({ showPlans = true, detailHref, initialFilter }: 
     const [search, setSearch] = useState("");
     const [filter, setFilter] = useState<Filter>(initialFilter && initialFilter in FILTERS ? (initialFilter as Filter) : "active");
     const [action, setAction] = useState<CustomerAction>(null);
+    const [adding, setAdding] = useState(false);
     const [planEdit, setPlanEdit] = useState<PlanOut | "new" | null>(null);
     const hasFetched = useRef(false);
 
@@ -94,7 +97,7 @@ export function CustomersPanel({ showPlans = true, detailHref, initialFilter }: 
         const kept = customers.filter(FILTERS[filter].test);
         if (!q) return kept;
         return kept.filter((c) =>
-            [c.name, c.owner_email, String(c.organization_id)].some((v) => v?.toLowerCase().includes(q)),
+            [c.name, c.owner_email, c.invited_owner_email, String(c.organization_id)].some((v) => v?.toLowerCase().includes(q)),
         );
     }, [customers, search, filter]);
 
@@ -115,7 +118,8 @@ export function CustomersPanel({ showPlans = true, detailHref, initialFilter }: 
 
     return (
         <>
-            <div className="mb-4 flex justify-end gap-2">
+            <div className="mb-4 flex flex-wrap justify-end gap-2">
+                {!showPlans && <Button onClick={() => setAdding(true)}><Plus className="mr-1 h-4 w-4" />Add customer</Button>}
                 <Button variant="outline" onClick={() => void sweep()}>Charge finished calls now</Button>
                 <Button variant="outline" size="icon" aria-label="Refresh" onClick={() => void load()}>
                     <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
@@ -178,7 +182,9 @@ export function CustomersPanel({ showPlans = true, detailHref, initialFilter }: 
                                                     {c.deleted ? " · deleted" : ""}
                                                 </div>
                                             </TableCell>
-                                            <TableCell className="text-sm">{c.owner_email ?? <span className="text-muted-foreground">No owner</span>}</TableCell>
+                                            <TableCell className="text-sm">{c.owner_email ?? (
+                                                <span className="text-muted-foreground">{c.invited_owner_email ? `Invited: ${c.invited_owner_email}` : "No owner"}</span>
+                                            )}</TableCell>
                                             <TableCell className="text-sm">
                                                 {c.billing_enabled ? (c.plan_name ?? "-") : <Badge variant="secondary">Billing off</Badge>}
                                             </TableCell>
@@ -252,6 +258,7 @@ export function CustomersPanel({ showPlans = true, detailHref, initialFilter }: 
             )}
 
             <CustomerActionDialog action={action} plans={plans} onClose={() => setAction(null)} onDone={load} />
+            <AddCustomerDialog open={adding} onClose={() => setAdding(false)} onDone={load} />
             <PlanDialog plan={planEdit} onClose={() => setPlanEdit(null)} onDone={load} />
         </>
     );

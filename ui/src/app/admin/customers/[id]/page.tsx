@@ -27,6 +27,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
+import { AddCustomerDialog } from '@/components/yvos/admin/AddCustomerDialog';
 import { AdminCallsTable } from '@/components/yvos/admin/AdminCallsTable';
 import { AdminPage } from '@/components/yvos/admin/AdminShell';
 import { type CustomerAction, CustomerActionDialog } from '@/components/yvos/admin/CustomersPanel';
@@ -57,6 +58,7 @@ export default function AdminWorkspacePage() {
     const [loading, setLoading] = useState(true);
     const [action, setAction] = useState<CustomerAction>(null);
     const [suspendOpen, setSuspendOpen] = useState(false);
+    const [inviteOpen, setInviteOpen] = useState(false);
 
     const load = useCallback(async () => {
         if (!Number.isFinite(orgId)) return;
@@ -134,14 +136,17 @@ export default function AdminWorkspacePage() {
 
     const name = detail?.name || `Workspace ${orgId}`;
     const billing = detail?.billing;
+    const hasOwner = !!detail?.members.some((m) => m.role === 'owner');
+    const inviteExpired = !!detail?.owner_invite_expires_at && new Date(detail.owner_invite_expires_at) < new Date();
 
     return (
         <AdminPage
             title={name}
             description={detail ? `Workspace #${detail.organization_id}${detail.created_at ? ` · since ${new Date(detail.created_at).toLocaleDateString()}` : ''}` : undefined}
             actions={
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                     <Button variant="ghost" asChild><Link href="/admin/customers"><ArrowLeft className="mr-1 h-4 w-4" />All customers</Link></Button>
+                    <Button variant="outline" asChild><Link href={`/admin/activity?customer=${orgId}`}>Activity</Link></Button>
                     <Button variant="outline" size="icon" aria-label="Refresh" onClick={() => void reload()}>
                         <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
                     </Button>
@@ -170,6 +175,22 @@ export default function AdminWorkspacePage() {
                                 Suspend workspace
                             </Button>
                         </div>
+                    )}
+
+                    {!hasOwner && !detail.deleted && (
+                        <Card>
+                            <CardHeader className="flex flex-col items-start justify-between gap-4 space-y-0 sm:flex-row">
+                                <div>
+                                    <CardTitle className="text-base">{detail.invited_owner_email ? 'Waiting for the owner to join' : 'This workspace has no owner'}</CardTitle>
+                                    <CardDescription>
+                                        {detail.invited_owner_email
+                                            ? `${detail.invited_owner_email} was invited. ${inviteExpired ? 'The link has expired.' : `The link works until ${new Date(detail.owner_invite_expires_at ?? '').toLocaleString()}.`}`
+                                            : 'Invite somebody to own and manage it.'}
+                                    </CardDescription>
+                                </div>
+                                <Button size="sm" onClick={() => setInviteOpen(true)}>{detail.invited_owner_email ? 'Make a new link' : 'Invite the owner'}</Button>
+                            </CardHeader>
+                        </Card>
                     )}
 
                     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -343,6 +364,12 @@ export default function AdminWorkspacePage() {
             )}
 
             <CustomerActionDialog action={action} plans={plans} onClose={() => setAction(null)} onDone={reload} />
+            <AddCustomerDialog
+                open={inviteOpen}
+                workspace={{ id: orgId, name, email: detail?.invited_owner_email }}
+                onClose={() => setInviteOpen(false)}
+                onDone={load}
+            />
             <SuspendDialog open={suspendOpen} orgId={orgId} name={name} onClose={() => setSuspendOpen(false)} onDone={reload} />
         </AdminPage>
     );

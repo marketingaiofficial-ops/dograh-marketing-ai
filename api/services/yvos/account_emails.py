@@ -21,6 +21,7 @@ from datetime import UTC, datetime, timedelta
 from loguru import logger
 
 from api.db import db_client
+from api.db.yvos_access_client import yvos_access_db
 from api.db.yvos_client import yvos_db
 from api.schemas.auth import MIN_PASSWORD_LENGTH
 from api.services.auth.password import MAX_PASSWORD_BYTES
@@ -144,7 +145,7 @@ async def confirm_reset(token: str, new_password: str) -> None:
     if user_id is None:
         raise ResetError("This reset link is not valid any more. Ask for a new one.")
     user = await db_client.get_user_by_id(user_id)
-    if user is None:
+    if user is None or await yvos_access_db.is_blocked(user.id):
         raise ResetError("This reset link is not valid any more. Ask for a new one.")
     password_hash = await asyncio.to_thread(hash_password, new_password)
     # Dograh's own update: bumps password_version, so every session ends.
