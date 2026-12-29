@@ -22,6 +22,15 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  async redirects() {
+    // YourVoiceOS: old pages the admin panel and the menus replaced. Dograh's
+    // own files stay as they are.
+    return [
+      { source: "/automation", destination: "/", permanent: false },
+      { source: "/superadmin", destination: "/admin", permanent: false },
+      { source: "/superadmin/runs", destination: "/admin/calls", permanent: false },
+    ];
+  },
   async rewrites() {
     return [
       {

@@ -1006,6 +1006,7 @@ class YvosClient:
                     "email": r[1],
                     "role": r[2],
                     "is_superuser": bool(r[3]),
+                    "opens_here": r[4] == organization_id,
                 }
                 for r in (
                     await s.execute(
@@ -1014,6 +1015,7 @@ class YvosClient:
                             UserModel.email,
                             org_users.c.role,
                             UserModel.is_superuser,
+                            UserModel.selected_organization_id,
                         )
                         .join(UserModel, UserModel.id == org_users.c.user_id)
                         .where(org_users.c.organization_id == organization_id)

@@ -11195,6 +11195,10 @@ export type WorkspaceMemberOut = {
      * Is Superuser
      */
     is_superuser?: boolean;
+    /**
+     * Opens Here
+     */
+    opens_here?: boolean;
 };
 
 /**

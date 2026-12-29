@@ -318,6 +318,9 @@ class WorkspaceMemberOut(BaseModel):
     email: str | None = None
     role: str | None = None
     is_superuser: bool = False
+    # False when this person last used another workspace: signing in as them
+    # opens that one.
+    opens_here: bool = True
 
 
 class PlatformCallOut(BaseModel):
