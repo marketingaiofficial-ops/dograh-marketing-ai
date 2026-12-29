@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CustomerActionDialog, CustomersPanel } from "./CustomersPanel";
 
-const mocks = vi.hoisted(() => ({ customers: vi.fn(), plans: vi.fn(), adjust: vi.fn() }));
+const mocks = vi.hoisted(() => ({ customers: vi.fn(), plans: vi.fn(), adjust: vi.fn(), white: vi.fn() }));
 
 vi.mock("@/lib/auth", () => {
     const auth = { user: { id: 1 }, loading: false };
@@ -13,6 +13,7 @@ vi.mock("@/client/sdk.gen", () => ({
     adminListCustomersApiV1YvosAdminCustomersGet: mocks.customers,
     adminListPlansApiV1YvosAdminPlansGet: mocks.plans,
     adminAdjustBalanceApiV1YvosAdminCustomersOrganizationIdAdjustPost: mocks.adjust,
+    adminSetWhiteLabelApiV1YvosAdminCustomersOrganizationIdWhiteLabelPut: mocks.white,
 }));
 
 const base = { members: 1, billing_enabled: false, calls_this_period: 0, seconds_this_period: 0 };
@@ -46,6 +47,19 @@ describe("customers list", () => {
         unmount();
         render(<CustomersPanel showPlans={false} initialFilter="nonsense" />);
         expect(await screen.findByText("Good Clinic")).toBeTruthy();
+    });
+
+    it("turns white-label on from the list, and leaves it off when that fails", async () => {
+        render(<CustomersPanel showPlans={false} />);
+        const button = await screen.findByRole("switch", { name: "White-label for Good Clinic" });
+        mocks.white.mockResolvedValueOnce({ error: { detail: "No" } });
+        fireEvent.click(button);
+        await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
+        expect(button.getAttribute("aria-checked")).toBe("false");
+        mocks.white.mockResolvedValueOnce({ data: {} });
+        fireEvent.click(button);
+        await waitFor(() => expect(button.getAttribute("aria-checked")).toBe("true"));
+        expect(mocks.white).toHaveBeenLastCalledWith({ path: { organization_id: 1 }, body: { enabled: true } });
     });
 
     it("does not save an amount that is not a number", async () => {

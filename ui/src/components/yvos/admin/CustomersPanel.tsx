@@ -20,6 +20,7 @@ import {
     adminListCustomersApiV1YvosAdminCustomersGet,
     adminListPlansApiV1YvosAdminPlansGet,
     adminRunSweepApiV1YvosAdminBillingSweepPost,
+    adminSetWhiteLabelApiV1YvosAdminCustomersOrganizationIdWhiteLabelPut,
     adminUpdatePlanApiV1YvosAdminPlansPlanIdPut,
 } from "@/client/sdk.gen";
 import type { CustomerOut, PlanOut } from "@/client/types.gen";
@@ -50,6 +51,7 @@ const FILTERS = {
     low: { label: "Paused or low balance", test: (c: CustomerOut) => !c.deleted && (!!c.paused || !!c.low_balance) },
     billing: { label: "Billing on", test: (c: CustomerOut) => !c.deleted && !!c.billing_enabled },
     nobilling: { label: "Billing off", test: (c: CustomerOut) => !c.deleted && !c.billing_enabled },
+    whitelabel: { label: "White-label on", test: (c: CustomerOut) => !c.deleted && !!c.white_label },
     deleted: { label: "Deleted", test: (c: CustomerOut) => !!c.deleted },
 } as const;
 type Filter = keyof typeof FILTERS;
@@ -68,6 +70,7 @@ export function CustomersPanel({ showPlans = true, detailHref, initialFilter }: 
     const [filter, setFilter] = useState<Filter>(initialFilter && initialFilter in FILTERS ? (initialFilter as Filter) : "active");
     const [action, setAction] = useState<CustomerAction>(null);
     const [adding, setAdding] = useState(false);
+    const [switching, setSwitching] = useState<number | null>(null);
     const [planEdit, setPlanEdit] = useState<PlanOut | "new" | null>(null);
     const hasFetched = useRef(false);
 
@@ -115,6 +118,22 @@ export function CustomersPanel({ showPlans = true, detailHref, initialFilter }: 
         if (res.error) toast.error(detailFromError(res.error, "Sweep failed."));
         else toast.success("Finished calls charged.");
         await load();
+    };
+
+    const setWhiteLabel = async (c: CustomerOut, enabled: boolean) => {
+        setSwitching(c.organization_id);
+        const res = await adminSetWhiteLabelApiV1YvosAdminCustomersOrganizationIdWhiteLabelPut({
+            path: { organization_id: c.organization_id },
+            body: { enabled },
+        });
+        setSwitching(null);
+        if (res.error) {
+            toast.error(detailFromError(res.error, "Could not change white-label."));
+            return;
+        }
+        setCustomers((all) => all.map((x) => (x.organization_id === c.organization_id ? { ...x, white_label: enabled } : x)));
+        const who = c.name || `Workspace ${c.organization_id}`;
+        toast.success(enabled ? `White-label is on for ${who}. They can now set their brand in Settings.` : `White-label is off for ${who}. Their brand is hidden.`);
     };
 
     const download = async () => {
@@ -171,6 +190,7 @@ export function CustomersPanel({ showPlans = true, detailHref, initialFilter }: 
                                         <TableHead className="text-right">Balance</TableHead>
                                         <TableHead className="text-right">This month</TableHead>
                                         <TableHead>Last call</TableHead>
+                                        <TableHead>White-label</TableHead>
                                         <TableHead />
                                     </TableRow>
                                 </TableHeader>
@@ -183,7 +203,6 @@ export function CustomersPanel({ showPlans = true, detailHref, initialFilter }: 
                                                         <Link className="hover:underline" href={detailHref(c.organization_id)}>{c.name || `Workspace ${c.organization_id}`}</Link>
                                                     ) : (c.name || `Workspace ${c.organization_id}`)}
                                                     {c.suspended && <Badge variant="destructive" className="ml-2">Suspended</Badge>}
-                                                    {c.white_label && <Badge variant="secondary" className="ml-2">White-label</Badge>}
                                                 </div>
                                                 <div className="text-xs text-muted-foreground">
                                                     #{c.organization_id} · {c.members} member{c.members === 1 ? "" : "s"}
@@ -207,6 +226,14 @@ export function CustomersPanel({ showPlans = true, detailHref, initialFilter }: 
                                                 <div className="text-xs text-muted-foreground">{c.billing_enabled ? `${rupees(c.spent_paise_this_period)} charged` : "not charged"}</div>
                                             </TableCell>
                                             <TableCell className="text-sm">{c.last_call_at ? new Date(c.last_call_at).toLocaleDateString() : "-"}</TableCell>
+                                            <TableCell>
+                                                <Switch
+                                                    aria-label={`White-label for ${c.name || `Workspace ${c.organization_id}`}`}
+                                                    checked={!!c.white_label}
+                                                    disabled={c.deleted || switching === c.organization_id}
+                                                    onCheckedChange={(on) => void setWhiteLabel(c, on)}
+                                                />
+                                            </TableCell>
                                             <TableCell className="text-right">
                                                 {c.billing_enabled ? (
                                                     <div className="flex justify-end gap-1">
@@ -220,7 +247,7 @@ export function CustomersPanel({ showPlans = true, detailHref, initialFilter }: 
                                         </TableRow>
                                     ))}
                                     {shown.length === 0 && !loading && (
-                                        <TableRow><TableCell colSpan={7} className="text-center text-sm text-muted-foreground">No workspaces.</TableCell></TableRow>
+                                        <TableRow><TableCell colSpan={8} className="text-center text-sm text-muted-foreground">No workspaces.</TableCell></TableRow>
                                     )}
                                 </TableBody>
                             </Table>
