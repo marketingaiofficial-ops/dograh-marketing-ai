@@ -3,6 +3,8 @@
 import posthog from 'posthog-js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { getDefaultModelConfiguration } from '@/client/sdk.gen';
+import { useOffersModelAccount } from '@/components/yvos/ModelAccountOffer';
 import { PostHogEvent } from '@/constants/posthog-events';
 import { useAppConfig } from '@/context/AppConfigContext';
 import { useDograhAccount } from '@/context/DograhAccountContext';
@@ -20,8 +22,10 @@ export function useModelSetup(source: 'builder' | 'call', enabled = true) {
     const selfHosted = config?.deploymentMode === 'oss';
     const dograh = useDograhAccount(enabled && (selfHosted || source === 'builder'));
     const { loading: onboardingLoading, loadFailed: onboardingUnavailable, hasCompletedAction, markActionCompleted } = useOnboarding();
+    const offersModelAccount = useOffersModelAccount();
     const [open, setOpen] = useState(false);
     const resolve = useRef<((proceed: boolean) => void) | null>(null);
+    const reading = useRef<object | null>(null);
     const dismissalKey: OnboardingActionKey = `model_setup_dismissed:${organization ?? ''}`;
     const dismissed = hasCompletedAction(dismissalKey);
     const needsSetup = selfHosted && (dograh.status === 'missing' || dograh.status === 'invalid');
@@ -34,16 +38,27 @@ export function useModelSetup(source: 'builder' | 'call', enabled = true) {
     // never resume an abandoned request or call under a different account.
     useEffect(() => {
         setOpen(false);
-        return () => { resolve.current?.(false); resolve.current = null; };
+        return () => { resolve.current?.(false); resolve.current = null; reading.current = null; };
     }, [enabled, scope]);
 
     const ensureSetup = useCallback(async () => {
         if (!enabled || checking || resolve.current) return false;
         if (!needsSetup || (source === 'call' && dismissed)) return true;
+        // Customers often run on models the platform set up for them. Then there
+        // is nothing to choose, so don't stop their call to ask.
+        if (!offersModelAccount) {
+            if (reading.current) return false;
+            const visit = reading.current = {};
+            const current = await getDefaultModelConfiguration().catch(() => null);
+            // Closed, or another workspace was picked, while reading.
+            if (reading.current !== visit) return false;
+            reading.current = null;
+            if (!current?.data || current.data.model_configuration_uuid) return true;
+        }
         posthog.capture(PostHogEvent.MODEL_SETUP_SHOWN, { dograh_status: dograh.status, source });
         setOpen(true);
         return new Promise<boolean>(done => { resolve.current = done; });
-    }, [enabled, checking, needsSetup, source, dismissed, dograh.status]);
+    }, [enabled, checking, needsSetup, source, dismissed, dograh.status, offersModelAccount]);
 
     const close = (proceed: boolean) => {
         setOpen(false);

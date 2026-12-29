@@ -16,6 +16,7 @@ import SpinLoader from "@/components/SpinLoader";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { Toaster } from "@/components/ui/sonner";
 import { LoginAsBanner } from "@/components/yvos/LoginAsBanner";
+import { ModelAccountOfferProvider } from "@/components/yvos/ModelAccountOffer";
 import { AccessProvider } from "@/context/AccessContext";
 import { AppConfigProvider } from "@/context/AppConfigContext";
 import { DograhAccountProvider } from "@/context/DograhAccountContext";
@@ -98,6 +99,7 @@ export default function RootLayout({
                     <TelephonyConfigWarningsProvider>
                       <OnboardingProvider>
                         <DograhAccountProvider>
+                          <ModelAccountOfferProvider>
                           <PostHogIdentify />
                           {reoClientId ? <ReoProvider clientId={reoClientId} /> : null}
                           <AppLayout>
@@ -105,6 +107,7 @@ export default function RootLayout({
                           </AppLayout>
                           <Toaster />
                           <ChatwootWidget />
+                          </ModelAccountOfferProvider>
                         </DograhAccountProvider>
                       </OnboardingProvider>
                     </TelephonyConfigWarningsProvider>
