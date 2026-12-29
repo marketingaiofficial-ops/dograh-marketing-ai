@@ -8,6 +8,7 @@ import type { SystemStatusOut } from '@/client/types.gen';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { AdminPage } from '@/components/yvos/admin/AdminShell';
+import { GoogleSignInCard } from '@/components/yvos/admin/GoogleSignInCard';
 import { detailFromError } from '@/lib/apiError';
 
 export default function AdminSystemPage() {
@@ -79,6 +80,7 @@ export default function AdminSystemPage() {
                     </CardContent>
                 </Card>
             )}
+            <GoogleSignInCard />
         </AdminPage>
     );
 }

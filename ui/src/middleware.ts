@@ -13,7 +13,7 @@ import { PUBLIC_PAGES } from '@/lib/publicPages';
 // have an account yet, and the invitation token is what protects it.
 // `/pricing`, `/privacy` and `/terms` are the YourVoiceOS public pages; they
 // answer "not found" until the owner switches them on.
-const PUBLIC_PATHS = ['/auth/login', '/auth/signup', '/auth/forgot-password', '/auth/reset-password', '/embed', '/get-service-key', '/connect', '/invite', ...PUBLIC_PAGES];
+const PUBLIC_PATHS = ['/auth/login', '/auth/signup', '/auth/forgot-password', '/auth/reset-password', '/auth/google', '/embed', '/get-service-key', '/connect', '/invite', ...PUBLIC_PAGES];
 
 let cachedAuthProvider: string | null = null;
 

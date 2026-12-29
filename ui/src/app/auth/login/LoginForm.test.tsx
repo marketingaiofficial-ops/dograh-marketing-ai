@@ -8,6 +8,7 @@ vi.mock("@/client/sdk.gen", () => ({ loginApiV1AuthLoginPost: vi.fn() }));
 vi.mock("@/components/auth/AuthEnterpriseCTA", () => ({ AuthEnterpriseCTA: () => null }));
 vi.mock("@/components/auth/AuthShell", () => ({ AuthShell: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
 vi.mock("@/components/yvos/ForgotPasswordLink", () => ({ ForgotPasswordLink: () => null }));
+vi.mock("@/components/yvos/GoogleButton", () => ({ GoogleButton: () => null }));
 vi.mock("@/components/yvos/BrandingContext", () => ({ useBrand: mocks.useBrand }));
 
 const button = () => screen.queryByRole("link", { name: "Sign up" });

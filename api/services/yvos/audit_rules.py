@@ -420,6 +420,18 @@ RULES: tuple[Rule, ...] = (
     *(
         Rule(
             "POST",
+            f"/public/yvos/google/{step}",
+            "account",
+            "signed_in",
+            id_from=ACTOR,
+            org_from="user.organization_id",
+            person_from_response=True,
+        )
+        for step in ("complete", "link")
+    ),
+    *(
+        Rule(
+            "POST",
             path,
             "account",
             "created",
@@ -564,6 +576,13 @@ RULES: tuple[Rule, ...] = (
         "platform",
         "updated",
         "platform_user",
+    ),
+    Rule(
+        "PUT",
+        "/yvos/admin/google-sign-in",
+        "platform",
+        "updated",
+        id_from=ACTOR,
     ),
     *_crud(
         "platform",
