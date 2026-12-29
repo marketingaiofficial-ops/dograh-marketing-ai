@@ -94,8 +94,13 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
 function useBrandTab(name: string | null | undefined, logo: string | null | undefined) {
     useEffect(() => {
         if (!name) return;
+        let ours = '';
+        let theirs = '';
         const apply = () => {
-            if (document.title.includes(DEFAULT_BRAND_NAME)) document.title = document.title.replaceAll(DEFAULT_BRAND_NAME, name);
+            if (!document.title.includes(DEFAULT_BRAND_NAME)) return;
+            ours = document.title;
+            theirs = ours.replaceAll(DEFAULT_BRAND_NAME, name);
+            document.title = theirs;
         };
         // A brand that contains our own name would be replaced forever.
         if (name.includes(DEFAULT_BRAND_NAME)) return;
@@ -103,7 +108,11 @@ function useBrandTab(name: string | null | undefined, logo: string | null | unde
         // Pages set their own title as people move around.
         const watch = new MutationObserver(apply);
         watch.observe(document.head, { childList: true, subtree: true, characterData: true });
-        return () => watch.disconnect();
+        return () => {
+            watch.disconnect();
+            // The brand was cleared or renamed while the page stays open.
+            if (theirs && document.title === theirs) document.title = ours;
+        };
     }, [name]);
 
     useEffect(() => {

@@ -39,6 +39,9 @@ describe("the brand across the app", () => {
         expect(document.title).toBe("Settings · Acme Voice");
         act(() => { document.title = "Calls · YourVoiceOS"; });
         await waitFor(() => expect(document.title).toBe("Calls · Acme Voice"));
+        mocks.mine.mockResolvedValue({ data: { ...ACME, brand_name: null } });
+        act(() => notifyBrandingChanged());
+        await waitFor(() => expect(document.title).toBe("Calls · YourVoiceOS"));
         unmount();
     });
 
