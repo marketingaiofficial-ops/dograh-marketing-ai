@@ -15,6 +15,7 @@ import asyncio
 import ipaddress
 import re
 import socket
+import time
 from typing import Any
 from urllib.parse import urlparse
 
@@ -31,6 +32,8 @@ _DOMAIN = re.compile(
 _EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 MAX_LOGO_DATA_URL = 300_000  # ~220 KB image
 MAX_LINK = 500
+DOMAIN_CHECK_SECONDS = 300
+_domain_works: dict[str, tuple[float, bool]] = {}
 
 FIELDS = (
     "brand_name",
@@ -162,8 +165,30 @@ async def email_brand(organization_id: int | None) -> dict[str, Any] | None:
         return None
     if settings is None or not settings.white_label_enabled:
         return None
-    brand = settings.branding or {}
-    return dict(brand) if brand.get("brand_name") else None
+    if not (settings.branding or {}).get("brand_name"):
+        return None
+    brand = dict(settings.branding)
+    domain = settings.custom_domain
+    if domain and domain not in our_hosts() and await _opens_dashboard(domain):
+        brand["dashboard_url"] = f"https://{domain}"
+    return brand
+
+
+async def _opens_dashboard(domain: str) -> bool:
+    """Whether links may use this domain. Remembered for a few minutes; when in
+    doubt no, so a link in an email always opens."""
+    known = _domain_works.get(domain)
+    if known and known[0] > time.monotonic():
+        return known[1]
+    try:
+        works = await _domain_status(domain) == "connected"
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Domain {} could not be checked: {}", domain, exc)
+        works = False
+    if len(_domain_works) > 1000:
+        _domain_works.clear()
+    _domain_works[domain] = (time.monotonic() + DOMAIN_CHECK_SECONDS, works)
+    return works
 
 
 async def set_enabled(organization_id: int, enabled: bool) -> dict[str, Any]:
@@ -235,11 +260,15 @@ async def check_domain(organization_id: int) -> dict[str, Any]:
     domain = settings.custom_domain
     if not domain:
         raise BrandingError("Save a custom domain first.")
+    return {"domain": domain, "status": await _domain_status(domain)}
+
+
+async def _domain_status(domain: str) -> str:
     addresses = await _public_addresses(domain)
     if not addresses:
-        return {"domain": domain, "status": "not_found"}
+        return "not_found"
     if not all(ipaddress.ip_address(a).is_global for a in addresses):
-        return {"domain": domain, "status": "not_connected"}
+        return "not_connected"
     try:
         async with httpx.AsyncClient(timeout=6, follow_redirects=False) as client:
             res = await client.get(f"https://{domain}/api/v1/public/yvos/branding")
@@ -247,4 +276,4 @@ async def check_domain(organization_id: int) -> dict[str, Any]:
     except (httpx.HTTPError, ValueError):
         body = None
     ours = isinstance(body, dict) and "white_label_enabled" in body
-    return {"domain": domain, "status": "connected" if ours else "not_connected"}
+    return "connected" if ours else "not_connected"

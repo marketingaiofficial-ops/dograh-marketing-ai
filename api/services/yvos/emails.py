@@ -87,8 +87,15 @@ class Email:
         def ours(text: str) -> str:
             return text.replace(PRODUCT, name)
 
+        button_url = self.button_url
+        if button_url and brand.get("dashboard_url"):
+            ours_url = app_url()
+            if button_url.startswith(f"{ours_url}/"):
+                button_url = brand["dashboard_url"] + button_url[len(ours_url) :]
+
         return replace(
             self,
+            button_url=button_url,
             subject=ours(self.subject),
             heading=ours(self.heading),
             lines=[ours(line) for line in self.lines],

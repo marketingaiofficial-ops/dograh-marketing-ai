@@ -195,3 +195,35 @@ def test_brand_name_is_one_line_of_text():
     assert clean_branding({"brand_name": " Acme\r\nBcc: x "})["brand_name"] == (
         "Acme Bcc: x"
     )
+
+
+async def test_email_links_use_the_customers_domain_only_once_it_works(monkeypatch):
+    from unittest.mock import AsyncMock
+
+    from api.services.yvos import branding, emails
+
+    monkeypatch.setattr(branding, "yvos_db", AsyncMock())
+    monkeypatch.setattr(branding, "_domain_works", {})
+    monkeypatch.setattr(emails, "UI_APP_URL", "https://ours.example.com")
+    branding.yvos_db.get_org_settings.return_value = _Settings()
+    status = AsyncMock(return_value="not_connected")
+    monkeypatch.setattr(branding, "_domain_status", status)
+    invite = emails.invitation(
+        workspace="Shop",
+        role="viewer",
+        inviter=None,
+        url=emails.app_url("/invite/abc"),
+    )
+
+    async def link() -> str:
+        return invite.branded(await branding.email_brand(7)).button_url
+
+    assert await link() == "https://ours.example.com/invite/abc"
+    status.return_value = "connected"
+    assert await link() == "https://ours.example.com/invite/abc"  # remembered
+    branding._domain_works.clear()
+    assert await link() == "https://voice.example.com/invite/abc"
+    branding._domain_works.clear()
+    status.side_effect = RuntimeError("no network")
+    assert await link() == "https://ours.example.com/invite/abc"
+    assert status.await_count == 3
