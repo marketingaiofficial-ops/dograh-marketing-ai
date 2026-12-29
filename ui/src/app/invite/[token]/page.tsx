@@ -1,4 +1,5 @@
 import { BrandLogo } from "@/components/BrandLogo";
+import { BrandFooter } from "@/components/yvos/BrandingContext";
 import { AcceptInvitation } from "@/ee";
 
 export const metadata = { title: "Workspace invitation · YourVoiceOS" };
@@ -11,6 +12,7 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
                 <BrandLogo className="mx-auto mb-7 h-7" />
                 <div className="card-weave space-y-6 rounded-2xl border border-border/60 bg-card p-5 text-card-foreground shadow-lg [overflow-wrap:anywhere] sm:p-8">
                     <AcceptInvitation key={token} token={token} />
+                    <BrandFooter />
                 </div>
             </div>
         </main>

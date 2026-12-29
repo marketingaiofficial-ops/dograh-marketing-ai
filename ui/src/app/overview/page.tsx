@@ -5,15 +5,17 @@ import Link from 'next/link';
 import { PageLayout } from '@/components/layout/PageLayout';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { useBrandName } from '@/components/yvos/BrandingContext';
 import { useAuth } from '@/lib/auth';
 
 export default function OverviewPage() {
     const { user } = useAuth();
+    const brand = useBrandName();
 
     return (
         <PageLayout
             eyebrow="overview"
-            title={`Welcome to YourVoiceOS${user?.displayName ? `, ${user.displayName.split(' ')[0]}` : ''}`}
+            title={`Welcome to ${brand}${user?.displayName ? `, ${user.displayName.split(' ')[0]}` : ''}`}
             description="Build, test and run your voice AI agents">
             {/* Quick Actions */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

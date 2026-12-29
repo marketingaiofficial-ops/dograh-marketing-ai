@@ -133,7 +133,7 @@ export function CustomersPanel({ showPlans = true, detailHref, initialFilter }: 
         }
         setCustomers((all) => all.map((x) => (x.organization_id === c.organization_id ? { ...x, white_label: enabled } : x)));
         const who = c.name || `Workspace ${c.organization_id}`;
-        toast.success(enabled ? `White-label is on for ${who}. They can now set their brand in Settings.` : `White-label is off for ${who}. Their brand is hidden.`);
+        toast.success(enabled ? `White-label is on for ${who}. Press Edit to set their brand.` : `White-label is off for ${who}. Their brand is hidden.`);
     };
 
     const download = async () => {
@@ -227,12 +227,23 @@ export function CustomersPanel({ showPlans = true, detailHref, initialFilter }: 
                                             </TableCell>
                                             <TableCell className="text-sm">{c.last_call_at ? new Date(c.last_call_at).toLocaleDateString() : "-"}</TableCell>
                                             <TableCell>
-                                                <Switch
-                                                    aria-label={`White-label for ${c.name || `Workspace ${c.organization_id}`}`}
-                                                    checked={!!c.white_label}
-                                                    disabled={c.deleted || switching === c.organization_id}
-                                                    onCheckedChange={(on) => void setWhiteLabel(c, on)}
-                                                />
+                                                <div className="flex items-center gap-2">
+                                                    <Switch
+                                                        aria-label={`White-label for ${c.name || `Workspace ${c.organization_id}`}`}
+                                                        checked={!!c.white_label}
+                                                        disabled={c.deleted || switching === c.organization_id}
+                                                        onCheckedChange={(on) => void setWhiteLabel(c, on)}
+                                                    />
+                                                    {detailHref && (
+                                                        <Link
+                                                            href={`${detailHref(c.organization_id)}?tab=whitelabel`}
+                                                            aria-label={`Edit the brand of ${c.name || `Workspace ${c.organization_id}`}`}
+                                                            className="text-xs text-primary underline-offset-4 hover:underline"
+                                                        >
+                                                            Edit
+                                                        </Link>
+                                                    )}
+                                                </div>
                                             </TableCell>
                                             <TableCell className="text-right">
                                                 {c.billing_enabled ? (

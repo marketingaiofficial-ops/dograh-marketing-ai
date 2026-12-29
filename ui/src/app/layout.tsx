@@ -15,6 +15,7 @@ import { SentryErrorBoundary } from "@/components/SentryErrorBoundary";
 import SpinLoader from "@/components/SpinLoader";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { Toaster } from "@/components/ui/sonner";
+import { BrandingProvider } from "@/components/yvos/BrandingContext";
 import { LoginAsBanner } from "@/components/yvos/LoginAsBanner";
 import { AccessProvider } from "@/context/AccessContext";
 import { AppConfigProvider } from "@/context/AppConfigContext";
@@ -92,6 +93,7 @@ export default function RootLayout({
             <LoginAsBanner />
             <AuthProvider>
               <AppConfigProvider>
+                <BrandingProvider>
                 <Suspense fallback={<SpinLoader />}>
                   <OrgConfigProvider>
                     <AccessProvider>
@@ -111,6 +113,7 @@ export default function RootLayout({
                     </AccessProvider>
                   </OrgConfigProvider>
                 </Suspense>
+                </BrandingProvider>
               </AppConfigProvider>
             </AuthProvider>
           </SentryErrorBoundary>

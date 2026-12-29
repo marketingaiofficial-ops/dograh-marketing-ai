@@ -499,6 +499,15 @@ RULES: tuple[Rule, ...] = (
         org_from="customer",
     ),
     Rule(
+        "PUT",
+        f"{_ADMIN}/branding",
+        "workspace",
+        "updated",
+        "org_settings",
+        ORG,
+        org_from="customer",
+    ),
+    Rule(
         "POST",
         f"{_ADMIN}/platform-keys",
         "providers",

@@ -39,6 +39,7 @@ from api.schemas.yvos import (
     ChangePlanIn,
     CustomerOut,
     CustomerTermsIn,
+    DomainCheckOut,
     EnableBillingIn,
     InvoiceOut,
     LedgerEntryOut,
@@ -920,6 +921,36 @@ async def admin_set_white_label(
         raise HTTPException(status_code=404, detail="Workspace not found.")
     await branding.set_enabled(organization_id, body.enabled)
     return await _workspace_detail_out(organization_id)
+
+
+@admin_router.put(
+    "/customers/{organization_id}/branding", response_model=WorkspaceDetailOut
+)
+async def admin_put_branding(
+    organization_id: int, body: BrandingIn, user: UserModel = Depends(get_superuser)
+) -> WorkspaceDetailOut:
+    """Fill in one customer's white-label brand for them."""
+    if await yvos_db.workspace_detail(organization_id, _month_start()) is None:
+        raise HTTPException(status_code=404, detail="Workspace not found.")
+    try:
+        await branding.save_branding(organization_id, body.model_dump(), by_admin=True)
+    except branding.BrandingError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return await _workspace_detail_out(organization_id)
+
+
+@admin_router.get(
+    "/customers/{organization_id}/branding/domain-check",
+    response_model=DomainCheckOut,
+)
+async def admin_check_domain(
+    organization_id: int, user: UserModel = Depends(get_superuser)
+) -> DomainCheckOut:
+    """Whether this customer's own domain opens the dashboard yet."""
+    try:
+        return DomainCheckOut(**await branding.check_domain(organization_id))
+    except branding.BrandingError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
 
 
 async def _worker_running() -> bool:

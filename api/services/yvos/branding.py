@@ -5,14 +5,21 @@ workspace (admin panel -> customer -> White-label). Once it is on, the
 workspace can set its own product name, logo, main colour, support email and
 a custom dashboard domain. The dashboard applies the branding of the
 signed-in workspace, and on a custom domain it shows that brand on the
-sign-in page too (public lookup by host). While it is off, nothing saved is
+sign-in page too (public lookup by host). A platform admin can also fill in a
+customer's brand for them, before or after turning white-label on. While it is off, nothing saved is
 shown anywhere and the workspace cannot change it.
 """
 
 from __future__ import annotations
 
+import asyncio
+import ipaddress
 import re
+import socket
 from typing import Any
+from urllib.parse import urlparse
+
+import httpx
 
 from api.db.yvos_client import yvos_db
 
@@ -22,8 +29,26 @@ _DOMAIN = re.compile(
 )
 _EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 MAX_LOGO_DATA_URL = 300_000  # ~220 KB image
+MAX_LINK = 500
 
-FIELDS = ("brand_name", "logo_url", "primary_color", "support_email", "hide_powered_by")
+FIELDS = (
+    "brand_name",
+    "logo_url",
+    "primary_color",
+    "support_email",
+    "privacy_url",
+    "terms_url",
+    "hide_powered_by",
+)
+# What anyone may see on the sign-in page of a custom domain.
+PUBLIC_FIELDS = (
+    "brand_name",
+    "logo_url",
+    "primary_color",
+    "privacy_url",
+    "terms_url",
+    "hide_powered_by",
+)
 
 
 class BrandingError(ValueError):
@@ -32,6 +57,20 @@ class BrandingError(ValueError):
 
 class WhiteLabelNotEnabled(BrandingError):
     """The platform admin has not turned white-label on for this workspace."""
+
+
+def _clean_link(value: str | None, label: str) -> str | None:
+    link = (value or "").strip()
+    if not link:
+        return None
+    try:
+        parsed = urlparse(link)
+        ok = parsed.scheme == "https" and bool(parsed.hostname)
+    except ValueError:
+        ok = False
+    if not ok or len(link) > MAX_LINK or re.search(r"\s", link):
+        raise BrandingError(f"{label} must be a full link that starts with https://.")
+    return link
 
 
 def clean_branding(data: dict[str, Any]) -> dict[str, Any]:
@@ -61,6 +100,13 @@ def clean_branding(data: dict[str, Any]) -> dict[str, Any]:
         if not _EMAIL.match(email):
             raise BrandingError("Support email is not valid.")
         out["support_email"] = email
+    for field, label in (
+        ("privacy_url", "Privacy policy link"),
+        ("terms_url", "Terms link"),
+    ):
+        link = _clean_link(data.get(field), label)
+        if link:
+            out[field] = link
     out["hide_powered_by"] = bool(data.get("hide_powered_by"))
     return out
 
@@ -95,8 +141,11 @@ async def set_enabled(organization_id: int, enabled: bool) -> dict[str, Any]:
     return await get_branding(organization_id)
 
 
-async def save_branding(organization_id: int, data: dict[str, Any]) -> dict[str, Any]:
-    if not await is_enabled(organization_id):
+async def save_branding(
+    organization_id: int, data: dict[str, Any], *, by_admin: bool = False
+) -> dict[str, Any]:
+    """``by_admin``: a platform admin may prepare the brand while it is off."""
+    if not by_admin and not await is_enabled(organization_id):
         raise WhiteLabelNotEnabled(
             "White-label is not on for this workspace. Ask the platform admin."
         )
@@ -121,8 +170,42 @@ async def public_branding_for_host(host: str | None) -> dict[str, Any]:
     if settings is None or not settings.white_label_enabled:
         return {}
     b = settings.branding or {}
-    return {
-        k: b.get(k)
-        for k in ("brand_name", "logo_url", "primary_color", "hide_powered_by")
-        if b.get(k) is not None
-    }
+    return {k: b.get(k) for k in PUBLIC_FIELDS if b.get(k) is not None}
+
+
+async def _public_addresses(domain: str) -> list[str]:
+    try:
+        found = await asyncio.wait_for(
+            asyncio.get_running_loop().getaddrinfo(
+                domain, 443, type=socket.SOCK_STREAM
+            ),
+            timeout=5,
+        )
+    except (OSError, UnicodeError, asyncio.TimeoutError):
+        return []
+    return sorted({str(item[4][0]) for item in found})
+
+
+async def check_domain(organization_id: int) -> dict[str, Any]:
+    """Does the saved custom domain open this dashboard yet?
+
+    Asks the domain for our own public branding answer. Only a yes or no comes
+    back, and addresses inside a private network are never contacted.
+    """
+    settings = await yvos_db.get_org_settings(organization_id)
+    domain = settings.custom_domain if settings else None
+    if not domain:
+        raise BrandingError("Save a custom domain first.")
+    addresses = await _public_addresses(domain)
+    if not addresses:
+        return {"domain": domain, "status": "not_found"}
+    if not all(ipaddress.ip_address(a).is_global for a in addresses):
+        return {"domain": domain, "status": "not_connected"}
+    try:
+        async with httpx.AsyncClient(timeout=6, follow_redirects=False) as client:
+            res = await client.get(f"https://{domain}/api/v1/public/yvos/branding")
+        body = res.json() if res.status_code == 200 else None
+    except (httpx.HTTPError, ValueError):
+        body = None
+    ours = isinstance(body, dict) and "white_label_enabled" in body
+    return {"domain": domain, "status": "connected" if ours else "not_connected"}

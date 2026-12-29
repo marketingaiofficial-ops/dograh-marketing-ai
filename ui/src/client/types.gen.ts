@@ -893,6 +893,14 @@ export type BrandingIn = {
      */
     support_email?: string | null;
     /**
+     * Privacy Url
+     */
+    privacy_url?: string | null;
+    /**
+     * Terms Url
+     */
+    terms_url?: string | null;
+    /**
      * Hide Powered By
      */
     hide_powered_by?: boolean;
@@ -922,6 +930,14 @@ export type BrandingOut = {
      * Support Email
      */
     support_email?: string | null;
+    /**
+     * Privacy Url
+     */
+    privacy_url?: string | null;
+    /**
+     * Terms Url
+     */
+    terms_url?: string | null;
     /**
      * Hide Powered By
      */
@@ -3251,6 +3267,20 @@ export type DograhAccountStatus = {
      * Status
      */
     status: 'connected' | 'missing' | 'invalid';
+};
+
+/**
+ * DomainCheckOut
+ */
+export type DomainCheckOut = {
+    /**
+     * Domain
+     */
+    domain: string;
+    /**
+     * Status
+     */
+    status: 'connected' | 'not_connected' | 'not_found';
 };
 
 /**
@@ -23390,6 +23420,94 @@ export type AdminSetWhiteLabelApiV1YvosAdminCustomersOrganizationIdWhiteLabelPut
 };
 
 export type AdminSetWhiteLabelApiV1YvosAdminCustomersOrganizationIdWhiteLabelPutResponse = AdminSetWhiteLabelApiV1YvosAdminCustomersOrganizationIdWhiteLabelPutResponses[keyof AdminSetWhiteLabelApiV1YvosAdminCustomersOrganizationIdWhiteLabelPutResponses];
+
+export type AdminPutBrandingApiV1YvosAdminCustomersOrganizationIdBrandingPutData = {
+    body: BrandingIn;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Organization Id
+         */
+        organization_id: number;
+    };
+    query?: never;
+    url: '/api/v1/yvos/admin/customers/{organization_id}/branding';
+};
+
+export type AdminPutBrandingApiV1YvosAdminCustomersOrganizationIdBrandingPutErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AdminPutBrandingApiV1YvosAdminCustomersOrganizationIdBrandingPutError = AdminPutBrandingApiV1YvosAdminCustomersOrganizationIdBrandingPutErrors[keyof AdminPutBrandingApiV1YvosAdminCustomersOrganizationIdBrandingPutErrors];
+
+export type AdminPutBrandingApiV1YvosAdminCustomersOrganizationIdBrandingPutResponses = {
+    /**
+     * Successful Response
+     */
+    200: WorkspaceDetailOut;
+};
+
+export type AdminPutBrandingApiV1YvosAdminCustomersOrganizationIdBrandingPutResponse = AdminPutBrandingApiV1YvosAdminCustomersOrganizationIdBrandingPutResponses[keyof AdminPutBrandingApiV1YvosAdminCustomersOrganizationIdBrandingPutResponses];
+
+export type AdminCheckDomainApiV1YvosAdminCustomersOrganizationIdBrandingDomainCheckGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Organization Id
+         */
+        organization_id: number;
+    };
+    query?: never;
+    url: '/api/v1/yvos/admin/customers/{organization_id}/branding/domain-check';
+};
+
+export type AdminCheckDomainApiV1YvosAdminCustomersOrganizationIdBrandingDomainCheckGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AdminCheckDomainApiV1YvosAdminCustomersOrganizationIdBrandingDomainCheckGetError = AdminCheckDomainApiV1YvosAdminCustomersOrganizationIdBrandingDomainCheckGetErrors[keyof AdminCheckDomainApiV1YvosAdminCustomersOrganizationIdBrandingDomainCheckGetErrors];
+
+export type AdminCheckDomainApiV1YvosAdminCustomersOrganizationIdBrandingDomainCheckGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: DomainCheckOut;
+};
+
+export type AdminCheckDomainApiV1YvosAdminCustomersOrganizationIdBrandingDomainCheckGetResponse = AdminCheckDomainApiV1YvosAdminCustomersOrganizationIdBrandingDomainCheckGetResponses[keyof AdminCheckDomainApiV1YvosAdminCustomersOrganizationIdBrandingDomainCheckGetResponses];
 
 export type AdminSystemApiV1YvosAdminSystemGetData = {
     body?: never;
