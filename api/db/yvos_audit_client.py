@@ -15,6 +15,7 @@ from sqlalchemy import func, or_, select
 
 from api.db import models as m
 from api.db.models import organization_users_association as org_users
+from api.db.yvos_access_models import YvosUserBlockModel
 from api.db.yvos_audit_models import YvosAuditLogModel
 from api.db.yvos_launch_models import YvosTestCaseModel
 from api.db.yvos_models import (
@@ -329,6 +330,23 @@ class YvosAuditClient:
         return Snapshot(str(item_id), name, {}) if name else None
 
     @staticmethod
+    async def _platform_user(s, organization_id, item_id) -> Snapshot | None:
+        """A person's access to the platform, for platform admin routes."""
+        user = await s.get(m.UserModel, int(item_id))
+        if user is None:
+            return None
+        block = await s.get(YvosUserBlockModel, user.id)
+        return Snapshot(
+            str(user.id),
+            user.email,
+            {
+                "platform_admin": bool(user.is_superuser),
+                "blocked": block is not None,
+                "block_reason": block.reason if block else None,
+            },
+        )
+
+    @staticmethod
     async def _trunk(s, organization_id, item_id) -> Snapshot | None:
         trunk, config = m.TelephonyTrunkModel, m.TelephonyConfigurationModel
         row = (
@@ -476,10 +494,17 @@ class YvosAuditClient:
             s.add(YvosAuditLogModel(**fields))
             await s.commit()
 
+    @classmethod
+    def _where(cls, organization_id: int, filters: dict[str, Any]) -> list:
+        return [
+            YvosAuditLogModel.organization_id == organization_id,
+            *cls._filters(filters),
+        ]
+
     @staticmethod
-    def _where(organization_id: int, filters: dict[str, Any]) -> list:
+    def _filters(filters: dict[str, Any]) -> list:
         log = YvosAuditLogModel
-        where = [log.organization_id == organization_id]
+        where = []
         if filters.get("start"):
             where.append(log.created_at >= filters["start"])
         if filters.get("end"):
@@ -518,6 +543,43 @@ class YvosAuditClient:
                 )
             ).scalars()
             return list(rows), int(total or 0)
+
+    async def platform_page(
+        self,
+        *,
+        limit: int,
+        offset: int,
+        organization_id: int | None = None,
+        source: str | None = None,
+        person: str | None = None,
+        **filters: Any,
+    ) -> tuple[list[tuple[YvosAuditLogModel, str | None]], int]:
+        """Every workspace's entries with the workspace's name, newest first.
+        Only ever for platform admins; customers use ``page``."""
+        log = YvosAuditLogModel
+        where = self._filters(filters)
+        if organization_id is not None:
+            where.append(log.organization_id == organization_id)
+        if source:
+            where.append(log.source == source)
+        if person := (person or "").strip():
+            where.append(log.user_email.icontains(person, autoescape=True))
+        async with _session() as s:
+            total = await s.scalar(select(func.count(log.id)).where(*where))
+            rows = (
+                await s.execute(
+                    select(log, m.OrganizationModel.name)
+                    .join(
+                        m.OrganizationModel,
+                        m.OrganizationModel.id == log.organization_id,
+                    )
+                    .where(*where)
+                    .order_by(log.id.desc())
+                    .limit(limit)
+                    .offset(offset)
+                )
+            ).all()
+            return [(r[0], r[1]) for r in rows], int(total or 0)
 
     async def get(self, organization_id: int, log_id: int) -> YvosAuditLogModel | None:
         log = YvosAuditLogModel

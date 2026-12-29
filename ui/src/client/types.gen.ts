@@ -119,6 +119,16 @@ export type AcceptInvitationRequest = {
 };
 
 /**
+ * AccessChangedOut
+ */
+export type AccessChangedOut = {
+    /**
+     * Ok
+     */
+    ok?: boolean;
+};
+
+/**
  * AccessContextResponse
  *
  * Everything the UI needs to decide what to show the signed-in user.
@@ -836,6 +846,16 @@ export type BillingProfileIn = {
      * Low Balance Paise
      */
     low_balance_paise?: number | null;
+};
+
+/**
+ * BlockUserIn
+ */
+export type BlockUserIn = {
+    /**
+     * Reason
+     */
+    reason: string;
 };
 
 /**
@@ -2634,6 +2654,10 @@ export type CustomerOut = {
      * Owner Email
      */
     owner_email?: string | null;
+    /**
+     * Invited Owner Email
+     */
+    invited_owner_email?: string | null;
     /**
      * Members
      */
@@ -4845,6 +4869,50 @@ export type NamedModelConfigurationUpdate = {
 };
 
 /**
+ * NewCustomerIn
+ */
+export type NewCustomerIn = {
+    /**
+     * Owner Email
+     */
+    owner_email: string;
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
+ * NewCustomerOut
+ */
+export type NewCustomerOut = {
+    /**
+     * Organization Id
+     */
+    organization_id: number;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Owner Email
+     */
+    owner_email: string;
+    /**
+     * Invite Url
+     */
+    invite_url?: string | null;
+    /**
+     * Invite Expires At
+     */
+    invite_expires_at?: string | null;
+    /**
+     * Emailed
+     */
+    emailed?: boolean;
+};
+
+/**
  * NextLineIn
  */
 export type NextLineIn = {
@@ -5217,6 +5285,16 @@ export type OrganizationPreferencesResponse = {
 };
 
 /**
+ * OwnerInvitationIn
+ */
+export type OwnerInvitationIn = {
+    /**
+     * Owner Email
+     */
+    owner_email: string;
+};
+
+/**
  * PasswordResetAvailableOut
  */
 export type PasswordResetAvailableOut = {
@@ -5542,6 +5620,126 @@ export type PlanOut = {
 };
 
 /**
+ * PlatformActivityEntry
+ */
+export type PlatformActivityEntry = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Module
+     */
+    module: string;
+    /**
+     * Module Label
+     */
+    module_label: string;
+    /**
+     * Action
+     */
+    action: string;
+    /**
+     * Action Label
+     */
+    action_label: string;
+    /**
+     * Resource Id
+     */
+    resource_id: string | null;
+    /**
+     * Resource Name
+     */
+    resource_name: string | null;
+    /**
+     * User Id
+     */
+    user_id: number | null;
+    /**
+     * User Email
+     */
+    user_email: string | null;
+    /**
+     * Source
+     */
+    source: string;
+    /**
+     * Source Label
+     */
+    source_label: string;
+    /**
+     * Api Key Prefix
+     */
+    api_key_prefix: string | null;
+    /**
+     * Ip Address
+     */
+    ip_address: string | null;
+    /**
+     * User Agent
+     */
+    user_agent: string | null;
+    /**
+     * Changes
+     */
+    changes: Array<AuditChange>;
+    /**
+     * Organization Id
+     */
+    organization_id: number;
+    /**
+     * Organization Name
+     */
+    organization_name: string;
+};
+
+/**
+ * PlatformActivityFilters
+ */
+export type PlatformActivityFilters = {
+    /**
+     * Modules
+     */
+    modules: Array<AuditOption>;
+    /**
+     * Actions
+     */
+    actions: Array<AuditOption>;
+    /**
+     * Sources
+     */
+    sources: Array<AuditOption>;
+};
+
+/**
+ * PlatformActivityPage
+ */
+export type PlatformActivityPage = {
+    /**
+     * Entries
+     */
+    entries: Array<PlatformActivityEntry>;
+    /**
+     * Total
+     */
+    total: number;
+};
+
+/**
+ * PlatformAdminIn
+ */
+export type PlatformAdminIn = {
+    /**
+     * Enabled
+     */
+    enabled: boolean;
+};
+
+/**
  * PlatformCallOut
  */
 export type PlatformCallOut = {
@@ -5782,6 +5980,14 @@ export type PlatformUserOut = {
      * Is Superuser
      */
     is_superuser?: boolean;
+    /**
+     * Blocked At
+     */
+    blocked_at?: string | null;
+    /**
+     * Blocked Reason
+     */
+    blocked_reason?: string | null;
     /**
      * Workspaces
      */
@@ -10596,6 +10802,14 @@ export type WorkspaceDetailOut = {
      * Deleted
      */
     deleted?: boolean;
+    /**
+     * Invited Owner Email
+     */
+    invited_owner_email?: string | null;
+    /**
+     * Owner Invite Expires At
+     */
+    owner_invite_expires_at?: string | null;
     /**
      * Members
      */
@@ -21781,6 +21995,350 @@ export type AdminListCustomersApiV1YvosAdminCustomersGetResponses = {
 
 export type AdminListCustomersApiV1YvosAdminCustomersGetResponse = AdminListCustomersApiV1YvosAdminCustomersGetResponses[keyof AdminListCustomersApiV1YvosAdminCustomersGetResponses];
 
+export type AdminAddCustomerApiV1YvosAdminCustomersPostData = {
+    body: NewCustomerIn;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/yvos/admin/customers';
+};
+
+export type AdminAddCustomerApiV1YvosAdminCustomersPostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AdminAddCustomerApiV1YvosAdminCustomersPostError = AdminAddCustomerApiV1YvosAdminCustomersPostErrors[keyof AdminAddCustomerApiV1YvosAdminCustomersPostErrors];
+
+export type AdminAddCustomerApiV1YvosAdminCustomersPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: NewCustomerOut;
+};
+
+export type AdminAddCustomerApiV1YvosAdminCustomersPostResponse = AdminAddCustomerApiV1YvosAdminCustomersPostResponses[keyof AdminAddCustomerApiV1YvosAdminCustomersPostResponses];
+
+export type AdminInviteOwnerApiV1YvosAdminCustomersOrganizationIdOwnerInvitationPostData = {
+    body: OwnerInvitationIn;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Organization Id
+         */
+        organization_id: number;
+    };
+    query?: never;
+    url: '/api/v1/yvos/admin/customers/{organization_id}/owner-invitation';
+};
+
+export type AdminInviteOwnerApiV1YvosAdminCustomersOrganizationIdOwnerInvitationPostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AdminInviteOwnerApiV1YvosAdminCustomersOrganizationIdOwnerInvitationPostError = AdminInviteOwnerApiV1YvosAdminCustomersOrganizationIdOwnerInvitationPostErrors[keyof AdminInviteOwnerApiV1YvosAdminCustomersOrganizationIdOwnerInvitationPostErrors];
+
+export type AdminInviteOwnerApiV1YvosAdminCustomersOrganizationIdOwnerInvitationPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: NewCustomerOut;
+};
+
+export type AdminInviteOwnerApiV1YvosAdminCustomersOrganizationIdOwnerInvitationPostResponse = AdminInviteOwnerApiV1YvosAdminCustomersOrganizationIdOwnerInvitationPostResponses[keyof AdminInviteOwnerApiV1YvosAdminCustomersOrganizationIdOwnerInvitationPostResponses];
+
+export type AdminBlockUserApiV1YvosAdminUsersUserIdBlockPostData = {
+    body: BlockUserIn;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * User Id
+         */
+        user_id: number;
+    };
+    query?: never;
+    url: '/api/v1/yvos/admin/users/{user_id}/block';
+};
+
+export type AdminBlockUserApiV1YvosAdminUsersUserIdBlockPostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AdminBlockUserApiV1YvosAdminUsersUserIdBlockPostError = AdminBlockUserApiV1YvosAdminUsersUserIdBlockPostErrors[keyof AdminBlockUserApiV1YvosAdminUsersUserIdBlockPostErrors];
+
+export type AdminBlockUserApiV1YvosAdminUsersUserIdBlockPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: AccessChangedOut;
+};
+
+export type AdminBlockUserApiV1YvosAdminUsersUserIdBlockPostResponse = AdminBlockUserApiV1YvosAdminUsersUserIdBlockPostResponses[keyof AdminBlockUserApiV1YvosAdminUsersUserIdBlockPostResponses];
+
+export type AdminUnblockUserApiV1YvosAdminUsersUserIdUnblockPostData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * User Id
+         */
+        user_id: number;
+    };
+    query?: never;
+    url: '/api/v1/yvos/admin/users/{user_id}/unblock';
+};
+
+export type AdminUnblockUserApiV1YvosAdminUsersUserIdUnblockPostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AdminUnblockUserApiV1YvosAdminUsersUserIdUnblockPostError = AdminUnblockUserApiV1YvosAdminUsersUserIdUnblockPostErrors[keyof AdminUnblockUserApiV1YvosAdminUsersUserIdUnblockPostErrors];
+
+export type AdminUnblockUserApiV1YvosAdminUsersUserIdUnblockPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: AccessChangedOut;
+};
+
+export type AdminUnblockUserApiV1YvosAdminUsersUserIdUnblockPostResponse = AdminUnblockUserApiV1YvosAdminUsersUserIdUnblockPostResponses[keyof AdminUnblockUserApiV1YvosAdminUsersUserIdUnblockPostResponses];
+
+export type AdminSetPlatformAdminApiV1YvosAdminUsersUserIdPlatformAdminPutData = {
+    body: PlatformAdminIn;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * User Id
+         */
+        user_id: number;
+    };
+    query?: never;
+    url: '/api/v1/yvos/admin/users/{user_id}/platform-admin';
+};
+
+export type AdminSetPlatformAdminApiV1YvosAdminUsersUserIdPlatformAdminPutErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AdminSetPlatformAdminApiV1YvosAdminUsersUserIdPlatformAdminPutError = AdminSetPlatformAdminApiV1YvosAdminUsersUserIdPlatformAdminPutErrors[keyof AdminSetPlatformAdminApiV1YvosAdminUsersUserIdPlatformAdminPutErrors];
+
+export type AdminSetPlatformAdminApiV1YvosAdminUsersUserIdPlatformAdminPutResponses = {
+    /**
+     * Successful Response
+     */
+    200: AccessChangedOut;
+};
+
+export type AdminSetPlatformAdminApiV1YvosAdminUsersUserIdPlatformAdminPutResponse = AdminSetPlatformAdminApiV1YvosAdminUsersUserIdPlatformAdminPutResponses[keyof AdminSetPlatformAdminApiV1YvosAdminUsersUserIdPlatformAdminPutResponses];
+
+export type AdminActivityApiV1YvosAdminActivityGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: {
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Offset
+         */
+        offset?: number;
+        /**
+         * Organization Id
+         */
+        organization_id?: number | null;
+        /**
+         * Module
+         */
+        module?: string | null;
+        /**
+         * Action
+         */
+        action?: string | null;
+        /**
+         * Source
+         *
+         * How it was done
+         */
+        source?: 'dashboard' | 'api_key' | 'mcp' | 'ai_builder' | 'support_login' | 'platform_admin' | null;
+        /**
+         * Person
+         *
+         * Part of an email
+         */
+        person?: string | null;
+        /**
+         * Start
+         *
+         * First day, YYYY-MM-DD
+         */
+        start?: string | null;
+        /**
+         * End
+         *
+         * Last day, YYYY-MM-DD
+         */
+        end?: string | null;
+        /**
+         * Timezone
+         *
+         * IANA time zone for the days
+         */
+        timezone?: string;
+    };
+    url: '/api/v1/yvos/admin/activity';
+};
+
+export type AdminActivityApiV1YvosAdminActivityGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AdminActivityApiV1YvosAdminActivityGetError = AdminActivityApiV1YvosAdminActivityGetErrors[keyof AdminActivityApiV1YvosAdminActivityGetErrors];
+
+export type AdminActivityApiV1YvosAdminActivityGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: PlatformActivityPage;
+};
+
+export type AdminActivityApiV1YvosAdminActivityGetResponse = AdminActivityApiV1YvosAdminActivityGetResponses[keyof AdminActivityApiV1YvosAdminActivityGetResponses];
+
+export type AdminActivityFiltersApiV1YvosAdminActivityFiltersGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/yvos/admin/activity/filters';
+};
+
+export type AdminActivityFiltersApiV1YvosAdminActivityFiltersGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AdminActivityFiltersApiV1YvosAdminActivityFiltersGetError = AdminActivityFiltersApiV1YvosAdminActivityFiltersGetErrors[keyof AdminActivityFiltersApiV1YvosAdminActivityFiltersGetErrors];
+
+export type AdminActivityFiltersApiV1YvosAdminActivityFiltersGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: PlatformActivityFilters;
+};
+
+export type AdminActivityFiltersApiV1YvosAdminActivityFiltersGetResponse = AdminActivityFiltersApiV1YvosAdminActivityFiltersGetResponses[keyof AdminActivityFiltersApiV1YvosAdminActivityFiltersGetResponses];
+
 export type AdminListPlansApiV1YvosAdminPlansGetData = {
     body?: never;
     headers?: {
@@ -22305,6 +22863,10 @@ export type AdminUsersApiV1YvosAdminUsersGetData = {
          * Role
          */
         role?: string | null;
+        /**
+         * Status
+         */
+        status?: 'admins' | 'blocked' | null;
     };
     url: '/api/v1/yvos/admin/users';
 };

@@ -21,8 +21,10 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse
 
 from api.db.models import UserModel
+from api.db.yvos_access_client import yvos_access_db
 from api.db.yvos_client import yvos_db
 from api.enums import WORKFLOW_RUN_MODES_BY_CHANNEL
+from api.routes.yvos_admin_access import router as admin_access_router
 from api.schemas.yvos import (
     AdjustIn,
     BillingAccountOut,
@@ -86,6 +88,7 @@ from api.services.yvos.invoices import render_invoice_html
 
 router = APIRouter(prefix="/yvos", tags=["yourvoiceos"])
 admin_router = APIRouter(prefix="/yvos/admin", tags=["yourvoiceos-admin"])
+admin_router.include_router(admin_access_router)
 public_router = APIRouter(prefix="/public/yvos", tags=["yourvoiceos-public"])
 
 
@@ -440,8 +443,16 @@ async def admin_list_customers(
     timezone: str = Query("UTC", description="IANA time zone for days and months"),
     _user: UserModel = Depends(get_superuser),
 ) -> list[CustomerOut]:
+    invited = await yvos_access_db.invited_owners()
     return [
-        CustomerOut(**c)
+        CustomerOut(
+            **c,
+            invited_owner_email=(
+                None
+                if c["owner_email"]
+                else invited.get(c["organization_id"], (None,))[0]
+            ),
+        )
         for c in await yvos_db.list_customers(
             _month_start(_zone(timezone)), exclude_modes=billing.UNBILLED_MODES
         )
@@ -620,10 +631,11 @@ async def admin_users(
     search: str | None = Query(None, max_length=200),
     organization_id: int | None = Query(None, description="Only this customer's users"),
     role: str | None = Query(None, max_length=32),
+    status: Literal["admins", "blocked"] | None = Query(None),
     _user: UserModel = Depends(get_superuser),
 ) -> PlatformUserPage:
     users, total = await yvos_db.list_platform_users(
-        limit, offset, search, organization_id=organization_id, role=role
+        limit, offset, search, organization_id=organization_id, role=role, status=status
     )
     return PlatformUserPage(users=[PlatformUserOut(**u) for u in users], total=total)
 
@@ -691,8 +703,14 @@ async def _workspace_detail_out(
     if detail is None:
         raise HTTPException(status_code=404, detail="Workspace not found.")
     settings = await yvos_db.get_org_settings(organization_id)
+    has_owner = any(m["role"] == "owner" for m in detail["members"])
+    invited = (await yvos_access_db.invited_owners(organization_id)).get(
+        organization_id, (None, None)
+    )
     return WorkspaceDetailOut(
         **detail,
+        invited_owner_email=None if has_owner else invited[0],
+        owner_invite_expires_at=None if has_owner else invited[1],
         live_calls=await _live_calls(organization_id),
         suspended=bool(settings and settings.suspended_at),
         suspended_at=settings.suspended_at if settings else None,

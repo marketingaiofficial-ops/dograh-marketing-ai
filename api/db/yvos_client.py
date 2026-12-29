@@ -21,6 +21,7 @@ from api.db.models import (
     WorkflowRunModel,
 )
 from api.db.models import organization_users_association as org_users
+from api.db.yvos_access_models import YvosUserBlockModel
 from api.db.yvos_models import (
     YvosBillingAccountModel,
     YvosBillingLedgerModel,
@@ -793,9 +794,15 @@ class YvosClient:
         search: str | None,
         organization_id: int | None = None,
         role: str | None = None,
+        status: str | None = None,
     ):
+        """``status``: only "admins" (of the platform) or "blocked" people."""
         async with _session() as s:
             q = select(UserModel)
+            if status == "admins":
+                q = q.where(UserModel.is_superuser.is_(True))
+            elif status == "blocked":
+                q = q.where(UserModel.id.in_(select(YvosUserBlockModel.user_id)))
             if search:
                 q = q.where(UserModel.email.ilike(_like(search.strip()), escape="\\"))
             if organization_id is not None or role:
@@ -817,7 +824,18 @@ class YvosClient:
             )
             ids = [u.id for u in users]
             memberships: dict[int, list[dict[str, Any]]] = {}
+            blocks: dict[int, YvosUserBlockModel] = {}
             if ids:
+                blocks = {
+                    b.user_id: b
+                    for b in (
+                        await s.execute(
+                            select(YvosUserBlockModel).where(
+                                YvosUserBlockModel.user_id.in_(ids)
+                            )
+                        )
+                    ).scalars()
+                }
                 rows = (
                     await s.execute(
                         select(
@@ -843,6 +861,8 @@ class YvosClient:
                     "email": u.email,
                     "created_at": u.created_at,
                     "is_superuser": bool(u.is_superuser),
+                    "blocked_at": blocks[u.id].blocked_at if u.id in blocks else None,
+                    "blocked_reason": blocks[u.id].reason if u.id in blocks else None,
                     "workspaces": memberships.get(u.id, []),
                 }
                 for u in users

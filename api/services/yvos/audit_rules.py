@@ -48,6 +48,8 @@ ACTIONS = {
     "password_changed": "Password changed",
     "suspended": "Suspended",
     "unsuspended": "Unsuspended",
+    "blocked": "Blocked",
+    "unblocked": "Unblocked",
     "exported": "Exported",
 }
 
@@ -510,7 +512,47 @@ RULES: tuple[Rule, ...] = (
         "signed_in",
         org_from="user.organization_id",
     ),
+    Rule(
+        "POST",
+        "/yvos/admin/customers",
+        "workspace",
+        "created",
+        "workspace",
+        RESPONSE,
+        "organization_id",
+        org_from="organization_id",
+    ),
+    Rule(
+        "POST",
+        f"{_ADMIN}/owner-invitation",
+        "team",
+        "invited",
+        id_from=ORG,
+        body=("owner_email",),
+        org_from="customer",
+    ),
     # Platform admin, in the admin's own workspace log
+    Rule(
+        "POST",
+        "/yvos/admin/users/{user_id}/block",
+        "platform",
+        "blocked",
+        "platform_user",
+    ),
+    Rule(
+        "POST",
+        "/yvos/admin/users/{user_id}/unblock",
+        "platform",
+        "unblocked",
+        "platform_user",
+    ),
+    Rule(
+        "PUT",
+        "/yvos/admin/users/{user_id}/platform-admin",
+        "platform",
+        "updated",
+        "platform_user",
+    ),
     *_crud(
         "platform",
         "plan",

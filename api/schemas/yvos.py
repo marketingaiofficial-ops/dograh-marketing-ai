@@ -120,6 +120,8 @@ class CustomerOut(BaseModel):
     created_at: datetime | None = None
     deleted: bool = False
     owner_email: str | None = None
+    # Set while the owner has been invited but has not joined yet.
+    invited_owner_email: str | None = None
     members: int = 0
     billing_enabled: bool = False
     plan_id: int | None = None
@@ -218,6 +220,8 @@ class PlatformUserOut(BaseModel):
     email: str | None = None
     created_at: datetime | None = None
     is_superuser: bool = False
+    blocked_at: datetime | None = None
+    blocked_reason: str | None = None
     workspaces: list[PlatformUserWorkspace]
 
 
@@ -282,6 +286,9 @@ class WorkspaceDetailOut(BaseModel):
     name: str | None = None
     created_at: datetime | None = None
     deleted: bool = False
+    # Set while the owner has been invited but has not joined yet.
+    invited_owner_email: str | None = None
+    owner_invite_expires_at: datetime | None = None
     members: list[WorkspaceMemberOut]
     agents: int
     api_keys: int
