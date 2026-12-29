@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -170,6 +171,8 @@ class BrandingIn(BaseModel):
     logo_url: str | None = None
     primary_color: str | None = None
     support_email: str | None = None
+    privacy_url: str | None = None
+    terms_url: str | None = None
     hide_powered_by: bool = False
     custom_domain: str | None = None
 
@@ -179,10 +182,18 @@ class BrandingOut(BaseModel):
     logo_url: str | None = None
     primary_color: str | None = None
     support_email: str | None = None
+    privacy_url: str | None = None
+    terms_url: str | None = None
     hide_powered_by: bool = False
     custom_domain: str | None = None
     # Workspace view only; set by a platform admin. Public lookups leave it out.
     white_label_enabled: bool = False
+
+
+class DomainCheckOut(BaseModel):
+    domain: str
+    # not_found: no DNS record yet. not_connected: opens something else.
+    status: Literal["connected", "not_connected", "not_found"]
 
 
 class WhiteLabelIn(BaseModel):

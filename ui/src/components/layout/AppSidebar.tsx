@@ -13,6 +13,7 @@ import {
   LogOut,
   type LucideIcon,
   Megaphone,
+  Palette,
   PanelLeft,
   Phone,
   Plug,
@@ -58,6 +59,7 @@ import {
 } from "@/components/ui/sidebar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { AdminPanelMenuItem } from "@/components/yvos/admin/AdminPanelMenuItem";
+import { useBrand } from "@/components/yvos/BrandingContext";
 import { useAccess } from "@/context/AccessContext";
 import { useAppConfig } from "@/context/AppConfigContext";
 import { useTelephonyConfigWarnings } from "@/context/TelephonyConfigWarningsContext";
@@ -78,6 +80,8 @@ type SidebarNavItem = {
    * member who may only look gets nothing useful from a page of edit forms.
    */
   permission?: Permission;
+  /** YourVoiceOS: only for workspaces that were given white label. */
+  whiteLabelOnly?: boolean;
 };
 
 type SidebarNavSection = {
@@ -191,6 +195,13 @@ const NAV_SECTIONS: SidebarNavSection[] = [
         icon: ScrollText,
       },
       {
+        title: "White label",
+        url: "/white-label",
+        permission: Perm.ORG_MANAGE,
+        icon: Palette,
+        whiteLabelOnly: true,
+      },
+      {
         title: "Workspace",
         url: "/workspace",
         icon: Users,
@@ -204,6 +215,7 @@ export function AppSidebar() {
   const { state, isMobile, setOpenMobile } = useSidebar();
   const { provider, logout, user } = useAuth();
   const { can } = useAccess();
+  const { brand } = useBrand();
   const { config } = useAppConfig();
   const {
     telnyxMissingWebhookPublicKeyCount,
@@ -228,7 +240,7 @@ export function AppSidebar() {
 
   const navSections = NAV_SECTIONS.map((section) => ({
     ...section,
-    items: section.items.filter((item) => !item.permission || can(item.permission)),
+    items: section.items.filter((item) => (!item.permission || can(item.permission)) && (!item.whiteLabelOnly || !!brand?.white_label_enabled)),
   })).filter((section) => section.items.length > 0);
 
   const handleMobileNavClick = () => {

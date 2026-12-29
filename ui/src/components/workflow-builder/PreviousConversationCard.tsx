@@ -7,6 +7,7 @@ import { getBuilderSessionApiV1WorkflowBuilderSessionIdGet } from '@/client/sdk.
 import type { BuilderConversation, BuilderMessage } from '@/client/types.gen';
 import { Button } from '@/components/ui/button';
 import { formatConversationDate } from '@/components/workflow-builder/ConversationHistory';
+import { useBrandName } from '@/components/yvos/BrandingContext';
 import { detailFromError } from '@/lib/apiError';
 import { withOurName } from '@/lib/ourName';
 
@@ -21,6 +22,7 @@ export function PreviousConversationCard({ previous, disabled, getAccessToken, o
     getAccessToken: () => Promise<string | null>;
     onOpen: () => void;
 }) {
+    const brand = useBrandName();
     const [expanded, setExpanded] = useState(false);
     const [messages, setMessages] = useState<BuilderMessage[] | null>(null);
     const [error, setError] = useState<string | null>(null);
@@ -53,7 +55,7 @@ export function PreviousConversationCard({ previous, disabled, getAccessToken, o
             {messages?.length === 0 && <p className="text-xs text-muted-foreground">This conversation has no messages.</p>}
             {!!messages?.length && <div className="max-h-64 space-y-2 overflow-y-auto">
                 {messages.map(message => <p key={message.id} className="whitespace-pre-wrap break-words text-xs leading-5">
-                    <span className="font-medium">{message.role === 'user' ? 'You: ' : 'YourVoiceOS: '}</span><span className="text-muted-foreground">{message.role === 'user' ? message.content : withOurName(message.content)}</span>
+                    <span className="font-medium">{message.role === 'user' ? 'You: ' : `${brand}: `}</span><span className="text-muted-foreground">{message.role === 'user' ? message.content : withOurName(message.content)}</span>
                 </p>)}
             </div>}
             <Button size="sm" variant="outline" disabled={disabled} onClick={onOpen}>Open this conversation</Button>

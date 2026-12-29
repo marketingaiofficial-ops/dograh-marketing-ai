@@ -10,6 +10,7 @@
 import type { ReactNode } from "react";
 
 import { BrandLogo } from "@/components/BrandLogo";
+import { BrandFooter } from "@/components/yvos/BrandingContext";
 
 const HIGHLIGHTS = [
   "Phone calls",
@@ -37,6 +38,7 @@ export function AuthShell({
               <BrandLogo className="h-7" />
             </div>
             {children}
+            <BrandFooter />
           </div>
         </div>
       </main>

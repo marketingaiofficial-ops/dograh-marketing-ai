@@ -1,8 +1,8 @@
 'use client';
 
 /**
- * YourVoiceOS (fork add-on): white-label settings for this workspace: brand
- * name, logo, colour, support email and an optional custom domain. Shown only
+ * YourVoiceOS (fork add-on): white-label settings for this workspace (its
+ * White label page): brand name, logo, colour, links and an optional custom domain. Shown only
  * after a platform admin turned white-label on for the workspace.
  */
 
@@ -13,32 +13,31 @@ import { getBrandingApiV1YvosBrandingGet, putBrandingApiV1YvosBrandingPut } from
 import type { BrandingOut } from '@/client/types.gen';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Switch } from '@/components/ui/switch';
 import { useAccess } from '@/context/AccessContext';
 import { Perm } from '@/lib/access/permissions';
 import { detailFromError } from '@/lib/apiError';
 import { useAuth } from '@/lib/auth';
 
 import { notifyBrandingChanged } from './BrandingContext';
-
-const MAX_LOGO_BYTES = 200 * 1024;
+import { brandingBody,BrandingForm } from './BrandingForm';
+import { DomainCard } from './DomainCard';
 
 export function BrandingSection() {
     const { user, loading: authLoading } = useAuth();
     const { can } = useAccess();
     const canEdit = can(Perm.ORG_MANAGE);
     const [form, setForm] = useState<BrandingOut | null>(null);
+    const [saved, setSaved] = useState<BrandingOut | null>(null);
     const [saving, setSaving] = useState(false);
-    const fileInputRef = useRef<HTMLInputElement>(null);
     const hasFetched = useRef(false);
 
     useEffect(() => {
         if (authLoading || !user || hasFetched.current) return;
         hasFetched.current = true;
         void getBrandingApiV1YvosBrandingGet().then((res) => {
-            setForm(res.error || !res.data ? { hide_powered_by: false } : res.data);
+            const loaded = res.error || !res.data ? { hide_powered_by: false } : res.data;
+            setForm(loaded);
+            setSaved(loaded);
         });
     }, [authLoading, user]);
 
@@ -46,116 +45,38 @@ export function BrandingSection() {
 
     const set = (patch: Partial<BrandingOut>) => setForm({ ...form, ...patch });
 
-    const onLogo = (file: File | undefined) => {
-        if (!file) return;
-        if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
-            toast.error('Use a PNG, JPG or WebP logo.');
-            return;
-        }
-        if (file.size > MAX_LOGO_BYTES) {
-            toast.error('Logo must be under 200 KB.');
-            return;
-        }
-        const reader = new FileReader();
-        reader.onload = () => set({ logo_url: String(reader.result) });
-        reader.readAsDataURL(file);
-    };
-
     const save = async () => {
         setSaving(true);
         try {
             const res = await putBrandingApiV1YvosBrandingPut({
-                body: {
-                    brand_name: form.brand_name || null,
-                    logo_url: form.logo_url || null,
-                    primary_color: form.primary_color || null,
-                    support_email: form.support_email || null,
-                    hide_powered_by: !!form.hide_powered_by,
-                    custom_domain: form.custom_domain || null,
-                },
+                body: brandingBody(form),
             });
             if (res.error || !res.data) {
                 toast.error(detailFromError(res.error, 'Could not save branding.'));
                 return;
             }
             setForm(res.data);
+            setSaved(res.data);
             notifyBrandingChanged();
-            toast.success('Branding saved.');
+            toast.success('Brand saved.');
         } finally {
             setSaving(false);
         }
     };
 
     return (
+        <>
         <Card>
             <CardHeader>
-                <CardTitle>White-label</CardTitle>
-                <CardDescription>Your own name, logo and colour in the dashboard, and an optional custom domain.</CardDescription>
+                <CardTitle>Brand</CardTitle>
+                <CardDescription>The logo and name show at the top of every page and on your sign-in page. The colour is used for buttons and links.</CardDescription>
             </CardHeader>
             <CardContent>
-        <div className="grid gap-4 md:grid-cols-2">
-            <div className="space-y-1">
-                <Label htmlFor="yvos-brand-name">Brand name</Label>
-                <Input id="yvos-brand-name" placeholder="YourVoiceOS" value={form.brand_name ?? ''} maxLength={60} onChange={(e) => set({ brand_name: e.target.value })} disabled={!canEdit} />
-            </div>
-            <div className="space-y-1">
-                <Label htmlFor="yvos-brand-color">Brand colour</Label>
-                <div className="flex items-center gap-2">
-                    <input
-                        type="color"
-                        aria-label="Pick brand colour"
-                        value={form.primary_color || '#6366f1'}
-                        onChange={(e) => set({ primary_color: e.target.value })}
-                        disabled={!canEdit}
-                        className="h-9 w-12 cursor-pointer rounded border border-input bg-transparent"
-                    />
-                    <Input id="yvos-brand-color" placeholder="#6366f1" value={form.primary_color ?? ''} maxLength={7} onChange={(e) => set({ primary_color: e.target.value })} disabled={!canEdit} className="font-mono" />
-                </div>
-            </div>
-            <div className="space-y-1">
-                <Label>Logo</Label>
-                <div className="flex items-center gap-3">
-                    {form.logo_url ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={form.logo_url} alt="Brand logo" className="h-9 w-9 rounded object-contain ring-1 ring-border" />
-                    ) : (
-                        <div className="flex h-9 w-9 items-center justify-center rounded bg-muted text-xs text-muted-foreground">-</div>
-                    )}
-                    <input ref={fileInputRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => onLogo(e.target.files?.[0])} />
-                    <Button variant="outline" size="sm" onClick={() => fileInputRef.current?.click()} disabled={!canEdit}>Upload</Button>
-                    {form.logo_url && (
-                        <Button variant="ghost" size="sm" onClick={() => set({ logo_url: null })} disabled={!canEdit}>Remove</Button>
-                    )}
-                </div>
-                <p className="text-xs text-muted-foreground">PNG, JPG or WebP, under 200 KB. Or paste an https link below.</p>
-                <Input
-                    aria-label="Logo link"
-                    placeholder="https://…/logo.png"
-                    value={form.logo_url?.startsWith('data:') ? '' : (form.logo_url ?? '')}
-                    onChange={(e) => set({ logo_url: e.target.value })}
-                    disabled={!canEdit}
-                />
-            </div>
-            <div className="space-y-1">
-                <Label htmlFor="yvos-support">Support email</Label>
-                <Input id="yvos-support" type="email" value={form.support_email ?? ''} onChange={(e) => set({ support_email: e.target.value })} disabled={!canEdit} />
-            </div>
-            <div className="space-y-1">
-                <Label htmlFor="yvos-domain">Custom domain (optional)</Label>
-                <Input id="yvos-domain" placeholder="app.youragency.com" value={form.custom_domain ?? ''} onChange={(e) => set({ custom_domain: e.target.value })} disabled={!canEdit} className="font-mono" />
-                <p className="text-xs text-muted-foreground">Point the domain at this dashboard. Its sign-in page then shows your brand.</p>
-            </div>
-            <div className="flex items-center gap-3 self-start pt-6">
-                <Switch id="yvos-hide-powered" checked={!!form.hide_powered_by} onCheckedChange={(v) => set({ hide_powered_by: v })} disabled={!canEdit} />
-                <Label htmlFor="yvos-hide-powered">Hide &quot;Powered by YourVoiceOS&quot;</Label>
-            </div>
-            {canEdit && (
-                <div className="md:col-span-2">
-                    <Button onClick={() => void save()} disabled={saving}>{saving ? 'Saving…' : 'Save branding'}</Button>
-                </div>
-            )}
-        </div>
+                <BrandingForm value={form} onChange={set} disabled={!canEdit} domainHint="Save it first, then follow the steps below." />
+                {canEdit && <Button className="mt-4" onClick={() => void save()} disabled={saving}>{saving ? 'Saving…' : 'Save brand'}</Button>}
             </CardContent>
         </Card>
+        {form.custom_domain && saved?.custom_domain && <DomainCard domain={saved.custom_domain} />}
+        </>
     );
 }

@@ -7,7 +7,7 @@ import { NewUserOnboarding } from "@/components/onboarding/NewUserOnboarding";
 import { Button } from "@/components/ui/button";
 import { SidebarInset, SidebarProvider, useSidebar } from "@/components/ui/sidebar";
 import { WorkspaceSetupGate } from "@/components/workspace/WorkspaceSetupGate";
-import { BrandMark } from "@/components/yvos/BrandingContext";
+import { BrandLinks, BrandMark } from "@/components/yvos/BrandingContext";
 import { useAccess } from "@/context/AccessContext";
 import { useAppConfig } from "@/context/AppConfigContext";
 import { LeadFormsProvider } from "@/context/LeadFormsContext";
@@ -27,9 +27,12 @@ function AppHeader() {
         </Button>
         <Link href="/" className="font-mono text-sm font-medium tracking-[0.22em] text-foreground"><BrandMark /></Link>
       </div>
-      <span className="hidden font-mono text-[11px] text-muted-foreground sm:inline">
-        voice AI workspace
-      </span>
+      <div className="hidden items-center gap-5 sm:flex">
+        <BrandLinks />
+        <span className="font-mono text-[11px] text-muted-foreground">
+          voice AI workspace
+        </span>
+      </div>
     </header>
   );
 }

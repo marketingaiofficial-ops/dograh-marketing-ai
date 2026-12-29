@@ -21,6 +21,7 @@ import { BriefSummary, PlanApprovalCard } from '@/components/workflow-builder/Pl
 import { PreviousConversationCard } from '@/components/workflow-builder/PreviousConversationCard';
 import { QuestionCards } from '@/components/workflow-builder/QuestionCards';
 import { type BuilderError, useBuilderExecution } from '@/components/workflow-builder/useBuilderExecution';
+import { useBrandName } from '@/components/yvos/BrandingContext';
 import { PostHogEvent } from '@/constants/posthog-events';
 import { useAccess } from '@/context/AccessContext';
 import { Perm } from '@/lib/access/permissions';
@@ -60,6 +61,7 @@ function expired(conversation?: BuilderConversation | null): boolean {
 
 export function WorkflowBuilder({ workflowId, disabled = false, onSaved, onBusyChange, surface = 'builder' }: WorkflowBuilderProps) {
     const router = useRouter();
+    const brand = useBrandName();
     const { access, can } = useAccess();
     const { user, loading: authLoading, getAccessToken } = useAuth();
     const organization = user && ('selectedTeam' in user ? user.selectedTeam?.id : 'organizationId' in user ? user.organizationId : '');
@@ -395,7 +397,7 @@ export function WorkflowBuilder({ workflowId, disabled = false, onSaved, onBusyC
                     {messages?.map(message => message.card?.kind === 'brief'
                         ? <article key={message.id} aria-label="Agreed requirements" className="min-w-0 space-y-4 rounded-xl border bg-background p-4 text-sm leading-5 sm:p-5"><BriefSummary brief={message.card.brief as CallBrief} /></article>
                         : <div key={message.id} className={message.role === 'user' ? 'ml-8 rounded-2xl bg-muted px-4 py-3' : 'pr-5'}>
-                            <div className="mb-1.5 text-xs font-medium text-muted-foreground">{message.role === 'user' ? 'You' : 'YourVoiceOS'}</div>
+                            <div className="mb-1.5 text-xs font-medium text-muted-foreground">{message.role === 'user' ? 'You' : brand}</div>
                             <div className="whitespace-pre-wrap text-sm leading-6">{message.role === 'assistant' ? renderReply(withOurName(message.content)) : message.content}</div>
                             {message.receipt && <p className="mt-2 text-xs text-muted-foreground" data-testid="receipt">{message.receipt}</p>}
                             {message.id === lastAssistant && workflowId && conversation?.can_undo && !readOnly && !busy && !awaitingUser && <Button variant="ghost" size="sm" className="mt-1 -ml-2 h-7 text-xs" disabled={locked} onClick={() => void revert('undo')}><Undo2 className="mr-1 h-3 w-3" />Undo this change</Button>}

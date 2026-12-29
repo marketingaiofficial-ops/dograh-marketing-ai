@@ -39,6 +39,7 @@ from api.schemas.yvos import (
     ChangePlanIn,
     CustomerOut,
     CustomerTermsIn,
+    DomainCheckOut,
     EnableBillingIn,
     InvoiceOut,
     LedgerEntryOut,
@@ -361,6 +362,20 @@ async def put_branding(
         return BrandingOut(
             **await branding.save_branding(context.organization_id, body.model_dump())
         )
+    except branding.WhiteLabelNotEnabled as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
+    except branding.BrandingError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.get("/branding/domain-check", response_model=DomainCheckOut)
+async def check_branding_domain(
+    context: AuthContext = Depends(get_auth_context),
+    _user: UserModel = Depends(require(Perm.ORG_MANAGE)),
+) -> DomainCheckOut:
+    """Whether this workspace's own domain opens the dashboard yet."""
+    try:
+        return DomainCheckOut(**await branding.check_domain(context.organization_id))
     except branding.WhiteLabelNotEnabled as exc:
         raise HTTPException(status_code=403, detail=str(exc))
     except branding.BrandingError as exc:

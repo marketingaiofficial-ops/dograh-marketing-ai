@@ -20,6 +20,7 @@ import {
     adminListCustomersApiV1YvosAdminCustomersGet,
     adminListPlansApiV1YvosAdminPlansGet,
     adminRunSweepApiV1YvosAdminBillingSweepPost,
+    adminSetWhiteLabelApiV1YvosAdminCustomersOrganizationIdWhiteLabelPut,
     adminUpdatePlanApiV1YvosAdminPlansPlanIdPut,
 } from "@/client/sdk.gen";
 import type { CustomerOut, PlanOut } from "@/client/types.gen";
@@ -38,6 +39,7 @@ import { useAuth } from "@/lib/auth";
 import { getLocalTimezone } from "@/lib/dateTime";
 
 import { AddCustomerDialog } from "./AddCustomerDialog";
+import { WhiteLabelButton } from "./WhiteLabelButton";
 
 export type CustomerAction = { kind: "enable" | "adjust" | "plan"; customer: CustomerOut } | null;
 
@@ -50,6 +52,7 @@ const FILTERS = {
     low: { label: "Paused or low balance", test: (c: CustomerOut) => !c.deleted && (!!c.paused || !!c.low_balance) },
     billing: { label: "Billing on", test: (c: CustomerOut) => !c.deleted && !!c.billing_enabled },
     nobilling: { label: "Billing off", test: (c: CustomerOut) => !c.deleted && !c.billing_enabled },
+    whitelabel: { label: "White label on", test: (c: CustomerOut) => !c.deleted && !!c.white_label },
     deleted: { label: "Deleted", test: (c: CustomerOut) => !!c.deleted },
 } as const;
 type Filter = keyof typeof FILTERS;
@@ -68,6 +71,7 @@ export function CustomersPanel({ showPlans = true, detailHref, initialFilter }: 
     const [filter, setFilter] = useState<Filter>(initialFilter && initialFilter in FILTERS ? (initialFilter as Filter) : "active");
     const [action, setAction] = useState<CustomerAction>(null);
     const [adding, setAdding] = useState(false);
+    const [switching, setSwitching] = useState<number | null>(null);
     const [planEdit, setPlanEdit] = useState<PlanOut | "new" | null>(null);
     const hasFetched = useRef(false);
 
@@ -115,6 +119,22 @@ export function CustomersPanel({ showPlans = true, detailHref, initialFilter }: 
         if (res.error) toast.error(detailFromError(res.error, "Sweep failed."));
         else toast.success("Finished calls charged.");
         await load();
+    };
+
+    const setWhiteLabel = async (c: CustomerOut, enabled: boolean) => {
+        setSwitching(c.organization_id);
+        const res = await adminSetWhiteLabelApiV1YvosAdminCustomersOrganizationIdWhiteLabelPut({
+            path: { organization_id: c.organization_id },
+            body: { enabled },
+        });
+        setSwitching(null);
+        if (res.error) {
+            toast.error(detailFromError(res.error, "Could not change white label."));
+            return;
+        }
+        setCustomers((all) => all.map((x) => (x.organization_id === c.organization_id ? { ...x, white_label: enabled } : x)));
+        const who = c.name || `Workspace ${c.organization_id}`;
+        toast.success(enabled ? `${who} has white label now. They set their brand on the White label page in their menu.` : `White label is removed from ${who}. Their brand is hidden but kept.`);
     };
 
     const download = async () => {
@@ -167,6 +187,7 @@ export function CustomersPanel({ showPlans = true, detailHref, initialFilter }: 
                                     <TableRow>
                                         <TableHead>Workspace</TableHead>
                                         <TableHead>Owner</TableHead>
+                                        <TableHead>White label</TableHead>
                                         <TableHead>Plan</TableHead>
                                         <TableHead className="text-right">Balance</TableHead>
                                         <TableHead className="text-right">This month</TableHead>
@@ -183,7 +204,6 @@ export function CustomersPanel({ showPlans = true, detailHref, initialFilter }: 
                                                         <Link className="hover:underline" href={detailHref(c.organization_id)}>{c.name || `Workspace ${c.organization_id}`}</Link>
                                                     ) : (c.name || `Workspace ${c.organization_id}`)}
                                                     {c.suspended && <Badge variant="destructive" className="ml-2">Suspended</Badge>}
-                                                    {c.white_label && <Badge variant="secondary" className="ml-2">White-label</Badge>}
                                                 </div>
                                                 <div className="text-xs text-muted-foreground">
                                                     #{c.organization_id} · {c.members} member{c.members === 1 ? "" : "s"}
@@ -193,6 +213,14 @@ export function CustomersPanel({ showPlans = true, detailHref, initialFilter }: 
                                             <TableCell className="text-sm">{c.owner_email ?? (
                                                 <span className="text-muted-foreground">{c.invited_owner_email ? `Invited: ${c.invited_owner_email}` : "No owner"}</span>
                                             )}</TableCell>
+                                            <TableCell>
+                                                <WhiteLabelButton
+                                                    name={c.name || `Workspace ${c.organization_id}`}
+                                                    on={!!c.white_label}
+                                                    disabled={c.deleted || switching === c.organization_id}
+                                                    onChange={(on) => void setWhiteLabel(c, on)}
+                                                />
+                                            </TableCell>
                                             <TableCell className="text-sm">
                                                 {c.billing_enabled ? (c.plan_name ?? "-") : <Badge variant="secondary">Billing off</Badge>}
                                                 {c.billing_enabled && c.own_price_paise != null && <div className="text-xs text-muted-foreground">own price {perMinute(c.own_price_paise)}</div>}
@@ -220,7 +248,7 @@ export function CustomersPanel({ showPlans = true, detailHref, initialFilter }: 
                                         </TableRow>
                                     ))}
                                     {shown.length === 0 && !loading && (
-                                        <TableRow><TableCell colSpan={7} className="text-center text-sm text-muted-foreground">No workspaces.</TableCell></TableRow>
+                                        <TableRow><TableCell colSpan={8} className="text-center text-sm text-muted-foreground">No workspaces.</TableCell></TableRow>
                                     )}
                                 </TableBody>
                             </Table>

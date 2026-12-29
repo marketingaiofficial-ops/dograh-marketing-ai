@@ -13,7 +13,7 @@ from loguru import logger
 from api.db.yvos_client import yvos_db
 from api.db.yvos_launch_client import EMPTY, yvos_launch_db
 from api.services.team_invite_email import email_enabled
-from api.services.yvos import billing, config, emails
+from api.services.yvos import billing, branding, config, emails
 from api.services.yvos.billing import rupees
 
 
@@ -85,6 +85,7 @@ async def _alert(organization_id: int) -> int:
             balance_paise=balance,
             minutes=await _minutes_left(organization_id, balance),
         )
+    email = email.branded(await branding.email_brand(organization_id))
     results = [await emails.notify(address, email) for address in recipients]
     if not any(results):
         await yvos_launch_db.release_balance_alert(organization_id, previous)

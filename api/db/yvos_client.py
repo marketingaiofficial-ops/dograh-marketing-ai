@@ -1198,7 +1198,11 @@ class YvosClient:
             for u in users:
                 first = (
                     await s.execute(
-                        select(OrganizationModel.name, org_users.c.role)
+                        select(
+                            OrganizationModel.name,
+                            org_users.c.role,
+                            OrganizationModel.id,
+                        )
                         .join(
                             OrganizationModel,
                             OrganizationModel.id == org_users.c.organization_id,
@@ -1215,6 +1219,7 @@ class YvosClient:
                         "created_at": u.created_at,
                         "workspace": first[0] if first else None,
                         "role": first[1] if first else None,
+                        "organization_id": first[2] if first else None,
                     }
                 )
             return out

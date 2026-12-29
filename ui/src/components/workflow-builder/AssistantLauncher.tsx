@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import { AGENT_SAVED_EVENT, assistantPage } from '@/components/workflow-builder/assistantContext';
 import { WorkflowBuilder } from '@/components/workflow-builder/WorkflowBuilder';
+import { useBrandName } from '@/components/yvos/BrandingContext';
 import { PostHogEvent } from '@/constants/posthog-events';
 
 /**
@@ -19,20 +20,21 @@ import { PostHogEvent } from '@/constants/posthog-events';
  */
 export function AssistantLauncher() {
     const pathname = usePathname();
+    const brand = useBrandName();
     const [open, setOpen] = useState(false);
     const page = assistantPage(pathname ?? '');
     if (!page) return null;
     return <>
-        <Button variant="outline" size="sm" aria-label="Ask YourVoiceOS" onClick={() => {
+        <Button variant="outline" size="sm" aria-label={`Ask ${brand}`} onClick={() => {
             setOpen(true);
             posthog.capture(PostHogEvent.ASSISTANT_OPENED, { page: page.kind, workflow_id: page.workflow_id ?? null });
         }}>
             <Sparkles className="h-4 w-4" aria-hidden />
-            <span className="hidden sm:inline">Ask YourVoiceOS</span>
+            <span className="hidden sm:inline">Ask {brand}</span>
         </Button>
         <Sheet open={open} onOpenChange={setOpen}>
             <SheetContent side="right" className="w-full gap-0 overflow-y-auto p-5 pt-12 sm:max-w-2xl">
-                <SheetTitle className="sr-only">YourVoiceOS assistant</SheetTitle>
+                <SheetTitle className="sr-only">{brand} assistant</SheetTitle>
                 <SheetDescription className="sr-only">Ask about your agents, calls and setup, or describe what you need.</SheetDescription>
                 {/* Keyed by agent, so an earlier conversation being read is not carried to the next agent's page. */}
                 {open && <WorkflowBuilder key={page.workflow_id ?? 'account'} surface="assistant" workflowId={page.workflow_id ?? undefined}

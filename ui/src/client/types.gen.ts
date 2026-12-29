@@ -893,6 +893,14 @@ export type BrandingIn = {
      */
     support_email?: string | null;
     /**
+     * Privacy Url
+     */
+    privacy_url?: string | null;
+    /**
+     * Terms Url
+     */
+    terms_url?: string | null;
+    /**
      * Hide Powered By
      */
     hide_powered_by?: boolean;
@@ -922,6 +930,14 @@ export type BrandingOut = {
      * Support Email
      */
     support_email?: string | null;
+    /**
+     * Privacy Url
+     */
+    privacy_url?: string | null;
+    /**
+     * Terms Url
+     */
+    terms_url?: string | null;
     /**
      * Hide Powered By
      */
@@ -3251,6 +3267,20 @@ export type DograhAccountStatus = {
      * Status
      */
     status: 'connected' | 'missing' | 'invalid';
+};
+
+/**
+ * DomainCheckOut
+ */
+export type DomainCheckOut = {
+    /**
+     * Domain
+     */
+    domain: string;
+    /**
+     * Status
+     */
+    status: 'connected' | 'not_connected' | 'not_found';
 };
 
 /**
@@ -21979,6 +22009,45 @@ export type PutBrandingApiV1YvosBrandingPutResponses = {
 };
 
 export type PutBrandingApiV1YvosBrandingPutResponse = PutBrandingApiV1YvosBrandingPutResponses[keyof PutBrandingApiV1YvosBrandingPutResponses];
+
+export type CheckBrandingDomainApiV1YvosBrandingDomainCheckGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/yvos/branding/domain-check';
+};
+
+export type CheckBrandingDomainApiV1YvosBrandingDomainCheckGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CheckBrandingDomainApiV1YvosBrandingDomainCheckGetError = CheckBrandingDomainApiV1YvosBrandingDomainCheckGetErrors[keyof CheckBrandingDomainApiV1YvosBrandingDomainCheckGetErrors];
+
+export type CheckBrandingDomainApiV1YvosBrandingDomainCheckGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: DomainCheckOut;
+};
+
+export type CheckBrandingDomainApiV1YvosBrandingDomainCheckGetResponse = CheckBrandingDomainApiV1YvosBrandingDomainCheckGetResponses[keyof CheckBrandingDomainApiV1YvosBrandingDomainCheckGetResponses];
 
 export type AdminListCustomersApiV1YvosAdminCustomersGetData = {
     body?: never;
