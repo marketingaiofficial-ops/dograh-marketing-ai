@@ -143,6 +143,31 @@ class CustomerOut(BaseModel):
     last_call_at: datetime | None = None
 
 
+class WhiteLabelCustomerOut(CustomerOut):
+    """A customer with white label on, and the brand they saved."""
+
+    brand_name: str | None = None
+    logo_url: str | None = None
+    primary_color: str | None = None
+    support_email: str | None = None
+    custom_domain: str | None = None
+    hide_powered_by: bool = False
+    invoices: int = 0
+    invoiced_paise: int = 0
+
+
+class PlatformInvoiceOut(InvoiceOut):
+    organization_id: int
+    organization_name: str | None = None
+
+
+class PlatformInvoicePage(BaseModel):
+    invoices: list[PlatformInvoiceOut]
+    total: int
+    # An invoice is made for each online top-up, so without it there are none.
+    online_payments: bool
+
+
 class EnableBillingIn(BaseModel):
     plan_id: int | None = None
     opening_credit_paise: int | None = Field(default=None, ge=0)

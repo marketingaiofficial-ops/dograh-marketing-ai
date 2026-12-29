@@ -45,6 +45,21 @@ def _session():
     return db_client.async_session()
 
 
+def _white_label_ids():
+    """Workspaces with white label on; a deleted one no longer counts."""
+    return (
+        select(YvosOrgSettingsModel.organization_id)
+        .join(
+            OrganizationModel,
+            OrganizationModel.id == YvosOrgSettingsModel.organization_id,
+        )
+        .where(
+            YvosOrgSettingsModel.white_label_enabled.is_(True),
+            OrganizationModel.deleted_at.is_(None),
+        )
+    )
+
+
 def _like(value: str) -> str:
     """A "contains" pattern where % and _ in the search mean themselves."""
     escaped = value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
@@ -531,6 +546,71 @@ class YvosClient:
                 q = q.where(YvosInvoiceModel.organization_id == organization_id)
             return (await s.execute(q)).scalar_one_or_none()
 
+    async def list_platform_invoices(
+        self,
+        limit: int,
+        offset: int,
+        organization_id: int | None = None,
+        white_label: bool = False,
+    ) -> tuple[list[tuple[YvosInvoiceModel, str | None]], int]:
+        """Invoices of every customer, newest first, with the workspace name."""
+        async with _session() as s:
+            q = select(YvosInvoiceModel, OrganizationModel.name).outerjoin(
+                OrganizationModel,
+                OrganizationModel.id == YvosInvoiceModel.organization_id,
+            )
+            if organization_id is not None:
+                q = q.where(YvosInvoiceModel.organization_id == organization_id)
+            if white_label:
+                q = q.where(YvosInvoiceModel.organization_id.in_(_white_label_ids()))
+            total = await s.scalar(
+                select(func.count()).select_from(
+                    q.with_only_columns(YvosInvoiceModel.id).subquery()
+                )
+            )
+            rows = await s.execute(
+                q.order_by(
+                    YvosInvoiceModel.issued_at.desc(), YvosInvoiceModel.id.desc()
+                )
+                .limit(limit)
+                .offset(offset)
+            )
+            return [(inv, name) for inv, name in rows], int(total or 0)
+
+    async def white_label_customers(self) -> dict[int, dict[str, Any]]:
+        """Saved brand and invoice totals of each workspace with white label on."""
+        async with _session() as s:
+            settings = (
+                await s.execute(
+                    select(
+                        YvosOrgSettingsModel.organization_id,
+                        YvosOrgSettingsModel.branding,
+                        YvosOrgSettingsModel.custom_domain,
+                    ).where(YvosOrgSettingsModel.white_label_enabled.is_(True))
+                )
+            ).all()
+            billed = {
+                r[0]: (int(r[1]), int(r[2] or 0))
+                for r in await s.execute(
+                    select(
+                        YvosInvoiceModel.organization_id,
+                        func.count(YvosInvoiceModel.id),
+                        func.sum(YvosInvoiceModel.total_paise),
+                    )
+                    .where(YvosInvoiceModel.organization_id.in_(_white_label_ids()))
+                    .group_by(YvosInvoiceModel.organization_id)
+                )
+            }
+        return {
+            org_id: {
+                "branding": dict(brand or {}),
+                "custom_domain": domain,
+                "invoices": billed.get(org_id, (0, 0))[0],
+                "invoiced_paise": billed.get(org_id, (0, 0))[1],
+            }
+            for org_id, brand, domain in settings
+        }
+
     # ------------------------------------------------------------------ #
     # Admin customer list
     # ------------------------------------------------------------------ #
@@ -796,8 +876,10 @@ class YvosClient:
         organization_id: int | None = None,
         role: str | None = None,
         status: str | None = None,
+        white_label: bool = False,
     ):
-        """``status``: only "admins" (of the platform) or "blocked" people."""
+        """``status``: only "admins" (of the platform) or "blocked" people.
+        ``white_label``: only people in a workspace with white label on."""
         async with _session() as s:
             q = select(UserModel)
             if status == "admins":
@@ -806,8 +888,12 @@ class YvosClient:
                 q = q.where(UserModel.id.in_(select(YvosUserBlockModel.user_id)))
             if search:
                 q = q.where(UserModel.email.ilike(_like(search.strip()), escape="\\"))
-            if organization_id is not None or role:
+            if organization_id is not None or role or white_label:
                 member = select(org_users.c.user_id)
+                if white_label:
+                    member = member.where(
+                        org_users.c.organization_id.in_(_white_label_ids())
+                    )
                 if organization_id is not None:
                     member = member.where(
                         org_users.c.organization_id == organization_id

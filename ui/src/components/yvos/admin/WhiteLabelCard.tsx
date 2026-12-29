@@ -9,6 +9,7 @@
 import type { WorkspaceDetailOut } from '@/client/types.gen';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
+import { DomainStatus } from './DomainStatus';
 import { WhiteLabelButton } from './WhiteLabelButton';
 
 export function WhiteLabelCard({ detail, name, onToggle }: {
@@ -41,6 +42,9 @@ export function WhiteLabelCard({ detail, name, onToggle }: {
                         {b.custom_domain && <span className="break-all font-mono text-muted-foreground">{b.custom_domain}</span>}
                         {b.support_email && <span className="break-all text-muted-foreground">{b.support_email}</span>}
                     </div>
+                    {b.white_label_enabled && b.custom_domain && (
+                        <DomainStatus organizationId={detail.organization_id} domain={b.custom_domain} />
+                    )}
                     {b.white_label_enabled && b.custom_domain && (
                         <p className="text-muted-foreground">
                             Your part for their domain: in your Cloudflare account, open your site, then SSL/TLS, then Custom Hostnames, and add{' '}

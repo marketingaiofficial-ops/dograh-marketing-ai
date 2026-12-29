@@ -5871,6 +5871,70 @@ export type PlatformCallPage = {
 };
 
 /**
+ * PlatformInvoiceOut
+ */
+export type PlatformInvoiceOut = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Number
+     */
+    number: string;
+    /**
+     * Issued At
+     */
+    issued_at?: string | null;
+    /**
+     * Taxable Paise
+     */
+    taxable_paise: number;
+    /**
+     * Cgst Paise
+     */
+    cgst_paise: number;
+    /**
+     * Sgst Paise
+     */
+    sgst_paise: number;
+    /**
+     * Igst Paise
+     */
+    igst_paise: number;
+    /**
+     * Total Paise
+     */
+    total_paise: number;
+    /**
+     * Organization Id
+     */
+    organization_id: number;
+    /**
+     * Organization Name
+     */
+    organization_name?: string | null;
+};
+
+/**
+ * PlatformInvoicePage
+ */
+export type PlatformInvoicePage = {
+    /**
+     * Invoices
+     */
+    invoices: Array<PlatformInvoiceOut>;
+    /**
+     * Total
+     */
+    total: number;
+    /**
+     * Online Payments
+     */
+    online_payments: boolean;
+};
+
+/**
  * PlatformKeySharedOut
  */
 export type PlatformKeySharedOut = {
@@ -9890,6 +9954,130 @@ export type WhatsAppConfigurationRequest = {
      * App secret used to verify webhook signatures
      */
     app_secret: string;
+};
+
+/**
+ * WhiteLabelCustomerOut
+ *
+ * A customer with white label on, and the brand they saved.
+ */
+export type WhiteLabelCustomerOut = {
+    /**
+     * Organization Id
+     */
+    organization_id: number;
+    /**
+     * Name
+     */
+    name?: string | null;
+    /**
+     * Created At
+     */
+    created_at?: string | null;
+    /**
+     * Deleted
+     */
+    deleted?: boolean;
+    /**
+     * Owner Email
+     */
+    owner_email?: string | null;
+    /**
+     * Invited Owner Email
+     */
+    invited_owner_email?: string | null;
+    /**
+     * Members
+     */
+    members?: number;
+    /**
+     * Billing Enabled
+     */
+    billing_enabled?: boolean;
+    /**
+     * Plan Id
+     */
+    plan_id?: number | null;
+    /**
+     * Plan Name
+     */
+    plan_name?: string | null;
+    /**
+     * Own Price Paise
+     */
+    own_price_paise?: number | null;
+    /**
+     * Balance Paise
+     */
+    balance_paise?: number | null;
+    /**
+     * Paused
+     */
+    paused?: boolean;
+    /**
+     * Low Balance
+     */
+    low_balance?: boolean;
+    /**
+     * Suspended
+     */
+    suspended?: boolean;
+    /**
+     * White Label
+     */
+    white_label?: boolean;
+    /**
+     * Calls This Period
+     */
+    calls_this_period?: number;
+    /**
+     * Seconds This Period
+     */
+    seconds_this_period?: number;
+    /**
+     * Billed Seconds This Period
+     */
+    billed_seconds_this_period?: number;
+    /**
+     * Spent Paise This Period
+     */
+    spent_paise_this_period?: number;
+    /**
+     * Last Call At
+     */
+    last_call_at?: string | null;
+    /**
+     * Brand Name
+     */
+    brand_name?: string | null;
+    /**
+     * Logo Url
+     */
+    logo_url?: string | null;
+    /**
+     * Primary Color
+     */
+    primary_color?: string | null;
+    /**
+     * Support Email
+     */
+    support_email?: string | null;
+    /**
+     * Custom Domain
+     */
+    custom_domain?: string | null;
+    /**
+     * Hide Powered By
+     */
+    hide_powered_by?: boolean;
+    /**
+     * Invoices
+     */
+    invoices?: number;
+    /**
+     * Invoiced Paise
+     */
+    invoiced_paise?: number;
 };
 
 /**
@@ -22441,6 +22629,158 @@ export type AdminActivityFiltersApiV1YvosAdminActivityFiltersGetResponses = {
 
 export type AdminActivityFiltersApiV1YvosAdminActivityFiltersGetResponse = AdminActivityFiltersApiV1YvosAdminActivityFiltersGetResponses[keyof AdminActivityFiltersApiV1YvosAdminActivityFiltersGetResponses];
 
+export type AdminWhiteLabelCustomersApiV1YvosAdminWhiteLabelCustomersGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: {
+        /**
+         * Timezone
+         *
+         * IANA time zone for days and months
+         */
+        timezone?: string;
+    };
+    url: '/api/v1/yvos/admin/white-label/customers';
+};
+
+export type AdminWhiteLabelCustomersApiV1YvosAdminWhiteLabelCustomersGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AdminWhiteLabelCustomersApiV1YvosAdminWhiteLabelCustomersGetError = AdminWhiteLabelCustomersApiV1YvosAdminWhiteLabelCustomersGetErrors[keyof AdminWhiteLabelCustomersApiV1YvosAdminWhiteLabelCustomersGetErrors];
+
+export type AdminWhiteLabelCustomersApiV1YvosAdminWhiteLabelCustomersGetResponses = {
+    /**
+     * Response Admin White Label Customers Api V1 Yvos Admin White Label Customers Get
+     *
+     * Successful Response
+     */
+    200: Array<WhiteLabelCustomerOut>;
+};
+
+export type AdminWhiteLabelCustomersApiV1YvosAdminWhiteLabelCustomersGetResponse = AdminWhiteLabelCustomersApiV1YvosAdminWhiteLabelCustomersGetResponses[keyof AdminWhiteLabelCustomersApiV1YvosAdminWhiteLabelCustomersGetResponses];
+
+export type AdminCheckDomainApiV1YvosAdminCustomersOrganizationIdDomainCheckGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Organization Id
+         */
+        organization_id: number;
+    };
+    query?: never;
+    url: '/api/v1/yvos/admin/customers/{organization_id}/domain-check';
+};
+
+export type AdminCheckDomainApiV1YvosAdminCustomersOrganizationIdDomainCheckGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AdminCheckDomainApiV1YvosAdminCustomersOrganizationIdDomainCheckGetError = AdminCheckDomainApiV1YvosAdminCustomersOrganizationIdDomainCheckGetErrors[keyof AdminCheckDomainApiV1YvosAdminCustomersOrganizationIdDomainCheckGetErrors];
+
+export type AdminCheckDomainApiV1YvosAdminCustomersOrganizationIdDomainCheckGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: DomainCheckOut;
+};
+
+export type AdminCheckDomainApiV1YvosAdminCustomersOrganizationIdDomainCheckGetResponse = AdminCheckDomainApiV1YvosAdminCustomersOrganizationIdDomainCheckGetResponses[keyof AdminCheckDomainApiV1YvosAdminCustomersOrganizationIdDomainCheckGetResponses];
+
+export type AdminInvoicesApiV1YvosAdminInvoicesGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: {
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Offset
+         */
+        offset?: number;
+        /**
+         * Organization Id
+         *
+         * Only this customer
+         */
+        organization_id?: number | null;
+        /**
+         * White Label
+         *
+         * Only white-label customers
+         */
+        white_label?: boolean;
+    };
+    url: '/api/v1/yvos/admin/invoices';
+};
+
+export type AdminInvoicesApiV1YvosAdminInvoicesGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AdminInvoicesApiV1YvosAdminInvoicesGetError = AdminInvoicesApiV1YvosAdminInvoicesGetErrors[keyof AdminInvoicesApiV1YvosAdminInvoicesGetErrors];
+
+export type AdminInvoicesApiV1YvosAdminInvoicesGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: PlatformInvoicePage;
+};
+
+export type AdminInvoicesApiV1YvosAdminInvoicesGetResponse = AdminInvoicesApiV1YvosAdminInvoicesGetResponses[keyof AdminInvoicesApiV1YvosAdminInvoicesGetResponses];
+
 export type AdminListPlansApiV1YvosAdminPlansGetData = {
     body?: never;
     headers?: {
@@ -23013,6 +23353,12 @@ export type AdminUsersApiV1YvosAdminUsersGetData = {
          * Status
          */
         status?: 'admins' | 'blocked' | null;
+        /**
+         * White Label
+         *
+         * Only users of white-label customers
+         */
+        white_label?: boolean;
     };
     url: '/api/v1/yvos/admin/users';
 };

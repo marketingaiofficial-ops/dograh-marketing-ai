@@ -5,6 +5,7 @@ from __future__ import annotations
 import httpx
 import pytest
 
+from api.db.yvos_models import YvosInvoiceModel
 from api.services.yvos import branding
 from api.tests.test_yvos_audit import (  # noqa: F401 - fixture
     API,
@@ -227,3 +228,97 @@ async def test_email_links_use_the_customers_domain_only_once_it_works(monkeypat
     status.side_effect = RuntimeError("no network")
     assert await link() == "https://ours.example.com/invite/abc"
     assert status.await_count == 3
+
+
+# ---------------------------------------------------------------------- #
+# The Whitelabel section of the admin panel
+# ---------------------------------------------------------------------- #
+async def _invoice(db_session, org, number, total):
+    async with db_session.async_session() as s:
+        s.add(
+            YvosInvoiceModel(
+                organization_id=org.id,
+                number=number,
+                taxable_paise=total,
+                total_paise=total,
+            )
+        )
+        await s.commit()
+
+
+async def test_admin_section_shows_only_white_label_customers(db_session, monkeypatch):
+    admin, _ = await _person(db_session, "wla_admin", superuser=True)
+    chosen, org = await _person(db_session, "wla_chosen")
+    other, other_org = await _person(db_session, "wla_other")
+    await _invoice(db_session, org, "WLA-1", 11800)
+    await _invoice(db_session, org, "WLA-2", 5900)
+    await _invoice(db_session, other_org, "WLA-3", 100)
+
+    async def connected(domain):
+        return "connected"
+
+    monkeypatch.setattr(branding, "_domain_status", connected)
+    async with _client(admin) as client:
+        r = await client.get(f"{ADMIN}/customers/{org.id}/domain-check")
+        assert r.status_code == 400  # white label is off
+        await _give(client, org)
+        r = await client.get(f"{ADMIN}/customers/{org.id}/domain-check")
+        assert r.status_code == 400  # no domain saved
+    async with _client(chosen) as client:
+        assert (await client.put(MINE, json=BRAND)).status_code == 200
+
+    async with _client(admin) as client:
+        rows = (await client.get(f"{ADMIN}/white-label/customers")).json()
+        ids = [c["organization_id"] for c in rows]
+        assert org.id in ids and other_org.id not in ids
+        mine = rows[ids.index(org.id)]
+        for field in ("brand_name", "primary_color", "support_email", "custom_domain"):
+            assert mine[field] == BRAND[field]
+        assert (mine["invoices"], mine["invoiced_paise"]) == (2, 17700)
+        assert mine["owner_email"] == chosen.email
+
+        r = await client.get(f"{ADMIN}/customers/{org.id}/domain-check")
+        assert r.json() == {"domain": "app.acme.in", "status": "connected"}
+
+        async def user_ids(**params):
+            r = await client.get(f"{ADMIN}/users", params={"limit": 200, **params})
+            return {u["id"] for u in r.json()["users"]}
+
+        assert {chosen.id, other.id} <= await user_ids()
+        white = await user_ids(white_label=True)
+        assert chosen.id in white and other.id not in white
+        assert chosen.id in await user_ids(white_label=True, role="owner")
+        assert chosen.id not in await user_ids(white_label=True, role="viewer")
+
+        async def numbers(**params):
+            r = await client.get(f"{ADMIN}/invoices", params=params)
+            assert r.status_code == 200, r.text
+            return [i["number"] for i in r.json()["invoices"]], r.json()["total"]
+
+        found, _ = await numbers(limit=200)
+        assert {"WLA-1", "WLA-2", "WLA-3"} <= set(found)
+        found, _ = await numbers(limit=200, white_label=True)
+        assert "WLA-1" in found and "WLA-3" not in found
+        assert await numbers(organization_id=org.id) == (["WLA-2", "WLA-1"], 2)
+        assert await numbers(organization_id=org.id, limit=1, offset=1) == (
+            ["WLA-1"],
+            2,
+        )
+
+        await _give(client, org, enabled=False)
+        rows = (await client.get(f"{ADMIN}/white-label/customers")).json()
+        assert org.id not in [c["organization_id"] for c in rows]
+        assert chosen.id not in await user_ids(white_label=True)
+        assert "WLA-1" not in (await numbers(limit=200, white_label=True))[0]
+
+
+async def test_admin_section_is_for_platform_admins_only(db_session):
+    person, org = await _person(db_session, "wla_nosy")
+    async with _client(person) as client:
+        for path in (
+            "white-label/customers",
+            "invoices",
+            f"customers/{org.id}/domain-check",
+            "users?white_label=true",
+        ):
+            assert (await client.get(f"{ADMIN}/{path}")).status_code == 403, path

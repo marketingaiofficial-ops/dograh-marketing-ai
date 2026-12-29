@@ -22,7 +22,7 @@ export function AddCustomerDialog({ open, workspace, onClose, onDone }: {
     /** An existing workspace whose owner has not joined; leave out for a new customer. */
     workspace?: { id: number; name: string; email?: string | null };
     onClose: () => void;
-    onDone: () => Promise<void> | void;
+    onDone: (made: NewCustomerOut) => Promise<void> | void;
 }) {
     const [name, setName] = useState('');
     const [email, setEmail] = useState('');
@@ -58,7 +58,7 @@ export function AddCustomerDialog({ open, workspace, onClose, onDone }: {
                 return;
             }
             setMade(res.data);
-            await onDone();
+            await onDone(res.data);
         } catch {
             setError('Could not reach the server. Please try again.');
         } finally {
