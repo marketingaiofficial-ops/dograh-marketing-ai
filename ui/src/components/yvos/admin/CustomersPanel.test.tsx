@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CustomerActionDialog, CustomersPanel } from "./CustomersPanel";
 
-const mocks = vi.hoisted(() => ({ customers: vi.fn(), plans: vi.fn(), adjust: vi.fn() }));
+const mocks = vi.hoisted(() => ({ customers: vi.fn(), plans: vi.fn(), adjust: vi.fn(), white: vi.fn() }));
 
 vi.mock("@/lib/auth", () => {
     const auth = { user: { id: 1 }, loading: false };
@@ -13,6 +13,7 @@ vi.mock("@/client/sdk.gen", () => ({
     adminListCustomersApiV1YvosAdminCustomersGet: mocks.customers,
     adminListPlansApiV1YvosAdminPlansGet: mocks.plans,
     adminAdjustBalanceApiV1YvosAdminCustomersOrganizationIdAdjustPost: mocks.adjust,
+    adminSetWhiteLabelApiV1YvosAdminCustomersOrganizationIdWhiteLabelPut: mocks.white,
 }));
 
 const base = { members: 1, billing_enabled: false, calls_this_period: 0, seconds_this_period: 0 };
@@ -46,6 +47,19 @@ describe("customers list", () => {
         unmount();
         render(<CustomersPanel showPlans={false} initialFilter="nonsense" />);
         expect(await screen.findByText("Good Clinic")).toBeTruthy();
+    });
+
+    it("gives white label to one customer from the list, and not when that fails", async () => {
+        render(<CustomersPanel showPlans={false} />);
+        const give = await screen.findByRole("button", { name: "Give white label to Good Clinic" });
+        mocks.white.mockResolvedValueOnce({ error: { detail: "No" } });
+        fireEvent.click(give);
+        await waitFor(() => expect((give as HTMLButtonElement).disabled).toBe(false));
+        expect(screen.queryByRole("button", { name: "Remove white label from Good Clinic" })).toBeNull();
+        mocks.white.mockResolvedValueOnce({ data: {} });
+        fireEvent.click(give);
+        expect(await screen.findByRole("button", { name: "Remove white label from Good Clinic" })).toBeTruthy();
+        expect(mocks.white).toHaveBeenLastCalledWith({ path: { organization_id: 1 }, body: { enabled: true } });
     });
 
     it("does not save an amount that is not a number", async () => {
