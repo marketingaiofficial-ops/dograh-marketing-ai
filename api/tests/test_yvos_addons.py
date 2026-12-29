@@ -818,10 +818,12 @@ async def test_admin_overview_days_follow_the_asked_time_zone(db_session):
         assert india_after[india_day] == india_before[india_day] + 1
         assert utc_after[utc_day] == utc_before[utc_day] + 1
         for path in ("overview", "customers", f"customers/{org.id}", "profit"):
-            ok = await client.get(
-                f"/api/v1/yvos/admin/{path}", params={"timezone": "Asia/Kolkata"}
-            )
-            assert ok.status_code == 200, ok.text
+            # Chrome in India reports the old name, which Postgres lacks.
+            for name in ("Asia/Kolkata", "Asia/Calcutta"):
+                ok = await client.get(
+                    f"/api/v1/yvos/admin/{path}", params={"timezone": name}
+                )
+                assert ok.status_code == 200, ok.text
             bad = await client.get(
                 f"/api/v1/yvos/admin/{path}", params={"timezone": "nope"}
             )

@@ -42,3 +42,11 @@ export const KIND_LABELS: Record<string, string> = {
     adjustment: 'Adjustment',
     trial: 'Opening credit',
 };
+
+/** "Phone call · inbound", "Web call", "Text chat". */
+export function callTypeLabel(mode: string | null | undefined, direction?: string | null): string {
+    if (!mode) return '-';
+    if (mode === 'textchat') return 'Text chat';
+    if (mode === 'webrtc' || mode === 'smallwebrtc') return 'Web call';
+    return direction === 'inbound' || direction === 'outbound' ? `Phone call · ${direction}` : 'Phone call';
+}

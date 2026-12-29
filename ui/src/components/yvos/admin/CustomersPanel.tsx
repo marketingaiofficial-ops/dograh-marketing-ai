@@ -34,18 +34,35 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { minutesFromSeconds, perMinute, rupees } from "@/components/yvos/format";
 import { detailFromError } from "@/lib/apiError";
 import { useAuth } from "@/lib/auth";
+import { getLocalTimezone } from "@/lib/dateTime";
 
 export type CustomerAction = { kind: "enable" | "adjust" | "plan"; customer: CustomerOut } | null;
 
 const toPaise = (value: string) => Math.round(Number(value || 0) * 100);
 
-export function CustomersPanel({ showPlans = true, detailHref }: { showPlans?: boolean; detailHref?: (id: number) => string }) {
+const FILTERS = {
+    active: { label: "All customers", test: (c: CustomerOut) => !c.deleted },
+    suspended: { label: "Suspended", test: (c: CustomerOut) => !c.deleted && !!c.suspended },
+    paused: { label: "Paused: wallet empty", test: (c: CustomerOut) => !c.deleted && !!c.paused },
+    low: { label: "Paused or low balance", test: (c: CustomerOut) => !c.deleted && (!!c.paused || !!c.low_balance) },
+    billing: { label: "Billing on", test: (c: CustomerOut) => !c.deleted && !!c.billing_enabled },
+    nobilling: { label: "Billing off", test: (c: CustomerOut) => !c.deleted && !c.billing_enabled },
+    deleted: { label: "Deleted", test: (c: CustomerOut) => !!c.deleted },
+} as const;
+type Filter = keyof typeof FILTERS;
+
+export function CustomersPanel({ showPlans = true, detailHref, initialFilter }: {
+    showPlans?: boolean;
+    detailHref?: (id: number) => string;
+    initialFilter?: string | null;
+}) {
     const { user, loading: authLoading } = useAuth();
     const [customers, setCustomers] = useState<CustomerOut[]>([]);
     const [plans, setPlans] = useState<PlanOut[]>([]);
     const [error, setError] = useState<string | null>(null);
     const [loading, setLoading] = useState(true);
     const [search, setSearch] = useState("");
+    const [filter, setFilter] = useState<Filter>(initialFilter && initialFilter in FILTERS ? (initialFilter as Filter) : "active");
     const [action, setAction] = useState<CustomerAction>(null);
     const [planEdit, setPlanEdit] = useState<PlanOut | "new" | null>(null);
     const hasFetched = useRef(false);
@@ -53,7 +70,7 @@ export function CustomersPanel({ showPlans = true, detailHref }: { showPlans?: b
     const load = useCallback(async () => {
         setLoading(true);
         const [c, p] = await Promise.all([
-            adminListCustomersApiV1YvosAdminCustomersGet(),
+            adminListCustomersApiV1YvosAdminCustomersGet({ query: { timezone: getLocalTimezone() } }),
             adminListPlansApiV1YvosAdminPlansGet(),
         ]);
         if (c.error) {
@@ -74,15 +91,17 @@ export function CustomersPanel({ showPlans = true, detailHref }: { showPlans?: b
 
     const shown = useMemo(() => {
         const q = search.trim().toLowerCase();
-        if (!q) return customers;
-        return customers.filter((c) =>
+        const kept = customers.filter(FILTERS[filter].test);
+        if (!q) return kept;
+        return kept.filter((c) =>
             [c.name, c.owner_email, String(c.organization_id)].some((v) => v?.toLowerCase().includes(q)),
         );
-    }, [customers, search]);
+    }, [customers, search, filter]);
 
     const totals = useMemo(() => ({
-        active: customers.filter((c) => c.billing_enabled).length,
-        balance: customers.reduce((s, c) => s + (c.balance_paise ?? 0), 0),
+        workspaces: customers.filter((c) => !c.deleted).length,
+        active: customers.filter((c) => c.billing_enabled && !c.deleted).length,
+        balance: customers.filter((c) => !c.deleted).reduce((s, c) => s + (c.balance_paise ?? 0), 0),
         spent: customers.reduce((s, c) => s + (c.spent_paise_this_period ?? 0), 0),
         seconds: customers.reduce((s, c) => s + (c.billed_seconds_this_period ?? 0), 0),
     }), [customers]);
@@ -107,16 +126,28 @@ export function CustomersPanel({ showPlans = true, detailHref }: { showPlans?: b
             ) : (
                 <div className="space-y-6">
                     <div className="grid gap-4 md:grid-cols-4">
-                        <Stat label="Workspaces" value={String(customers.length)} />
+                        <Stat label="Workspaces" value={String(totals.workspaces)} />
                         <Stat label="Billing on" value={String(totals.active)} />
                         <Stat label="Wallet balances" value={rupees(totals.balance)} />
                         <Stat label="Charged this month" value={`${rupees(totals.spent)} · ${minutesFromSeconds(totals.seconds)}`} />
                     </div>
 
                     <Card>
-                        <CardHeader className="flex flex-row items-center justify-between gap-4 space-y-0">
+                        <CardHeader className="flex flex-col justify-between gap-4 space-y-0 sm:flex-row sm:items-center">
                             <CardTitle>Customers</CardTitle>
-                            <Input placeholder="Search name, email or id" value={search} onChange={(e) => setSearch(e.target.value)} className="max-w-xs" />
+                            <div className="flex flex-wrap gap-2">
+                                <select
+                                    aria-label="Show"
+                                    value={filter}
+                                    onChange={(e) => setFilter(e.target.value as Filter)}
+                                    className="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                                >
+                                    {(Object.keys(FILTERS) as Filter[]).map((f) => (
+                                        <option key={f} value={f}>{FILTERS[f].label} ({customers.filter(FILTERS[f].test).length})</option>
+                                    ))}
+                                </select>
+                                <Input placeholder="Search name, email or id" value={search} onChange={(e) => setSearch(e.target.value)} className="w-56" />
+                            </div>
                         </CardHeader>
                         <CardContent>
                             <Table>
@@ -154,10 +185,11 @@ export function CustomersPanel({ showPlans = true, detailHref }: { showPlans?: b
                                             <TableCell className="text-right">
                                                 {c.billing_enabled ? rupees(c.balance_paise) : "-"}
                                                 {c.paused && <Badge variant="destructive" className="ml-2">Paused</Badge>}
+                                                {!c.paused && c.low_balance && <Badge variant="outline" className="ml-2">Low</Badge>}
                                             </TableCell>
                                             <TableCell className="text-right text-sm">
-                                                {c.calls_this_period} calls · {minutesFromSeconds(c.billed_seconds_this_period)}
-                                                <div className="text-xs text-muted-foreground">{rupees(c.spent_paise_this_period)}</div>
+                                                {c.calls_this_period} calls · {minutesFromSeconds(Math.round(c.seconds_this_period ?? 0))}
+                                                <div className="text-xs text-muted-foreground">{c.billing_enabled ? `${rupees(c.spent_paise_this_period)} charged` : "not charged"}</div>
                                             </TableCell>
                                             <TableCell className="text-sm">{c.last_call_at ? new Date(c.last_call_at).toLocaleDateString() : "-"}</TableCell>
                                             <TableCell className="text-right">
@@ -297,7 +329,9 @@ export function CustomerActionDialog({
     };
 
     const title = kind === "enable" ? "Turn on billing" : kind === "plan" ? "Change plan" : "Add or remove credit";
-    const canSubmit = kind === "adjust" ? toPaise(amount) !== 0 && note.trim().length > 0 : !!planId;
+    const canSubmit = kind === "adjust"
+        ? Number.isFinite(toPaise(amount)) && toPaise(amount) !== 0 && note.trim().length > 0
+        : !!planId && (kind !== "enable" || Number.isFinite(toPaise(amount)));
 
     return (
         <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -444,7 +478,7 @@ export function PlanDialog({
                 </div>
                 <DialogFooter>
                     <Button variant="outline" onClick={onClose}>Cancel</Button>
-                    <Button onClick={() => void submit()} disabled={busy || !name.trim() || !price}>{busy ? "Saving…" : "Save"}</Button>
+                    <Button onClick={() => void submit()} disabled={busy || !name.trim() || !price || !Number.isFinite(toPaise(price))}>{busy ? "Saving…" : "Save"}</Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>

@@ -86,9 +86,19 @@ export function AdminShell({ children }: { children: ReactNode }) {
             </aside>
             <div className="min-w-0 flex-1">
                 <nav className="flex gap-1 overflow-x-auto border-b border-border/70 px-3 py-2 md:hidden">
-                    {NAV.map(({ href, label }) => (
-                        <Link key={href} href={href} className="whitespace-nowrap rounded px-2 py-1 text-sm">{label}</Link>
-                    ))}
+                    <Link href="/" aria-label="Back to dashboard" className="flex items-center rounded px-2 py-1 text-muted-foreground"><ArrowLeft className="h-4 w-4" /></Link>
+                    {NAV.map(({ href, label, exact }) => {
+                        const active = exact ? pathname === href : pathname.startsWith(href);
+                        return (
+                            <Link
+                                key={href}
+                                href={href}
+                                className={cn('whitespace-nowrap rounded px-2 py-1 text-sm', active ? 'bg-accent font-medium' : 'text-muted-foreground')}
+                            >
+                                {label}
+                            </Link>
+                        );
+                    })}
                 </nav>
                 {children}
             </div>

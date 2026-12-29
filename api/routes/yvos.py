@@ -12,6 +12,8 @@ from __future__ import annotations
 import json
 import os
 from datetime import UTC, date, datetime, time, timedelta
+from functools import lru_cache
+from importlib import resources
 from typing import Annotated, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -101,9 +103,19 @@ def _plan_out(plan) -> PlanOut | None:
     )
 
 
+@lru_cache(maxsize=1)
+def _zone_aliases() -> dict[str, str]:
+    """Old zone names and what they are called now (Asia/Calcutta ->
+    Asia/Kolkata). Chrome in India still sends the old one, and the database
+    image only knows the new ones."""
+    data = resources.files("tzdata.zoneinfo").joinpath("tzdata.zi").read_text()
+    links = (line.split() for line in data.splitlines() if line.startswith("L "))
+    return {parts[2]: parts[1] for parts in links}
+
+
 def _zone(name: str) -> ZoneInfo:
     try:
-        return ZoneInfo(name)
+        return ZoneInfo(_zone_aliases().get(name, name))
     except (ZoneInfoNotFoundError, ValueError, OSError):
         raise HTTPException(status_code=400, detail="Unknown timezone")
 
@@ -573,7 +585,7 @@ async def admin_overview(
         month=_month_start(tz),
         days_back=today - timedelta(days=29),
         exclude_modes=billing.UNBILLED_MODES,
-        tz_name=timezone,
+        tz_name=tz.key,
     )
     calls = data.pop("calls")
     # One entry per day for the last 30 days, zero where there were no calls.
@@ -865,12 +877,13 @@ async def admin_profit(
     timezone: str = Query("UTC", description="IANA time zone for days and months"),
     _user: UserModel = Depends(get_superuser),
 ) -> ProfitReportOut:
-    until = datetime.now(_zone(timezone))
+    tz = _zone(timezone)
+    until = datetime.now(tz)
     since = (until - timedelta(days=days - 1)).replace(
         hour=0, minute=0, second=0, microsecond=0
     )
     report = await yvos_db.profit_report(
-        since, until + timedelta(seconds=1), tz_name=timezone
+        since, until + timedelta(seconds=1), tz_name=tz.key
     )
     fee_bps = config.gateway_fee_bps()
     report["topups"]["est_gateway_fee_paise"] = int(

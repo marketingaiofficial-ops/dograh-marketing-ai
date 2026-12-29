@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { AdminPage } from '@/components/yvos/admin/AdminShell';
 import { LoginAsButton } from '@/components/yvos/admin/LoginAsButton';
+import { Pager } from '@/components/yvos/admin/Pager';
 import { roleLabel } from '@/lib/access/permissions';
 import { detailFromError } from '@/lib/apiError';
 
@@ -62,11 +63,10 @@ function AdminUsers() {
     }, [load]);
 
     useEffect(() => {
-        void adminListCustomersApiV1YvosAdminCustomersGet().then((res) => setCustomers(res.data ?? []));
-    }, []);
+        void adminListCustomersApiV1YvosAdminCustomersGet().then((res) => setCustomers((res.data ?? []).filter((c) => !c.deleted || String(c.organization_id) === params.get('customer'))));
+    }, [params]);
 
     const selected = customers.find((c) => String(c.organization_id) === customer);
-
 
     return (
         <AdminPage
@@ -80,7 +80,7 @@ function AdminUsers() {
                     aria-label="Customer"
                     value={customer}
                     onChange={(e) => { setOffset(0); setCustomer(e.target.value); }}
-                    className="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                    className="h-9 max-w-full rounded-md border border-input bg-background px-3 text-sm"
                 >
                     <option value="">All customers</option>
                     {customers.map((c) => (
@@ -93,7 +93,7 @@ function AdminUsers() {
                     aria-label="Role"
                     value={role}
                     onChange={(e) => { setOffset(0); setRole(e.target.value); }}
-                    className="h-9 rounded-md border border-input bg-background px-3 text-sm capitalize"
+                    className="h-9 max-w-full rounded-md border border-input bg-background px-3 text-sm capitalize"
                 >
                     <option value="">All roles</option>
                     {ROLES.map((r) => <option key={r} value={r}>{roleLabel(r)}</option>)}
@@ -139,7 +139,7 @@ function AdminUsers() {
                                             <div className="flex flex-wrap gap-1">
                                                 {u.workspaces.filter((w) => !customer || String(w.organization_id) === customer).map((w) => (
                                                     <Link key={w.organization_id} href={`/admin/customers/${w.organization_id}`}>
-                                                        <Badge variant="outline" className="hover:bg-accent">
+                                                        <Badge variant="outline" className="whitespace-nowrap hover:bg-accent">
                                                             <span className="font-semibold">{w.role ? roleLabel(w.role) : 'Member'}</span>{' · '}
                                                             {w.name || `Workspace ${w.organization_id}`}
                                                         </Badge>
@@ -161,13 +161,7 @@ function AdminUsers() {
                             )}
                         </TableBody>
                     </Table>
-                    <div className="mt-4 flex items-center justify-between text-sm text-muted-foreground">
-                        <span>{total === 0 ? '0' : `${offset + 1}–${Math.min(offset + PAGE, total)}`} of {total}</span>
-                        <div className="flex gap-2">
-                            <Button size="sm" variant="outline" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))}>Previous</Button>
-                            <Button size="sm" variant="outline" disabled={offset + PAGE >= total} onClick={() => setOffset(offset + PAGE)}>Next</Button>
-                        </div>
-                    </div>
+                    <Pager offset={offset} pageSize={PAGE} total={total} onChange={setOffset} />
                 </CardContent>
             </Card>
         </AdminPage>

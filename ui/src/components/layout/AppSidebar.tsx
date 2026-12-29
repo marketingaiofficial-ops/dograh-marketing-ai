@@ -57,6 +57,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { AdminPanelMenuItem } from "@/components/yvos/admin/AdminPanelMenuItem";
 import { useAccess } from "@/context/AccessContext";
 import { useAppConfig } from "@/context/AppConfigContext";
 import { useTelephonyConfigWarnings } from "@/context/TelephonyConfigWarningsContext";
@@ -464,6 +465,7 @@ export function AppSidebar() {
                   <LogOut className="mr-2 h-4 w-4" />
                   Sign out
                 </DropdownMenuItem>
+                <AdminPanelMenuItem onClick={handleMobileNavClick} />
               </DropdownMenuContent>
             </DropdownMenu>
             {hireExpertButton}
