@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import { brandTexts, isOwnPage, withBrandName } from "./brandText";
+import { brandTexts, EARLY_TITLE_SCRIPT, isOwnPage, rememberBrandName, withBrandName } from "./brandText";
 
 const tick = () => new Promise((done) => setTimeout(done, 0));
 
@@ -18,6 +18,28 @@ describe("withBrandName", () => {
     it("knows the platform's own pages", () => {
         expect(["/admin", "/admin/customers", "/terms"].every(isOwnPage)).toBe(true);
         expect(["/", "/administrators", "/settings"].some(isOwnPage)).toBe(false);
+    });
+});
+
+describe("the tab title from the first moment", () => {
+    it("uses the remembered name, and rights itself when the brand changed", async () => {
+        localStorage.clear();
+        document.title = "Calls · YourVoiceOS";
+        new Function(EARLY_TITLE_SCRIPT)();
+        expect(document.title).toBe("Calls · YourVoiceOS");
+
+        rememberBrandName("Acme");
+        new Function(EARLY_TITLE_SCRIPT)();
+        expect(document.title).toBe("Calls · Acme");
+        document.title = "Tools · YourVoiceOS";
+        await tick();
+        expect(document.title).toBe("Tools · Acme");
+
+        rememberBrandName(null);
+        expect(document.title).toBe("Tools · YourVoiceOS");
+        await tick();
+        expect(document.title).toBe("Tools · YourVoiceOS");
+        expect(localStorage.length).toBe(0);
     });
 });
 

@@ -16,7 +16,7 @@ import { getBrandingApiV1YvosBrandingGet, publicBrandingApiV1PublicYvosBrandingG
 import type { BrandingOut } from '@/client/types.gen';
 import { useAuth } from '@/lib/auth';
 import { brandColorCss } from '@/lib/brandColor';
-import { brandTexts, isOwnPage } from '@/lib/brandText';
+import { brandTexts, isOwnPage, rememberBrandName } from '@/lib/brandText';
 
 export const DEFAULT_BRAND_NAME = 'YourVoiceOS';
 const CHANGED_EVENT = 'yvos-branding-changed';
@@ -63,7 +63,9 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
         };
         void load()
             .then((brand) => {
-                if (!cancelled) setState({ brand, ready: true });
+                if (cancelled) return;
+                rememberBrandName(brand?.brand_name ?? null);
+                setState({ brand, ready: true });
             })
             .catch(() => {
                 if (!cancelled) setState((s) => ({ ...s, ready: true }));

@@ -15,6 +15,35 @@ const KEEP = '[data-keep-name],[contenteditable="true"],code,pre,script,style,te
 /** The platform's own pages, which speak for the platform itself. */
 const OWN_PAGES = /^\/(admin|superadmin|privacy|terms|pricing)(\/|$)/;
 
+const REMEMBERED = 'yvos-brand-name';
+
+/**
+ * The brand is known now: ends EARLY_TITLE_SCRIPT, puts the title right when
+ * it used an old name, and remembers the name for the next page load.
+ */
+export function rememberBrandName(name: string | null): void {
+    window.dispatchEvent(new Event('yvos-brand-known'));
+    try {
+        const last = localStorage.getItem(REMEMBERED);
+        if (last && last !== name && document.title.includes(last)) document.title = document.title.replaceAll(last, OURS);
+        if (name) localStorage.setItem(REMEMBERED, name);
+        else localStorage.removeItem(REMEMBERED);
+    } catch { /* storage switched off: the tab shows our name for a moment */ }
+}
+
+/**
+ * Runs before the page is drawn, so the browser tab never shows our name first.
+ * The provider takes over once it knows the brand.
+ */
+export const EARLY_TITLE_SCRIPT = `(function(){try{
+var n=localStorage.getItem('${REMEMBERED}');
+if(!n||n.indexOf('${OURS}')>=0||${OWN_PAGES}.test(location.pathname))return;
+var f=function(){if(document.title.indexOf('${OURS}')>=0)document.title=document.title.split('${OURS}').join(n)};
+var o=new MutationObserver(f);f();
+o.observe(document.head||document.documentElement,{childList:true,subtree:true,characterData:true});
+window.addEventListener('yvos-brand-known',function(){o.disconnect()},{once:true});
+}catch(e){}})();`;
+
 export const isOwnPage = (path: string) => OWN_PAGES.test(path);
 
 export function withBrandName(text: string, name: string): string {

@@ -7,6 +7,21 @@ const nextConfig: NextConfig = {
   experimental: {
     serverSourceMaps: true,
   },
+  poweredByHeader: false,
+  async headers() {
+    // YourVoiceOS: no other site may show the dashboard inside its own page
+    // (clickjacking), on our address and on customers' own domains.
+    return [
+      {
+        source: "/((?!embed/).*)",
+        headers: [
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        ],
+      },
+    ];
+  },
   async rewrites() {
     return [
       {
