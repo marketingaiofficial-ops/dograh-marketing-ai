@@ -1,9 +1,6 @@
 'use client';
 
-/**
- * YourVoiceOS (fork add-on): the white-label fields. Used by the customer in
- * Settings and by a platform admin on that customer's White label tab.
- */
+/** YourVoiceOS (fork add-on): the white-label fields. */
 
 import { useRef } from 'react';
 import { toast } from 'sonner';

@@ -1,4 +1,4 @@
-"""Platform admins fill in a customer's white-label brand (fork, add-only)."""
+"""White label for one chosen customer, who fills in their own brand (fork, add-only)."""
 
 from __future__ import annotations
 
@@ -9,12 +9,12 @@ from api.services.yvos import branding
 from api.tests.test_yvos_audit import (  # noqa: F401 - fixture
     API,
     _client,
-    _log,
     _person,
     no_bootstrap,
 )
 
 ADMIN = f"{API}/yvos/admin"
+MINE = f"{API}/yvos/branding"
 BRAND = {
     "brand_name": "Acme Voice",
     "primary_color": "#1A73E8",
@@ -28,38 +28,42 @@ BRAND = {
 pytestmark = pytest.mark.usefixtures("no_bootstrap")
 
 
-async def test_admin_sets_a_customers_brand_before_and_after_turning_it_on(db_session):
+async def _give(client, org, enabled=True):
+    r = await client.put(
+        f"{ADMIN}/customers/{org.id}/white-label", json={"enabled": enabled}
+    )
+    assert r.status_code == 200, r.text
+
+
+async def test_one_customer_gets_it_and_fills_in_their_own_brand(db_session):
     admin, _ = await _person(db_session, "wls_admin", superuser=True)
-    customer, org = await _person(db_session, "wls_customer")
-    url = f"{ADMIN}/customers/{org.id}/branding"
-    async with _client(customer) as client:
-        assert (await client.put(url, json=BRAND)).status_code == 403
-        assert (await client.get(f"{url}/domain-check")).status_code == 403
-
+    chosen, org = await _person(db_session, "wls_chosen")
+    other, _ = await _person(db_session, "wls_other")
+    async with _client(chosen) as client:
+        assert (await client.put(MINE, json=BRAND)).status_code == 403
+        assert (await client.get(f"{MINE}/domain-check")).status_code == 403
     async with _client(admin) as client:
-        r = await client.put(url, json=BRAND)
-        assert r.status_code == 200, r.text
-        saved = r.json()["branding"]
-        assert {k: saved[k] for k in BRAND} == BRAND
-        assert saved["white_label_enabled"] is False  # saving is not switching on
-        missing = f"{ADMIN}/customers/999999999/branding"
-        assert (await client.put(missing, json=BRAND)).status_code == 404
+        await _give(client, org)
 
-        public = f"{API}/public/yvos/branding?host=app.acme.in"
-        assert (await client.get(public)).json()["brand_name"] is None
-        await client.put(
-            f"{ADMIN}/customers/{org.id}/white-label", json={"enabled": True}
-        )
-        shown = (await client.get(public)).json()
+    async with _client(chosen) as client:
+        r = await client.put(MINE, json=BRAND)
+        assert r.status_code == 200, r.text
+        assert {k: r.json()[k] for k in BRAND} == BRAND
+        shown = (
+            await client.get(f"{API}/public/yvos/branding?host=app.acme.in")
+        ).json()
         assert shown["brand_name"] == "Acme Voice"
         assert shown["privacy_url"] == BRAND["privacy_url"]
         assert shown["terms_url"] == BRAND["terms_url"]
         assert shown["support_email"] is None  # stays private
+    async with _client(other) as client:  # nobody else gets it
+        assert (await client.get(MINE)).json()["white_label_enabled"] is False
+        assert (await client.put(MINE, json=BRAND)).status_code == 403
 
-    async with _client(customer) as client:
-        mine = (await client.get(f"{API}/yvos/branding")).json()
-        assert mine["brand_name"] == "Acme Voice"
-        assert mine["support_email"] == "help@acme.in"
+    async with _client(admin) as client:
+        await _give(client, org, False)
+    async with _client(chosen) as client:
+        assert (await client.put(MINE, json=BRAND)).status_code == 403
 
 
 @pytest.mark.parametrize(
@@ -81,9 +85,9 @@ def test_links_must_be_plain_https(link):
 
 
 async def test_the_domain_check_says_what_is_wrong(db_session, monkeypatch):
-    admin, _ = await _person(db_session, "wld_admin", superuser=True)
-    _, org = await _person(db_session, "wld_customer")
-    url = f"{ADMIN}/customers/{org.id}/branding"
+    owner, org = await _person(db_session, "wld_customer")
+    await branding.set_enabled(org.id, True)
+    url = MINE
     addresses: list[str] = []
     asked: list[str] = []
     answer = httpx.Response(200, json={"white_label_enabled": False})
@@ -97,7 +101,7 @@ async def test_the_domain_check_says_what_is_wrong(db_session, monkeypatch):
 
     real = httpx.AsyncClient
 
-    async with _client(admin) as client:
+    async with _client(owner) as client:
         assert (await client.get(f"{url}/domain-check")).status_code == 400
         await client.put(url, json=BRAND)
         monkeypatch.setattr(branding, "_public_addresses", fake_addresses)

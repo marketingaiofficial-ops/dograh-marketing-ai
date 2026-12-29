@@ -49,16 +49,16 @@ describe("customers list", () => {
         expect(await screen.findByText("Good Clinic")).toBeTruthy();
     });
 
-    it("turns white-label on from the list, and leaves it off when that fails", async () => {
+    it("gives white label to one customer from the list, and not when that fails", async () => {
         render(<CustomersPanel showPlans={false} />);
-        const button = await screen.findByRole("switch", { name: "White-label for Good Clinic" });
+        const give = await screen.findByRole("button", { name: "Give white label to Good Clinic" });
         mocks.white.mockResolvedValueOnce({ error: { detail: "No" } });
-        fireEvent.click(button);
-        await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
-        expect(button.getAttribute("aria-checked")).toBe("false");
+        fireEvent.click(give);
+        await waitFor(() => expect((give as HTMLButtonElement).disabled).toBe(false));
+        expect(screen.queryByRole("button", { name: "Remove white label from Good Clinic" })).toBeNull();
         mocks.white.mockResolvedValueOnce({ data: {} });
-        fireEvent.click(button);
-        await waitFor(() => expect(button.getAttribute("aria-checked")).toBe("true"));
+        fireEvent.click(give);
+        expect(await screen.findByRole("button", { name: "Remove white label from Good Clinic" })).toBeTruthy();
         expect(mocks.white).toHaveBeenLastCalledWith({ path: { organization_id: 1 }, body: { enabled: true } });
     });
 

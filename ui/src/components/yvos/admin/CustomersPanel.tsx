@@ -39,6 +39,7 @@ import { useAuth } from "@/lib/auth";
 import { getLocalTimezone } from "@/lib/dateTime";
 
 import { AddCustomerDialog } from "./AddCustomerDialog";
+import { WhiteLabelButton } from "./WhiteLabelButton";
 
 export type CustomerAction = { kind: "enable" | "adjust" | "plan"; customer: CustomerOut } | null;
 
@@ -51,7 +52,7 @@ const FILTERS = {
     low: { label: "Paused or low balance", test: (c: CustomerOut) => !c.deleted && (!!c.paused || !!c.low_balance) },
     billing: { label: "Billing on", test: (c: CustomerOut) => !c.deleted && !!c.billing_enabled },
     nobilling: { label: "Billing off", test: (c: CustomerOut) => !c.deleted && !c.billing_enabled },
-    whitelabel: { label: "White-label on", test: (c: CustomerOut) => !c.deleted && !!c.white_label },
+    whitelabel: { label: "White label on", test: (c: CustomerOut) => !c.deleted && !!c.white_label },
     deleted: { label: "Deleted", test: (c: CustomerOut) => !!c.deleted },
 } as const;
 type Filter = keyof typeof FILTERS;
@@ -128,12 +129,12 @@ export function CustomersPanel({ showPlans = true, detailHref, initialFilter }: 
         });
         setSwitching(null);
         if (res.error) {
-            toast.error(detailFromError(res.error, "Could not change white-label."));
+            toast.error(detailFromError(res.error, "Could not change white label."));
             return;
         }
         setCustomers((all) => all.map((x) => (x.organization_id === c.organization_id ? { ...x, white_label: enabled } : x)));
         const who = c.name || `Workspace ${c.organization_id}`;
-        toast.success(enabled ? `White-label is on for ${who}. Press Edit to set their brand.` : `White-label is off for ${who}. Their brand is hidden.`);
+        toast.success(enabled ? `${who} has white label now. They set their brand on the White label page in their menu.` : `White label is removed from ${who}. Their brand is hidden but kept.`);
     };
 
     const download = async () => {
@@ -186,11 +187,11 @@ export function CustomersPanel({ showPlans = true, detailHref, initialFilter }: 
                                     <TableRow>
                                         <TableHead>Workspace</TableHead>
                                         <TableHead>Owner</TableHead>
+                                        <TableHead>White label</TableHead>
                                         <TableHead>Plan</TableHead>
                                         <TableHead className="text-right">Balance</TableHead>
                                         <TableHead className="text-right">This month</TableHead>
                                         <TableHead>Last call</TableHead>
-                                        <TableHead>White-label</TableHead>
                                         <TableHead />
                                     </TableRow>
                                 </TableHeader>
@@ -212,6 +213,14 @@ export function CustomersPanel({ showPlans = true, detailHref, initialFilter }: 
                                             <TableCell className="text-sm">{c.owner_email ?? (
                                                 <span className="text-muted-foreground">{c.invited_owner_email ? `Invited: ${c.invited_owner_email}` : "No owner"}</span>
                                             )}</TableCell>
+                                            <TableCell>
+                                                <WhiteLabelButton
+                                                    name={c.name || `Workspace ${c.organization_id}`}
+                                                    on={!!c.white_label}
+                                                    disabled={c.deleted || switching === c.organization_id}
+                                                    onChange={(on) => void setWhiteLabel(c, on)}
+                                                />
+                                            </TableCell>
                                             <TableCell className="text-sm">
                                                 {c.billing_enabled ? (c.plan_name ?? "-") : <Badge variant="secondary">Billing off</Badge>}
                                                 {c.billing_enabled && c.own_price_paise != null && <div className="text-xs text-muted-foreground">own price {perMinute(c.own_price_paise)}</div>}
@@ -226,25 +235,6 @@ export function CustomersPanel({ showPlans = true, detailHref, initialFilter }: 
                                                 <div className="text-xs text-muted-foreground">{c.billing_enabled ? `${rupees(c.spent_paise_this_period)} charged` : "not charged"}</div>
                                             </TableCell>
                                             <TableCell className="text-sm">{c.last_call_at ? new Date(c.last_call_at).toLocaleDateString() : "-"}</TableCell>
-                                            <TableCell>
-                                                <div className="flex items-center gap-2">
-                                                    <Switch
-                                                        aria-label={`White-label for ${c.name || `Workspace ${c.organization_id}`}`}
-                                                        checked={!!c.white_label}
-                                                        disabled={c.deleted || switching === c.organization_id}
-                                                        onCheckedChange={(on) => void setWhiteLabel(c, on)}
-                                                    />
-                                                    {detailHref && (
-                                                        <Link
-                                                            href={`${detailHref(c.organization_id)}?tab=whitelabel`}
-                                                            aria-label={`Edit the brand of ${c.name || `Workspace ${c.organization_id}`}`}
-                                                            className="text-xs text-primary underline-offset-4 hover:underline"
-                                                        >
-                                                            Edit
-                                                        </Link>
-                                                    )}
-                                                </div>
-                                            </TableCell>
                                             <TableCell className="text-right">
                                                 {c.billing_enabled ? (
                                                     <div className="flex justify-end gap-1">

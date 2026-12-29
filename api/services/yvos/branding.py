@@ -5,8 +5,7 @@ workspace (admin panel -> customer -> White-label). Once it is on, the
 workspace can set its own product name, logo, main colour, support email and
 a custom dashboard domain. The dashboard applies the branding of the
 signed-in workspace, and on a custom domain it shows that brand on the
-sign-in page too (public lookup by host). A platform admin can also fill in a
-customer's brand for them, before or after turning white-label on. While it is off, nothing saved is
+sign-in page too (public lookup by host). While it is off, nothing saved is
 shown anywhere and the workspace cannot change it.
 """
 
@@ -141,11 +140,8 @@ async def set_enabled(organization_id: int, enabled: bool) -> dict[str, Any]:
     return await get_branding(organization_id)
 
 
-async def save_branding(
-    organization_id: int, data: dict[str, Any], *, by_admin: bool = False
-) -> dict[str, Any]:
-    """``by_admin``: a platform admin may prepare the brand while it is off."""
-    if not by_admin and not await is_enabled(organization_id):
+async def save_branding(organization_id: int, data: dict[str, Any]) -> dict[str, Any]:
+    if not await is_enabled(organization_id):
         raise WhiteLabelNotEnabled(
             "White-label is not on for this workspace. Ask the platform admin."
         )
@@ -193,7 +189,11 @@ async def check_domain(organization_id: int) -> dict[str, Any]:
     back, and addresses inside a private network are never contacted.
     """
     settings = await yvos_db.get_org_settings(organization_id)
-    domain = settings.custom_domain if settings else None
+    if not settings or not settings.white_label_enabled:
+        raise WhiteLabelNotEnabled(
+            "White-label is not on for this workspace. Ask the platform admin."
+        )
+    domain = settings.custom_domain
     if not domain:
         raise BrandingError("Save a custom domain first.")
     addresses = await _public_addresses(domain)

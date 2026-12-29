@@ -2,8 +2,8 @@
 
 import { ArrowLeft, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
-import { useParams, useSearchParams } from 'next/navigation';
-import { type ReactNode, useCallback, useEffect, useState } from 'react';
+import { useParams } from 'next/navigation';
+import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 
 import {
@@ -34,7 +34,7 @@ import { CustomerTermsCard } from '@/components/yvos/admin/CustomerTermsCard';
 import { LoginAsButton } from '@/components/yvos/admin/LoginAsButton';
 import { Pager } from '@/components/yvos/admin/Pager';
 import { PlatformKeysCard } from '@/components/yvos/admin/PlatformKeysCard';
-import { WhiteLabelTab } from '@/components/yvos/admin/WhiteLabelTab';
+import { WhiteLabelCard } from '@/components/yvos/admin/WhiteLabelCard';
 import { KIND_LABELS, minutesFromSeconds, openHtmlInNewTab, perMinute, rupees } from '@/components/yvos/format';
 import { roleLabel } from '@/lib/access/permissions';
 import { detailFromError } from '@/lib/apiError';
@@ -46,7 +46,6 @@ const MEMBERS_SHOWN = 10;
 export default function AdminWorkspacePage() {
     const params = useParams<{ id: string }>();
     const orgId = Number(params?.id);
-    const whiteLabelTab = useSearchParams().get('tab') === 'whitelabel';
     const [detail, setDetail] = useState<WorkspaceDetailOut | null>(null);
     const [customer, setCustomer] = useState<CustomerOut | null>(null);
     const [plans, setPlans] = useState<PlanOut[]>([]);
@@ -123,11 +122,11 @@ export default function AdminWorkspacePage() {
             body: { enabled },
         });
         if (res.error || !res.data) {
-            toast.error(detailFromError(res.error, 'Could not change white-label.'));
+            toast.error(detailFromError(res.error, 'Could not change white label.'));
             return;
         }
         setDetail(res.data);
-        toast.success(enabled ? 'White-label is on. The customer sees their brand now.' : 'White-label is off. Their brand is hidden.');
+        toast.success(enabled ? 'They have white label now. They set their brand on the White label page in their menu.' : 'White label is removed. Their brand is hidden but kept.');
     };
 
     const openInvoice = async (inv: InvoiceOut) => {
@@ -156,17 +155,7 @@ export default function AdminWorkspacePage() {
             }
         >
             {error && <p className="text-sm text-destructive">{error}</p>}
-            {detail && (
-                <nav aria-label="Customer pages" className="mb-6 flex gap-1 border-b">
-                    <TabLink href={`/admin/customers/${orgId}`} active={!whiteLabelTab}>Overview</TabLink>
-                    <TabLink href={`/admin/customers/${orgId}?tab=whitelabel`} active={whiteLabelTab}>
-                        White label
-                        {detail.branding.white_label_enabled && <Badge variant="secondary" className="ml-2">On</Badge>}
-                    </TabLink>
-                </nav>
-            )}
-            {detail && whiteLabelTab && <WhiteLabelTab detail={detail} onSaved={setDetail} onToggle={setWhiteLabel} />}
-            {detail && billing && !whiteLabelTab && (
+            {detail && billing && (
                 <div className="space-y-6">
                     {detail.suspended ? (
                         <Card className="border-destructive/60">
@@ -272,6 +261,8 @@ export default function AdminWorkspacePage() {
 
                     <CustomerTermsCard detail={detail} plan={plans.find((p) => p.id === billing.plan?.id)} onSaved={setDetail} />
 
+                    <WhiteLabelCard detail={detail} name={name} onToggle={setWhiteLabel} />
+
                     <PlatformKeysCard orgId={orgId} />
 
                     <div className="grid gap-6 lg:grid-cols-2">
@@ -351,18 +342,6 @@ export default function AdminWorkspacePage() {
             />
             <SuspendDialog open={suspendOpen} orgId={orgId} name={name} onClose={() => setSuspendOpen(false)} onDone={reload} />
         </AdminPage>
-    );
-}
-
-function TabLink({ href, active, children }: { href: string; active: boolean; children: ReactNode }) {
-    return (
-        <Link
-            href={href}
-            aria-current={active ? 'page' : undefined}
-            className={`-mb-px flex items-center border-b-2 px-4 py-2 text-sm font-medium ${active ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
-        >
-            {children}
-        </Link>
     );
 }
 

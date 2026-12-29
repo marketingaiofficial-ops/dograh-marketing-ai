@@ -22010,6 +22010,45 @@ export type PutBrandingApiV1YvosBrandingPutResponses = {
 
 export type PutBrandingApiV1YvosBrandingPutResponse = PutBrandingApiV1YvosBrandingPutResponses[keyof PutBrandingApiV1YvosBrandingPutResponses];
 
+export type CheckBrandingDomainApiV1YvosBrandingDomainCheckGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/yvos/branding/domain-check';
+};
+
+export type CheckBrandingDomainApiV1YvosBrandingDomainCheckGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CheckBrandingDomainApiV1YvosBrandingDomainCheckGetError = CheckBrandingDomainApiV1YvosBrandingDomainCheckGetErrors[keyof CheckBrandingDomainApiV1YvosBrandingDomainCheckGetErrors];
+
+export type CheckBrandingDomainApiV1YvosBrandingDomainCheckGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: DomainCheckOut;
+};
+
+export type CheckBrandingDomainApiV1YvosBrandingDomainCheckGetResponse = CheckBrandingDomainApiV1YvosBrandingDomainCheckGetResponses[keyof CheckBrandingDomainApiV1YvosBrandingDomainCheckGetResponses];
+
 export type AdminListCustomersApiV1YvosAdminCustomersGetData = {
     body?: never;
     headers?: {
@@ -23420,94 +23459,6 @@ export type AdminSetWhiteLabelApiV1YvosAdminCustomersOrganizationIdWhiteLabelPut
 };
 
 export type AdminSetWhiteLabelApiV1YvosAdminCustomersOrganizationIdWhiteLabelPutResponse = AdminSetWhiteLabelApiV1YvosAdminCustomersOrganizationIdWhiteLabelPutResponses[keyof AdminSetWhiteLabelApiV1YvosAdminCustomersOrganizationIdWhiteLabelPutResponses];
-
-export type AdminPutBrandingApiV1YvosAdminCustomersOrganizationIdBrandingPutData = {
-    body: BrandingIn;
-    headers?: {
-        /**
-         * Authorization
-         */
-        authorization?: string | null;
-        /**
-         * X-Api-Key
-         */
-        'X-API-Key'?: string | null;
-    };
-    path: {
-        /**
-         * Organization Id
-         */
-        organization_id: number;
-    };
-    query?: never;
-    url: '/api/v1/yvos/admin/customers/{organization_id}/branding';
-};
-
-export type AdminPutBrandingApiV1YvosAdminCustomersOrganizationIdBrandingPutErrors = {
-    /**
-     * Not found
-     */
-    404: unknown;
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type AdminPutBrandingApiV1YvosAdminCustomersOrganizationIdBrandingPutError = AdminPutBrandingApiV1YvosAdminCustomersOrganizationIdBrandingPutErrors[keyof AdminPutBrandingApiV1YvosAdminCustomersOrganizationIdBrandingPutErrors];
-
-export type AdminPutBrandingApiV1YvosAdminCustomersOrganizationIdBrandingPutResponses = {
-    /**
-     * Successful Response
-     */
-    200: WorkspaceDetailOut;
-};
-
-export type AdminPutBrandingApiV1YvosAdminCustomersOrganizationIdBrandingPutResponse = AdminPutBrandingApiV1YvosAdminCustomersOrganizationIdBrandingPutResponses[keyof AdminPutBrandingApiV1YvosAdminCustomersOrganizationIdBrandingPutResponses];
-
-export type AdminCheckDomainApiV1YvosAdminCustomersOrganizationIdBrandingDomainCheckGetData = {
-    body?: never;
-    headers?: {
-        /**
-         * Authorization
-         */
-        authorization?: string | null;
-        /**
-         * X-Api-Key
-         */
-        'X-API-Key'?: string | null;
-    };
-    path: {
-        /**
-         * Organization Id
-         */
-        organization_id: number;
-    };
-    query?: never;
-    url: '/api/v1/yvos/admin/customers/{organization_id}/branding/domain-check';
-};
-
-export type AdminCheckDomainApiV1YvosAdminCustomersOrganizationIdBrandingDomainCheckGetErrors = {
-    /**
-     * Not found
-     */
-    404: unknown;
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type AdminCheckDomainApiV1YvosAdminCustomersOrganizationIdBrandingDomainCheckGetError = AdminCheckDomainApiV1YvosAdminCustomersOrganizationIdBrandingDomainCheckGetErrors[keyof AdminCheckDomainApiV1YvosAdminCustomersOrganizationIdBrandingDomainCheckGetErrors];
-
-export type AdminCheckDomainApiV1YvosAdminCustomersOrganizationIdBrandingDomainCheckGetResponses = {
-    /**
-     * Successful Response
-     */
-    200: DomainCheckOut;
-};
-
-export type AdminCheckDomainApiV1YvosAdminCustomersOrganizationIdBrandingDomainCheckGetResponse = AdminCheckDomainApiV1YvosAdminCustomersOrganizationIdBrandingDomainCheckGetResponses[keyof AdminCheckDomainApiV1YvosAdminCustomersOrganizationIdBrandingDomainCheckGetResponses];
 
 export type AdminSystemApiV1YvosAdminSystemGetData = {
     body?: never;

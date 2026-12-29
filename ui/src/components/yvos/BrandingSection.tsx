@@ -1,8 +1,8 @@
 'use client';
 
 /**
- * YourVoiceOS (fork add-on): white-label settings for this workspace: brand
- * name, logo, colour, links and an optional custom domain. Shown only
+ * YourVoiceOS (fork add-on): white-label settings for this workspace (its
+ * White label page): brand name, logo, colour, links and an optional custom domain. Shown only
  * after a platform admin turned white-label on for the workspace.
  */
 
@@ -20,12 +20,14 @@ import { useAuth } from '@/lib/auth';
 
 import { notifyBrandingChanged } from './BrandingContext';
 import { brandingBody,BrandingForm } from './BrandingForm';
+import { DomainCard } from './DomainCard';
 
 export function BrandingSection() {
     const { user, loading: authLoading } = useAuth();
     const { can } = useAccess();
     const canEdit = can(Perm.ORG_MANAGE);
     const [form, setForm] = useState<BrandingOut | null>(null);
+    const [saved, setSaved] = useState<BrandingOut | null>(null);
     const [saving, setSaving] = useState(false);
     const hasFetched = useRef(false);
 
@@ -33,7 +35,9 @@ export function BrandingSection() {
         if (authLoading || !user || hasFetched.current) return;
         hasFetched.current = true;
         void getBrandingApiV1YvosBrandingGet().then((res) => {
-            setForm(res.error || !res.data ? { hide_powered_by: false } : res.data);
+            const loaded = res.error || !res.data ? { hide_powered_by: false } : res.data;
+            setForm(loaded);
+            setSaved(loaded);
         });
     }, [authLoading, user]);
 
@@ -52,23 +56,27 @@ export function BrandingSection() {
                 return;
             }
             setForm(res.data);
+            setSaved(res.data);
             notifyBrandingChanged();
-            toast.success('Branding saved.');
+            toast.success('Brand saved.');
         } finally {
             setSaving(false);
         }
     };
 
     return (
+        <>
         <Card>
             <CardHeader>
-                <CardTitle>White-label</CardTitle>
-                <CardDescription>Your own name, logo, colour and links in the dashboard, and an optional custom domain.</CardDescription>
+                <CardTitle>Brand</CardTitle>
+                <CardDescription>The logo and name show at the top of every page and on your sign-in page. The colour is used for buttons and links.</CardDescription>
             </CardHeader>
             <CardContent>
-                <BrandingForm value={form} onChange={set} disabled={!canEdit} domainHint="Ask us to connect the domain. Its sign-in page then shows your brand." />
-                {canEdit && <Button className="mt-4" onClick={() => void save()} disabled={saving}>{saving ? 'Saving…' : 'Save branding'}</Button>}
+                <BrandingForm value={form} onChange={set} disabled={!canEdit} domainHint="Save it first, then follow the steps below." />
+                {canEdit && <Button className="mt-4" onClick={() => void save()} disabled={saving}>{saving ? 'Saving…' : 'Save brand'}</Button>}
             </CardContent>
         </Card>
+        {form.custom_domain && saved?.custom_domain && <DomainCard domain={saved.custom_domain} />}
+        </>
     );
 }
