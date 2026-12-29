@@ -205,7 +205,7 @@ export default function AuditLogsPage() {
                                 onChange={(e) => setTyped(e.target.value)}
                             />
                         </div>
-                        <Choice label="User" value={person} onChange={filterBy(setPerson)} options={filters?.users} />
+                        <Choice label="User" className="sm:w-[240px]" value={person} onChange={filterBy(setPerson)} options={filters?.users} />
                         <Choice label="Module" value={module} onChange={filterBy(setModule)} options={filters?.modules} />
                         <Choice label="Action" value={action} onChange={filterBy(setAction)} options={filters?.actions} />
                         <div className="flex w-full items-center gap-1.5 sm:w-auto">
@@ -303,15 +303,16 @@ export default function AuditLogsPage() {
     );
 }
 
-function Choice({ label, value, onChange, options }: {
+function Choice({ label, className, value, onChange, options }: {
     label: string;
+    className?: string;
     value: string;
     onChange: (value: string) => void;
     options?: AuditOption[];
 }) {
     return (
         <Select value={value} onValueChange={onChange}>
-            <SelectTrigger className="h-9 w-[170px]" aria-label={label}>
+            <SelectTrigger className={cn('h-9 w-[170px]', className)} aria-label={label}>
                 <SelectValue />
             </SelectTrigger>
             <SelectContent>
