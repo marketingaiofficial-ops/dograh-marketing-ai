@@ -13,7 +13,7 @@ from loguru import logger
 from api.db.yvos_client import yvos_db
 from api.db.yvos_launch_client import EMPTY, yvos_launch_db
 from api.services.team_invite_email import email_enabled
-from api.services.yvos import config, emails
+from api.services.yvos import billing, config, emails
 from api.services.yvos.billing import rupees
 
 
@@ -59,7 +59,11 @@ def empty_balance(*, workspace: str, balance_paise: int):
 
 async def _minutes_left(organization_id: int, balance_paise: int) -> int | None:
     account = await yvos_db.get_billing_account(organization_id)
-    plan = await yvos_db.get_plan(account.plan_id) if account else None
+    plan = (
+        billing.customer_plan(await yvos_db.get_plan(account.plan_id), account)
+        if account
+        else None
+    )
     if plan is None or not plan.price_per_minute_paise:
         return None
     return int(balance_paise // plan.price_per_minute_paise)

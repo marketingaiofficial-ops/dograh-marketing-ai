@@ -2675,6 +2675,10 @@ export type CustomerOut = {
      */
     plan_name?: string | null;
     /**
+     * Own Price Paise
+     */
+    own_price_paise?: number | null;
+    /**
      * Balance Paise
      */
     balance_paise?: number | null;
@@ -2714,6 +2718,23 @@ export type CustomerOut = {
      * Last Call At
      */
     last_call_at?: string | null;
+};
+
+/**
+ * CustomerTermsIn
+ *
+ * What was agreed with one customer. None means the usual: the plan's
+ * price, or the platform's normal number of calls at once.
+ */
+export type CustomerTermsIn = {
+    /**
+     * Own Price Paise
+     */
+    own_price_paise: number | null;
+    /**
+     * Call Limit
+     */
+    call_limit: number | null;
 };
 
 /**
@@ -10810,6 +10831,18 @@ export type WorkspaceDetailOut = {
      * Owner Invite Expires At
      */
     owner_invite_expires_at?: string | null;
+    /**
+     * Own Price Paise
+     */
+    own_price_paise?: number | null;
+    /**
+     * Call Limit
+     */
+    call_limit?: number | null;
+    /**
+     * Default Call Limit
+     */
+    default_call_limit: number;
     /**
      * Members
      */
@@ -22551,6 +22584,50 @@ export type AdminChangePlanApiV1YvosAdminCustomersOrganizationIdPlanPutResponses
 
 export type AdminChangePlanApiV1YvosAdminCustomersOrganizationIdPlanPutResponse = AdminChangePlanApiV1YvosAdminCustomersOrganizationIdPlanPutResponses[keyof AdminChangePlanApiV1YvosAdminCustomersOrganizationIdPlanPutResponses];
 
+export type AdminSetCustomerTermsApiV1YvosAdminCustomersOrganizationIdTermsPutData = {
+    body: CustomerTermsIn;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Organization Id
+         */
+        organization_id: number;
+    };
+    query?: never;
+    url: '/api/v1/yvos/admin/customers/{organization_id}/terms';
+};
+
+export type AdminSetCustomerTermsApiV1YvosAdminCustomersOrganizationIdTermsPutErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AdminSetCustomerTermsApiV1YvosAdminCustomersOrganizationIdTermsPutError = AdminSetCustomerTermsApiV1YvosAdminCustomersOrganizationIdTermsPutErrors[keyof AdminSetCustomerTermsApiV1YvosAdminCustomersOrganizationIdTermsPutErrors];
+
+export type AdminSetCustomerTermsApiV1YvosAdminCustomersOrganizationIdTermsPutResponses = {
+    /**
+     * Successful Response
+     */
+    200: WorkspaceDetailOut;
+};
+
+export type AdminSetCustomerTermsApiV1YvosAdminCustomersOrganizationIdTermsPutResponse = AdminSetCustomerTermsApiV1YvosAdminCustomersOrganizationIdTermsPutResponses[keyof AdminSetCustomerTermsApiV1YvosAdminCustomersOrganizationIdTermsPutResponses];
+
 export type AdminAdjustBalanceApiV1YvosAdminCustomersOrganizationIdAdjustPostData = {
     body: AdjustIn;
     headers?: {
@@ -22972,6 +23049,120 @@ export type AdminCallsApiV1YvosAdminCallsGetResponses = {
 };
 
 export type AdminCallsApiV1YvosAdminCallsGetResponse = AdminCallsApiV1YvosAdminCallsGetResponses[keyof AdminCallsApiV1YvosAdminCallsGetResponses];
+
+export type AdminCallsCsvApiV1YvosAdminCallsCsvGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: {
+        /**
+         * Timezone
+         *
+         * IANA time zone for days and months
+         */
+        timezone?: string;
+        /**
+         * Organization Id
+         *
+         * Only this customer
+         */
+        organization_id?: number | null;
+        /**
+         * Channel
+         */
+        channel?: 'telephony' | 'web' | 'chat' | null;
+        /**
+         * Search
+         */
+        search?: string | null;
+        /**
+         * Start
+         *
+         * First day, YYYY-MM-DD
+         */
+        start?: string | null;
+        /**
+         * End
+         *
+         * Last day, YYYY-MM-DD
+         */
+        end?: string | null;
+    };
+    url: '/api/v1/yvos/admin/calls.csv';
+};
+
+export type AdminCallsCsvApiV1YvosAdminCallsCsvGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AdminCallsCsvApiV1YvosAdminCallsCsvGetError = AdminCallsCsvApiV1YvosAdminCallsCsvGetErrors[keyof AdminCallsCsvApiV1YvosAdminCallsCsvGetErrors];
+
+export type AdminCallsCsvApiV1YvosAdminCallsCsvGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type AdminCustomersCsvApiV1YvosAdminCustomersCsvGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: {
+        /**
+         * Timezone
+         *
+         * IANA time zone for days and months
+         */
+        timezone?: string;
+    };
+    url: '/api/v1/yvos/admin/customers.csv';
+};
+
+export type AdminCustomersCsvApiV1YvosAdminCustomersCsvGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AdminCustomersCsvApiV1YvosAdminCustomersCsvGetError = AdminCustomersCsvApiV1YvosAdminCustomersCsvGetErrors[keyof AdminCustomersCsvApiV1YvosAdminCustomersCsvGetErrors];
+
+export type AdminCustomersCsvApiV1YvosAdminCustomersCsvGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
 
 export type AdminLoginAsApiV1YvosAdminUsersUserIdLoginAsPostData = {
     body?: never;

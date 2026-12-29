@@ -447,6 +447,15 @@ RULES: tuple[Rule, ...] = (
         org_from="customer",
     ),
     Rule(
+        "PUT",
+        f"{_ADMIN}/terms",
+        "billing",
+        "updated",
+        "customer_terms",
+        ORG,
+        org_from="customer",
+    ),
+    Rule(
         "POST",
         f"{_ADMIN}/adjust",
         "billing",

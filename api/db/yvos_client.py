@@ -646,6 +646,7 @@ class YvosClient:
                         "members": len(mem),
                         "billing_enabled": acc is not None,
                         "plan_id": acc.plan_id if acc else None,
+                        "own_price_paise": acc.own_price_paise if acc else None,
                         "plan_name": plan.name if plan else None,
                         "balance_paise": int(acc.balance_paise) if acc else None,
                         "paused": bool(acc.paused) if acc else False,

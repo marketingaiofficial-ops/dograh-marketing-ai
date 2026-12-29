@@ -31,6 +31,7 @@ import { AddCustomerDialog } from '@/components/yvos/admin/AddCustomerDialog';
 import { AdminCallsTable } from '@/components/yvos/admin/AdminCallsTable';
 import { AdminPage } from '@/components/yvos/admin/AdminShell';
 import { type CustomerAction, CustomerActionDialog } from '@/components/yvos/admin/CustomersPanel';
+import { CustomerTermsCard } from '@/components/yvos/admin/CustomerTermsCard';
 import { LoginAsButton } from '@/components/yvos/admin/LoginAsButton';
 import { Pager } from '@/components/yvos/admin/Pager';
 import { PlatformKeysCard } from '@/components/yvos/admin/PlatformKeysCard';
@@ -206,7 +207,7 @@ export default function AdminWorkspacePage() {
                                 <CardTitle>Wallet</CardTitle>
                                 <CardDescription>
                                     {billing.enabled
-                                        ? `${billing.plan?.name ?? 'No plan'}${billing.plan ? ` · ${perMinute(billing.plan.price_per_minute_paise)}` : ''}`
+                                        ? `${billing.plan?.name ?? 'No plan'}${billing.plan ? ` · ${perMinute(billing.plan.price_per_minute_paise)}${detail.own_price_paise != null ? ' (own price)' : ''}` : ''}`
                                         : 'Billing is off for this workspace: calls are free and unlimited.'}
                                 </CardDescription>
                             </div>
@@ -257,6 +258,8 @@ export default function AdminWorkspacePage() {
                             </CardContent>
                         )}
                     </Card>
+
+                    <CustomerTermsCard detail={detail} plan={plans.find((p) => p.id === billing.plan?.id)} onSaved={setDetail} />
 
                     <Card>
                         <CardHeader className="flex flex-col items-start justify-between gap-4 space-y-0 sm:flex-row">
