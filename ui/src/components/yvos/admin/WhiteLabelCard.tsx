@@ -44,7 +44,8 @@ export function WhiteLabelCard({ detail, name, onToggle }: {
                     {b.white_label_enabled && b.custom_domain && (
                         <p className="text-muted-foreground">
                             Your part for their domain: in your Cloudflare account, open your site, then SSL/TLS, then Custom Hostnames, and add{' '}
-                            <span className="break-all font-mono text-foreground">{b.custom_domain}</span>.
+                            <span className="break-all font-mono text-foreground">{b.custom_domain}</span>. Your tunnel must also accept this
+                            domain, with the same two rules as your own address.
                         </p>
                     )}
                 </CardContent>
