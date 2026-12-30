@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { signupApiV1AuthSignupPost } from "@/client/sdk.gen";
+import { brandSignupHereApiV1PublicYvosSignupPost } from "@/client/sdk.gen";
 import { AuthEnterpriseCTA } from "@/components/auth/AuthEnterpriseCTA";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { Button } from "@/components/ui/button";
@@ -33,13 +33,14 @@ export default function SignupPage() {
     setLoading(true);
 
     try {
-      const res = await signupApiV1AuthSignupPost({
-        body: { email, password },
+      const res = await brandSignupHereApiV1PublicYvosSignupPost({
+        // On a white-label customer's address the new account keeps their brand.
+        body: { email, password, host: window.location.hostname },
       });
 
       if (res.error || !res.data) {
         const detail = (res.error as { detail?: string })?.detail;
-        toast.error(detail || "Signup failed");
+        toast.error(detail === "Signup is disabled" ? "New sign-ups are closed here. Ask for an invitation." : detail || "Signup failed");
         return;
       }
 

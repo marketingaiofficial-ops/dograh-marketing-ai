@@ -16,7 +16,7 @@ import { getBrandingApiV1YvosBrandingGet, publicBrandingApiV1PublicYvosBrandingG
 import type { BrandingOut } from '@/client/types.gen';
 import { useAuth } from '@/lib/auth';
 import { brandColorCss } from '@/lib/brandColor';
-import { brandTexts, isOwnPage } from '@/lib/brandText';
+import { brandTexts, isOwnPage, rememberBrandName } from '@/lib/brandText';
 
 export const DEFAULT_BRAND_NAME = 'YourVoiceOS';
 const CHANGED_EVENT = 'yvos-branding-changed';
@@ -54,7 +54,8 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
             if (user) {
                 // Only when a platform admin turned white-label on.
                 const mine = await getBrandingApiV1YvosBrandingGet();
-                if (!mine.error && mine.data?.white_label_enabled) return mine.data;
+                // Or it signed up with a white-label customer and keeps that brand.
+                if (!mine.error && (mine.data?.white_label_enabled || mine.data?.inherited)) return mine.data;
             }
             // The brand of the domain this page is open on, also for a member
             // of a workspace without its own. Nothing on our own address.
@@ -63,7 +64,9 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
         };
         void load()
             .then((brand) => {
-                if (!cancelled) setState({ brand, ready: true });
+                if (cancelled) return;
+                rememberBrandName(brand?.brand_name ?? null);
+                setState({ brand, ready: true });
             })
             .catch(() => {
                 if (!cancelled) setState((s) => ({ ...s, ready: true }));

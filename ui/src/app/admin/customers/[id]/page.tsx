@@ -279,7 +279,7 @@ export default function AdminWorkspacePage() {
                                                 <TableCell className="text-sm">{m.email ?? `User ${m.user_id}`}</TableCell>
                                                 <TableCell className="text-right text-sm text-muted-foreground">{m.role ? roleLabel(m.role) : '-'}</TableCell>
                                                 <TableCell className="w-0 text-right">
-                                                    {m.is_superuser ? <Badge className="whitespace-nowrap">Platform admin</Badge> : m.email && m.role !== null && <LoginAsButton userId={m.user_id} email={m.email} />}
+                                                    {m.is_superuser ? <Badge className="whitespace-nowrap">Platform admin</Badge> : m.email && m.role !== null && <LoginAsButton userId={m.user_id} email={m.email} opensHere={m.opens_here} />}
                                                 </TableCell>
                                             </TableRow>
                                         ))}

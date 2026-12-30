@@ -7,6 +7,30 @@ const nextConfig: NextConfig = {
   experimental: {
     serverSourceMaps: true,
   },
+  poweredByHeader: false,
+  async headers() {
+    // YourVoiceOS: no other site may show the dashboard inside its own page
+    // (clickjacking), on our address and on customers' own domains.
+    return [
+      {
+        source: "/((?!embed/).*)",
+        headers: [
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        ],
+      },
+    ];
+  },
+  async redirects() {
+    // YourVoiceOS: old pages the admin panel and the menus replaced. Dograh's
+    // own files stay as they are.
+    return [
+      { source: "/automation", destination: "/", permanent: false },
+      { source: "/superadmin", destination: "/admin", permanent: false },
+      { source: "/superadmin/runs", destination: "/admin/calls", permanent: false },
+    ];
+  },
   async rewrites() {
     return [
       {

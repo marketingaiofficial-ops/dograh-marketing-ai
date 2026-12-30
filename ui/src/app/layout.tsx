@@ -25,6 +25,7 @@ import { OnboardingProvider } from "@/context/OnboardingContext";
 import { OrgConfigProvider } from "@/context/OrgConfigContext";
 import { TelephonyConfigWarningsProvider } from "@/context/TelephonyConfigWarningsContext";
 import { AuthProvider } from "@/lib/auth";
+import { EARLY_TITLE_SCRIPT } from "@/lib/brandText";
 
 
 const geistSans = IBM_Plex_Sans({
@@ -79,6 +80,8 @@ export default function RootLayout({
             `,
           }}
         />
+        {/* White label: the customer's name in the tab from the first moment. */}
+        <script dangerouslySetInnerHTML={{ __html: EARLY_TITLE_SCRIPT }} />
       </head>
       <body
         suppressHydrationWarning

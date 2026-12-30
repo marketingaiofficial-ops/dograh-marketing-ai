@@ -23,6 +23,7 @@ export function brandingBody(value: BrandingOut): BrandingIn {
         privacy_url: value.privacy_url || null,
         terms_url: value.terms_url || null,
         hide_powered_by: !!value.hide_powered_by,
+        allow_signup: value.allow_signup !== false,
         custom_domain: value.custom_domain || null,
     };
 }
@@ -112,9 +113,18 @@ export function BrandingForm({ value, onChange, disabled, domainHint }: {
                 <Input id="yvos-domain" placeholder="app.youragency.com" value={value.custom_domain ?? ''} onChange={(e) => set({ custom_domain: e.target.value })} disabled={disabled} className="font-mono" />
                 <p className="text-xs text-muted-foreground">{domainHint}</p>
             </div>
-            <div className="flex items-center gap-3 self-start pt-6">
-                <Switch id="yvos-hide-powered" checked={!!value.hide_powered_by} onCheckedChange={(v) => set({ hide_powered_by: v })} disabled={disabled} />
-                <Label htmlFor="yvos-hide-powered" data-keep-name>Hide &quot;Powered by YourVoiceOS&quot; on the sign-in page</Label>
+            <div className="space-y-4 self-start pt-6">
+                <div className="flex items-center gap-3">
+                    <Switch id="yvos-hide-powered" checked={!!value.hide_powered_by} onCheckedChange={(v) => set({ hide_powered_by: v })} disabled={disabled} />
+                    <Label htmlFor="yvos-hide-powered" data-keep-name>Hide &quot;Powered by YourVoiceOS&quot; on the sign-in page</Label>
+                </div>
+                <div>
+                    <div className="flex items-center gap-3">
+                        <Switch id="yvos-allow-signup" checked={value.allow_signup !== false} onCheckedChange={(v) => set({ allow_signup: v })} disabled={disabled} />
+                        <Label htmlFor="yvos-allow-signup">Show a Sign up button on your domain</Label>
+                    </div>
+                    <p className="mt-1 text-xs text-muted-foreground">Each person who signs up gets their own separate workspace in your brand. They don&apos;t see yours.</p>
+                </div>
             </div>
         </div>
     );

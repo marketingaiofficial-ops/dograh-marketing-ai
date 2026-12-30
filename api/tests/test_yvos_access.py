@@ -279,6 +279,13 @@ async def test_add_customer_for_somebody_new(db_session):
         assert await db_session.get_membership_role(user.id, org_id) == "owner"
         detail = (await client.get(f"{ADMIN}/customers/{org_id}")).json()
         assert detail["invited_owner_email"] is None
+        member = next(m for m in detail["members"] if m["user_id"] == user.id)
+        assert member["opens_here"] is True
+        # Their last used workspace is what "Log in as" opens.
+        await db_session.update_user_selected_organization(user.id, None)
+        detail = (await client.get(f"{ADMIN}/customers/{org_id}")).json()
+        member = next(m for m in detail["members"] if m["user_id"] == user.id)
+        assert member["opens_here"] is False
         r = await client.post(
             f"{ADMIN}/customers/{org_id}/owner-invitation",
             json={"owner_email": "late@example.com"},

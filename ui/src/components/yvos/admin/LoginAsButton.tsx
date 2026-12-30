@@ -9,7 +9,12 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { loginAsUser } from '@/lib/auth/loginAs';
 
-export function LoginAsButton({ userId, email }: { userId: number; email: string | null | undefined }) {
+export function LoginAsButton({ userId, email, opensHere = true }: {
+    userId: number;
+    email: string | null | undefined;
+    /** False on a customer's page when this person last used another workspace. */
+    opensHere?: boolean;
+}) {
     const [open, setOpen] = useState(false);
     const [busy, setBusy] = useState(false);
     const who = email ?? `user ${userId}`;
@@ -37,6 +42,12 @@ export function LoginAsButton({ userId, email }: { userId: number; email: string
                             This is recorded in the server log.
                         </DialogDescription>
                     </DialogHeader>
+                    {!opensHere && (
+                        <p className="rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-sm">
+                            This person last used a different workspace, so that one opens first, not this customer&apos;s.
+                            If you change workspace in the menu, it changes for them too.
+                        </p>
+                    )}
                     <DialogFooter>
                         <Button variant="outline" disabled={busy} onClick={() => setOpen(false)}>Cancel</Button>
                         <Button disabled={busy} onClick={() => void go()}>{busy ? 'Opening...' : `Log in as ${who}`}</Button>

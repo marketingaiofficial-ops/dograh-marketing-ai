@@ -21,6 +21,7 @@ import { useAuth } from '@/lib/auth';
 import { notifyBrandingChanged } from './BrandingContext';
 import { brandingBody,BrandingForm } from './BrandingForm';
 import { DomainCard } from './DomainCard';
+import { SignupsCard } from './SignupsCard';
 
 export function BrandingSection() {
     const { user, loading: authLoading } = useAuth();
@@ -77,6 +78,7 @@ export function BrandingSection() {
             </CardContent>
         </Card>
         {form.custom_domain && saved?.custom_domain && <DomainCard domain={saved.custom_domain} />}
+        {canEdit && <SignupsCard />}
         </>
     );
 }

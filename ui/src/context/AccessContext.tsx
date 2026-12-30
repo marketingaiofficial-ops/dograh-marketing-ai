@@ -9,6 +9,7 @@ import type { AccessContextResponse } from '@/client/types.gen';
 import { ERROR_CODE_HEADER, type FeatureName, type Permission } from '@/lib/access/permissions';
 import { detailFromError } from '@/lib/apiError';
 import { useAuth } from '@/lib/auth';
+import { watchForEndedSession } from '@/lib/auth/endedSession';
 
 interface AccessContextType {
     /** Null until loaded, or if it could not be loaded. */
@@ -87,8 +88,9 @@ export function AccessProvider({ children }: { children: ReactNode }) {
         if (auth.loading || !auth.isAuthenticated || hasFetched.current) return;
         hasFetched.current = true;
         registerRefusalToast();
+        if (auth.provider === 'local') watchForEndedSession(client);
         doFetch();
-    }, [auth.loading, auth.isAuthenticated, doFetch]);
+    }, [auth.loading, auth.isAuthenticated, auth.provider, doFetch]);
 
     const refresh = useCallback(async () => {
         if (!auth.isAuthenticated) return;

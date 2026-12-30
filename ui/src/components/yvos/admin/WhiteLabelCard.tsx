@@ -6,9 +6,13 @@
  * fills in the brand themselves, on the White label page in their own menu.
  */
 
+import { useEffect, useState } from 'react';
+
 import type { WorkspaceDetailOut } from '@/client/types.gen';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
+import { dashboardHost, isOurSubdomain } from '../ourDomain';
+import { DomainStatus } from './DomainStatus';
 import { WhiteLabelButton } from './WhiteLabelButton';
 
 export function WhiteLabelCard({ detail, name, onToggle }: {
@@ -18,6 +22,9 @@ export function WhiteLabelCard({ detail, name, onToggle }: {
 }) {
     const b = detail.branding;
     const hasBrand = !!(b.brand_name || b.logo_url || b.custom_domain || b.support_email);
+    const [host, setHost] = useState('');
+    useEffect(() => setHost(dashboardHost()), []);
+    const ours = !!b.custom_domain && isOurSubdomain(b.custom_domain, host);
     return (
         <Card>
             <CardHeader className="flex flex-col items-start justify-between gap-4 space-y-0 sm:flex-row">
@@ -42,10 +49,22 @@ export function WhiteLabelCard({ detail, name, onToggle }: {
                         {b.support_email && <span className="break-all text-muted-foreground">{b.support_email}</span>}
                     </div>
                     {b.white_label_enabled && b.custom_domain && (
+                        <DomainStatus organizationId={detail.organization_id} domain={b.custom_domain} />
+                    )}
+                    {b.white_label_enabled && b.custom_domain && (
                         <p className="text-muted-foreground">
-                            Your part for their domain: in your Cloudflare account, open your site, then SSL/TLS, then Custom Hostnames, and add{' '}
-                            <span className="break-all font-mono text-foreground">{b.custom_domain}</span>. Your tunnel must also accept this
-                            domain, with the same two rules as your own address.
+                            {ours ? (
+                                <>
+                                    Your part for this free address: in Cloudflare, open the tunnel that already runs your own address (not a new one), then Routes, Add route, Published application. Add{' '}
+                                    <span className="break-all font-mono text-foreground">{b.custom_domain}</span> with the service URL{' '}
+                                    <span className="font-mono text-foreground">http://ui:3010</span>. The customer has nothing to add.
+                                </>
+                            ) : (
+                                <>
+                                    Your part for their domain: in your Cloudflare account, open your site, then SSL/TLS, then Custom Hostnames, and add{' '}
+                                    <span className="break-all font-mono text-foreground">{b.custom_domain}</span>. Your tunnel must also accept this domain.
+                                </>
+                            )}
                         </p>
                     )}
                 </CardContent>

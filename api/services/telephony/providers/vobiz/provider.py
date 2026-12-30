@@ -15,7 +15,7 @@ import aiohttp
 from fastapi import HTTPException
 from loguru import logger
 
-from api.enums import TelephonyCallStatus, WorkflowRunMode
+from api.enums import TelephonyCallStatus, WorkflowRunMode, WorkflowRunState
 from api.services.telephony import ws_auth
 from api.services.telephony.base import (
     CallInitiationResult,
@@ -31,6 +31,16 @@ if TYPE_CHECKING:
     from fastapi import WebSocket
 
 
+def _seconds_from_env(name: str) -> float:
+    """A positive number of seconds from the environment, else 0 (off)."""
+    raw = os.getenv(name, "")
+    try:
+        value = float(raw) if raw.strip() else 0.0
+    except ValueError:
+        return 0.0
+    return value if value > 0 else 0.0
+
+
 def _stream_start_timeout_seconds() -> float:
     """Seconds to wait for the media stream's start event (0 = no limit).
 
@@ -38,12 +48,25 @@ def _stream_start_timeout_seconds() -> float:
     ``VOBIZ_STREAM_START_TIMEOUT_SECONDS`` to end calls whose stream never
     starts instead of leaving the caller in silence.
     """
-    raw = os.getenv("VOBIZ_STREAM_START_TIMEOUT_SECONDS", "")
-    try:
-        value = float(raw) if raw.strip() else 0.0
-    except ValueError:
-        return 0.0
-    return value if value > 0 else 0.0
+    return _seconds_from_env("VOBIZ_STREAM_START_TIMEOUT_SECONDS")
+
+
+def _stream_restart_after_seconds() -> float:
+    """Seconds of silence before asking Vobiz for a fresh stream (0 = never).
+
+    Off by default (Dograh's behaviour). Set
+    ``VOBIZ_STREAM_RESTART_AFTER_SECONDS`` to save a call whose stream never
+    starts: the live call is pointed back at its answer URL, once per call.
+    """
+    return _seconds_from_env("VOBIZ_STREAM_RESTART_AFTER_SECONDS")
+
+
+# Run context key counting fresh streams requested, so a call gets only one.
+STREAM_RESTARTS_KEY = "vobiz_stream_restarts"
+
+# How long to let Vobiz drop the silent socket itself after a restart. Closing
+# it first could end the call: its <Stream> would finish with no XML after it.
+_OLD_STREAM_CLOSE_WAIT_SECONDS = 5.0
 
 
 class VobizProvider(TelephonyProvider):
@@ -378,15 +401,17 @@ class VobizProvider(TelephonyProvider):
         from api.services.pipecat.run_pipeline import run_pipeline_telephony
 
         start_timeout = _stream_start_timeout_seconds()
-        if start_timeout:
-            try:
-                first_msg = await asyncio.wait_for(
-                    websocket.receive_text(), timeout=start_timeout
-                )
-            except asyncio.TimeoutError:
-                await self._end_call_without_stream_start(
-                    websocket, workflow_run_id, organization_id, start_timeout
-                )
+        restart_after = _stream_restart_after_seconds()
+        if start_timeout or restart_after:
+            first_msg = await self._wait_for_stream_start(
+                websocket,
+                workflow_id,
+                organization_id,
+                workflow_run_id,
+                start_timeout,
+                restart_after,
+            )
+            if first_msg is None:
                 return
         else:
             first_msg = await websocket.receive_text()
@@ -429,6 +454,155 @@ class VobizProvider(TelephonyProvider):
         )
 
         logger.info(f"[run {workflow_run_id}] Vobiz pipeline completed")
+
+    async def _wait_for_stream_start(
+        self,
+        websocket: "WebSocket",
+        workflow_id: int,
+        organization_id: int,
+        workflow_run_id: int,
+        start_timeout: float,
+        restart_after: float,
+    ) -> str | None:
+        """Return the stream's first message, or None once the socket is done.
+
+        One pending read is kept across both waits: if Vobiz refuses the
+        restart, a start event that landed meanwhile is still used.
+        """
+        loop = asyncio.get_running_loop()
+        began = loop.time()
+        first_read = asyncio.ensure_future(websocket.receive_text())
+        may_restart = bool(restart_after) and (
+            not start_timeout or restart_after < start_timeout
+        )
+        try:
+            if may_restart:
+                await asyncio.wait({first_read}, timeout=restart_after)
+                if not first_read.done() and await self._restart_stream(
+                    workflow_id, organization_id, workflow_run_id
+                ):
+                    await asyncio.wait(
+                        {first_read}, timeout=_OLD_STREAM_CLOSE_WAIT_SECONDS
+                    )
+                    # The new stream owns the call now, whatever this one says.
+                    try:
+                        await websocket.close(code=4408, reason="Stream restarted")
+                    except Exception as e:
+                        logger.debug(
+                            f"[run {workflow_run_id}] Socket already closed: {e}"
+                        )
+                    return None
+
+            if not first_read.done():
+                remaining = (
+                    max(0.0, start_timeout - (loop.time() - began))
+                    if start_timeout
+                    else None
+                )
+                await asyncio.wait({first_read}, timeout=remaining)
+            if not first_read.done():
+                # A restart whose reply got lost may still have worked. Never
+                # hang up a call that another stream is already serving.
+                if may_restart and await self._run_already_started(
+                    workflow_run_id, organization_id
+                ):
+                    await websocket.close(code=4408, reason="Stream restarted")
+                    return None
+                await self._end_call_without_stream_start(
+                    websocket, workflow_run_id, organization_id, start_timeout
+                )
+                return None
+            return first_read.result()
+        finally:
+            if not first_read.done():
+                first_read.cancel()
+            elif not first_read.cancelled():
+                # Mark a disconnect as seen when we return without the result.
+                first_read.exception()
+
+    async def _run_already_started(
+        self, workflow_run_id: int, organization_id: int
+    ) -> bool:
+        from api.db import db_client
+
+        try:
+            workflow_run = await db_client.get_workflow_run(
+                workflow_run_id, organization_id=organization_id
+            )
+        except Exception as e:
+            logger.warning(f"[run {workflow_run_id}] Could not load run state: {e}")
+            return False
+        return bool(
+            workflow_run and workflow_run.state == WorkflowRunState.RUNNING.value
+        )
+
+    async def _restart_stream(
+        self, workflow_id: int, organization_id: int, workflow_run_id: int
+    ) -> bool:
+        """Point the live call back at its answer URL so Vobiz opens a new stream.
+
+        Returns False, leaving the call as it was, when there is no call id,
+        the call already had its one restart, or Vobiz refuses.
+        """
+        from api.db import db_client
+
+        try:
+            workflow_run = await db_client.get_workflow_run(
+                workflow_run_id, organization_id=organization_id
+            )
+            gathered = (workflow_run.gathered_context or {}) if workflow_run else {}
+            call_id = str(gathered.get("call_id") or "").strip()
+            if (
+                not call_id
+                or gathered.get(STREAM_RESTARTS_KEY)
+                or not self.validate_config()
+            ):
+                return False
+
+            # Recorded first: if this fails we must not risk a restart loop.
+            await db_client.update_workflow_run(
+                run_id=workflow_run_id, gathered_context={STREAM_RESTARTS_KEY: 1}
+            )
+
+            backend_endpoint, _ = await get_backend_endpoints()
+            answer_url = (
+                f"{backend_endpoint}/api/v1/telephony/{self.WEBHOOK_ENDPOINT}"
+                f"?workflow_id={workflow_id}"
+                f"&workflow_run_id={workflow_run_id}"
+                f"&organization_id={organization_id}"
+            )
+            endpoint = f"{self.base_url}/v1/Account/{self.auth_id}/Call/{quote(call_id, safe='')}/"
+            headers = {"X-Auth-ID": self.auth_id, "X-Auth-Token": self.auth_token}
+            async with (
+                aiohttp.ClientSession(
+                    timeout=aiohttp.ClientTimeout(total=4)
+                ) as session,
+                session.post(
+                    endpoint,
+                    json={
+                        "legs": "aleg",
+                        "aleg_url": answer_url,
+                        "aleg_method": "POST",
+                    },
+                    headers=headers,
+                ) as response,
+            ):
+                if response.status not in (200, 201, 202):
+                    body = await response.text()
+                    logger.warning(
+                        f"[run {workflow_run_id}] Vobiz stream restart returned "
+                        f"{response.status}: {body}"
+                    )
+                    return False
+        except Exception as e:
+            logger.warning(f"[run {workflow_run_id}] Vobiz stream restart failed: {e}")
+            return False
+
+        logger.warning(
+            f"[run {workflow_run_id}] Vobiz stream sent no start event; "
+            f"asked Vobiz for a fresh stream on the same call"
+        )
+        return True
 
     async def _end_call_without_stream_start(
         self,

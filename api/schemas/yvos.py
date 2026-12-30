@@ -7,6 +7,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from api.schemas.auth import SignupRequest
+
 
 # --- Billing -------------------------------------------------------------
 class PlanOut(BaseModel):
@@ -135,12 +137,41 @@ class CustomerOut(BaseModel):
     low_balance: bool = False
     suspended: bool = False
     white_label: bool = False
+    # Signed up on this white-label customer's page.
+    signed_up_under: int | None = None
     calls_this_period: int = 0
     # Real call time, billed or not.
     seconds_this_period: int = 0
     billed_seconds_this_period: int = 0
     spent_paise_this_period: int = 0
     last_call_at: datetime | None = None
+
+
+class WhiteLabelCustomerOut(CustomerOut):
+    """A customer with white label on, and the brand they saved."""
+
+    brand_name: str | None = None
+    logo_url: str | None = None
+    primary_color: str | None = None
+    support_email: str | None = None
+    custom_domain: str | None = None
+    hide_powered_by: bool = False
+    # Workspaces that signed up on this customer's page.
+    signups: int = 0
+    invoices: int = 0
+    invoiced_paise: int = 0
+
+
+class PlatformInvoiceOut(InvoiceOut):
+    organization_id: int
+    organization_name: str | None = None
+
+
+class PlatformInvoicePage(BaseModel):
+    invoices: list[PlatformInvoiceOut]
+    total: int
+    # An invoice is made for each online top-up, so without it there are none.
+    online_payments: bool
 
 
 class EnableBillingIn(BaseModel):
@@ -174,6 +205,8 @@ class BrandingIn(BaseModel):
     privacy_url: str | None = None
     terms_url: str | None = None
     hide_powered_by: bool = False
+    # Whether new people can sign up on this customer's own address.
+    allow_signup: bool = True
     custom_domain: str | None = None
 
 
@@ -185,9 +218,25 @@ class BrandingOut(BaseModel):
     privacy_url: str | None = None
     terms_url: str | None = None
     hide_powered_by: bool = False
+    allow_signup: bool = True
     custom_domain: str | None = None
     # Workspace view only; set by a platform admin. Public lookups leave it out.
     white_label_enabled: bool = False
+    # The brand of the white-label customer this workspace signed up with.
+    inherited: bool = False
+
+
+class BrandSignupIn(SignupRequest):
+    host: str | None = Field(default=None, max_length=253)
+
+
+class BrandAccountOut(BaseModel):
+    """Somebody who signed up on a white-label customer's page."""
+
+    organization_id: int
+    name: str | None = None
+    owner_email: str | None = None
+    created_at: datetime | None = None
 
 
 class DomainCheckOut(BaseModel):
@@ -269,6 +318,9 @@ class WorkspaceMemberOut(BaseModel):
     email: str | None = None
     role: str | None = None
     is_superuser: bool = False
+    # False when this person last used another workspace: signing in as them
+    # opens that one.
+    opens_here: bool = True
 
 
 class PlatformCallOut(BaseModel):

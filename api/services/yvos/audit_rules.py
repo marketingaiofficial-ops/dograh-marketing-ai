@@ -417,14 +417,17 @@ RULES: tuple[Rule, ...] = (
         org_from="user.organization_id",
         person_from_response=True,
     ),
-    Rule(
-        "POST",
-        "/auth/signup",
-        "account",
-        "created",
-        id_from=ACTOR,
-        org_from="user.organization_id",
-        person_from_response=True,
+    *(
+        Rule(
+            "POST",
+            path,
+            "account",
+            "created",
+            id_from=ACTOR,
+            org_from="user.organization_id",
+            person_from_response=True,
+        )
+        for path in ("/auth/signup", "/public/yvos/signup")
     ),
     Rule("POST", "/auth/change-password", "account", "password_changed", id_from=ACTOR),
     # Platform admin, in the customer's own log
