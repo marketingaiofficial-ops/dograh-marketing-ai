@@ -3811,6 +3811,120 @@ export type FolderResponse = {
 };
 
 /**
+ * GoogleAvailableOut
+ */
+export type GoogleAvailableOut = {
+    /**
+     * Available
+     */
+    available: boolean;
+};
+
+/**
+ * GoogleCompleteIn
+ */
+export type GoogleCompleteIn = {
+    /**
+     * Ticket
+     */
+    ticket: string;
+};
+
+/**
+ * GoogleFinishIn
+ */
+export type GoogleFinishIn = {
+    /**
+     * State
+     */
+    state: string;
+    /**
+     * Id Token
+     */
+    id_token?: null;
+};
+
+/**
+ * GoogleLinkIn
+ */
+export type GoogleLinkIn = {
+    /**
+     * Ticket
+     */
+    ticket: string;
+};
+
+/**
+ * GoogleNextOut
+ */
+export type GoogleNextOut = {
+    /**
+     * Url
+     */
+    url: string;
+};
+
+/**
+ * GoogleSessionOut
+ *
+ * Signed in (token and user), or: ask the password of ``password_for``
+ * once and send it with the new ticket.
+ */
+export type GoogleSessionOut = {
+    /**
+     * Token
+     */
+    token?: string | null;
+    user?: UserResponse | null;
+    /**
+     * Password For
+     */
+    password_for?: string | null;
+    /**
+     * Ticket
+     */
+    ticket?: string | null;
+};
+
+/**
+ * GoogleSettingsIn
+ */
+export type GoogleSettingsIn = {
+    /**
+     * Client Id
+     */
+    client_id?: string | null;
+};
+
+/**
+ * GoogleSettingsOut
+ */
+export type GoogleSettingsOut = {
+    /**
+     * Client Id
+     */
+    client_id?: string | null;
+    /**
+     * Return Address
+     */
+    return_address: string;
+};
+
+/**
+ * GoogleStartIn
+ */
+export type GoogleStartIn = {
+    /**
+     * Host
+     */
+    host: string;
+    /**
+     * Challenge
+     */
+    challenge: string;
+};
+
+/**
  * GraphConstraints
  *
  * Per-node-type graph rules. WorkflowGraph enforces these at validation.
@@ -11391,6 +11505,52 @@ export type WorkspaceSummary = {
      * Role
      */
     role: string;
+};
+
+/**
+ * GoogleCompleteIn
+ */
+export type GoogleCompleteInWritable = {
+    /**
+     * Ticket
+     */
+    ticket: string;
+    /**
+     * Verifier
+     */
+    verifier: string;
+};
+
+/**
+ * GoogleFinishIn
+ */
+export type GoogleFinishInWritable = {
+    /**
+     * State
+     */
+    state: string;
+    /**
+     * Id Token
+     */
+    id_token?: string | null;
+};
+
+/**
+ * GoogleLinkIn
+ */
+export type GoogleLinkInWritable = {
+    /**
+     * Ticket
+     */
+    ticket: string;
+    /**
+     * Verifier
+     */
+    verifier: string;
+    /**
+     * Password
+     */
+    password: string;
 };
 
 export type InitiateCallApiV1TelephonyInitiateCallPostData = {
@@ -22744,6 +22904,84 @@ export type AdminActivityFiltersApiV1YvosAdminActivityFiltersGetResponses = {
 
 export type AdminActivityFiltersApiV1YvosAdminActivityFiltersGetResponse = AdminActivityFiltersApiV1YvosAdminActivityFiltersGetResponses[keyof AdminActivityFiltersApiV1YvosAdminActivityFiltersGetResponses];
 
+export type GoogleSettingsApiV1YvosAdminGoogleSignInGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/yvos/admin/google-sign-in';
+};
+
+export type GoogleSettingsApiV1YvosAdminGoogleSignInGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GoogleSettingsApiV1YvosAdminGoogleSignInGetError = GoogleSettingsApiV1YvosAdminGoogleSignInGetErrors[keyof GoogleSettingsApiV1YvosAdminGoogleSignInGetErrors];
+
+export type GoogleSettingsApiV1YvosAdminGoogleSignInGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: GoogleSettingsOut;
+};
+
+export type GoogleSettingsApiV1YvosAdminGoogleSignInGetResponse = GoogleSettingsApiV1YvosAdminGoogleSignInGetResponses[keyof GoogleSettingsApiV1YvosAdminGoogleSignInGetResponses];
+
+export type SaveGoogleSettingsApiV1YvosAdminGoogleSignInPutData = {
+    body: GoogleSettingsIn;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/yvos/admin/google-sign-in';
+};
+
+export type SaveGoogleSettingsApiV1YvosAdminGoogleSignInPutErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SaveGoogleSettingsApiV1YvosAdminGoogleSignInPutError = SaveGoogleSettingsApiV1YvosAdminGoogleSignInPutErrors[keyof SaveGoogleSettingsApiV1YvosAdminGoogleSignInPutErrors];
+
+export type SaveGoogleSettingsApiV1YvosAdminGoogleSignInPutResponses = {
+    /**
+     * Successful Response
+     */
+    200: GoogleSettingsOut;
+};
+
+export type SaveGoogleSettingsApiV1YvosAdminGoogleSignInPutResponse = SaveGoogleSettingsApiV1YvosAdminGoogleSignInPutResponses[keyof SaveGoogleSettingsApiV1YvosAdminGoogleSignInPutResponses];
+
 export type AdminWhiteLabelCustomersApiV1YvosAdminWhiteLabelCustomersGetData = {
     body?: never;
     headers?: {
@@ -24406,6 +24644,156 @@ export type AdminSetPlatformPaysApiV1YvosAdminCustomersOrganizationIdProviderCos
 };
 
 export type AdminSetPlatformPaysApiV1YvosAdminCustomersOrganizationIdProviderCostsPutResponse = AdminSetPlatformPaysApiV1YvosAdminCustomersOrganizationIdProviderCostsPutResponses[keyof AdminSetPlatformPaysApiV1YvosAdminCustomersOrganizationIdProviderCostsPutResponses];
+
+export type GoogleAvailableApiV1PublicYvosGoogleGetData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Host
+         */
+        host: string;
+    };
+    url: '/api/v1/public/yvos/google';
+};
+
+export type GoogleAvailableApiV1PublicYvosGoogleGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GoogleAvailableApiV1PublicYvosGoogleGetError = GoogleAvailableApiV1PublicYvosGoogleGetErrors[keyof GoogleAvailableApiV1PublicYvosGoogleGetErrors];
+
+export type GoogleAvailableApiV1PublicYvosGoogleGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: GoogleAvailableOut;
+};
+
+export type GoogleAvailableApiV1PublicYvosGoogleGetResponse = GoogleAvailableApiV1PublicYvosGoogleGetResponses[keyof GoogleAvailableApiV1PublicYvosGoogleGetResponses];
+
+export type GoogleStartApiV1PublicYvosGoogleStartPostData = {
+    body: GoogleStartIn;
+    path?: never;
+    query?: never;
+    url: '/api/v1/public/yvos/google/start';
+};
+
+export type GoogleStartApiV1PublicYvosGoogleStartPostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GoogleStartApiV1PublicYvosGoogleStartPostError = GoogleStartApiV1PublicYvosGoogleStartPostErrors[keyof GoogleStartApiV1PublicYvosGoogleStartPostErrors];
+
+export type GoogleStartApiV1PublicYvosGoogleStartPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: GoogleNextOut;
+};
+
+export type GoogleStartApiV1PublicYvosGoogleStartPostResponse = GoogleStartApiV1PublicYvosGoogleStartPostResponses[keyof GoogleStartApiV1PublicYvosGoogleStartPostResponses];
+
+export type GoogleFinishApiV1PublicYvosGoogleFinishPostData = {
+    body: GoogleFinishInWritable;
+    path?: never;
+    query?: never;
+    url: '/api/v1/public/yvos/google/finish';
+};
+
+export type GoogleFinishApiV1PublicYvosGoogleFinishPostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GoogleFinishApiV1PublicYvosGoogleFinishPostError = GoogleFinishApiV1PublicYvosGoogleFinishPostErrors[keyof GoogleFinishApiV1PublicYvosGoogleFinishPostErrors];
+
+export type GoogleFinishApiV1PublicYvosGoogleFinishPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: GoogleNextOut;
+};
+
+export type GoogleFinishApiV1PublicYvosGoogleFinishPostResponse = GoogleFinishApiV1PublicYvosGoogleFinishPostResponses[keyof GoogleFinishApiV1PublicYvosGoogleFinishPostResponses];
+
+export type GoogleCompleteApiV1PublicYvosGoogleCompletePostData = {
+    body: GoogleCompleteInWritable;
+    path?: never;
+    query?: never;
+    url: '/api/v1/public/yvos/google/complete';
+};
+
+export type GoogleCompleteApiV1PublicYvosGoogleCompletePostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GoogleCompleteApiV1PublicYvosGoogleCompletePostError = GoogleCompleteApiV1PublicYvosGoogleCompletePostErrors[keyof GoogleCompleteApiV1PublicYvosGoogleCompletePostErrors];
+
+export type GoogleCompleteApiV1PublicYvosGoogleCompletePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: GoogleSessionOut;
+};
+
+export type GoogleCompleteApiV1PublicYvosGoogleCompletePostResponse = GoogleCompleteApiV1PublicYvosGoogleCompletePostResponses[keyof GoogleCompleteApiV1PublicYvosGoogleCompletePostResponses];
+
+export type GoogleLinkApiV1PublicYvosGoogleLinkPostData = {
+    body: GoogleLinkInWritable;
+    path?: never;
+    query?: never;
+    url: '/api/v1/public/yvos/google/link';
+};
+
+export type GoogleLinkApiV1PublicYvosGoogleLinkPostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GoogleLinkApiV1PublicYvosGoogleLinkPostError = GoogleLinkApiV1PublicYvosGoogleLinkPostErrors[keyof GoogleLinkApiV1PublicYvosGoogleLinkPostErrors];
+
+export type GoogleLinkApiV1PublicYvosGoogleLinkPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: GoogleSessionOut;
+};
+
+export type GoogleLinkApiV1PublicYvosGoogleLinkPostResponse = GoogleLinkApiV1PublicYvosGoogleLinkPostResponses[keyof GoogleLinkApiV1PublicYvosGoogleLinkPostResponses];
 
 export type PublicBrandingApiV1PublicYvosBrandingGetData = {
     body?: never;

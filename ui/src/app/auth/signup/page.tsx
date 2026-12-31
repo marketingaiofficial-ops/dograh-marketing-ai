@@ -10,6 +10,7 @@ import { AuthShell } from "@/components/auth/AuthShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { GoogleButton } from "@/components/yvos/GoogleButton";
 
 export default function SignupPage() {
   const [email, setEmail] = useState("");
@@ -65,6 +66,8 @@ export default function SignupPage() {
         <h1 className="text-2xl font-semibold tracking-tight">Create an account</h1>
         <p className="text-sm text-muted-foreground">Enter your details to get started</p>
       </div>
+
+      <GoogleButton />
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="space-y-2">

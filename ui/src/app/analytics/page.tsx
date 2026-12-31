@@ -361,7 +361,7 @@ export default function AnalyticsPage() {
               </div>
             ) : (
               <>
-                <div className="grid gap-4 lg:grid-cols-2">
+                <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                   <ChartCard title={`${scope === 'chats' ? 'Chats' : 'Calls'} over time`} description="Split by your success rule">
                     <CallsOverTime data={report.timeseries} bucket={bucketKind} />
                   </ChartCard>
@@ -376,7 +376,7 @@ export default function AnalyticsPage() {
                   </ChartCard>
                 </div>
 
-                <div className="grid gap-4 lg:grid-cols-3">
+                <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
                   <ChartCard title="How calls ended">
                     <BarList items={report.end_reasons} />
                   </ChartCard>
@@ -410,7 +410,7 @@ export default function AnalyticsPage() {
                   <AgentsTable agents={report.agents} showQa={!contentHidden} onPick={(id) => setWorkflowId(String(id))} />
                 </ChartCard>
 
-                <div className="grid gap-4 lg:grid-cols-2">
+                <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                   <ChartCard title="Latency breakdown" description="Where the response time goes">
                     <LatencyBreakdown latency={report.latency} />
                   </ChartCard>
@@ -429,7 +429,7 @@ export default function AnalyticsPage() {
                     <ChartCard title="Post-call data" description="Values your agents extracted, like booked yes/no or interest level">
                       <FieldsExplorer fields={report.fields} total={report.kpis.total_calls} />
                     </ChartCard>
-                    <div className="grid gap-4 lg:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                       <ChartCard title="Where calls end" description="Last flow step reached, and hang-ups there">
                         <NodesTable nodes={report.nodes} />
                       </ChartCard>

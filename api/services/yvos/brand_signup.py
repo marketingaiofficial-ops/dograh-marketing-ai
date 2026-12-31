@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from loguru import logger
+
 from api.db import db_client
 from api.db.yvos_client import yvos_db
 
@@ -34,6 +36,19 @@ async def remember(organization_id: int, brand_owner_id: int) -> None:
     await db_client.upsert_configuration(
         organization_id, KEY, {"organization_id": brand_owner_id}
     )
+
+
+async def remember_safely(organization_id: int, brand_owner_id: int) -> None:
+    """After a sign-up: the account exists by now, so this never fails it."""
+    try:
+        await remember(organization_id, brand_owner_id)
+    except Exception as exc:  # noqa: BLE001
+        logger.error(
+            "Workspace {} signed up under {}, not saved: {}",
+            organization_id,
+            brand_owner_id,
+            exc,
+        )
 
 
 async def brand_owner_of(organization_id: int) -> int | None:

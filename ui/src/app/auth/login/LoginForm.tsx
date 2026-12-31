@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useBrand } from "@/components/yvos/BrandingContext";
 import { ForgotPasswordLink } from "@/components/yvos/ForgotPasswordLink";
+import { GoogleButton } from "@/components/yvos/GoogleButton";
 
 export function LoginForm({ signupEnabled }: { signupEnabled: boolean }) {
   const { brand, ready } = useBrand();
@@ -57,6 +58,8 @@ export function LoginForm({ signupEnabled }: { signupEnabled: boolean }) {
           Enter your email and password to continue
         </p>
       </div>
+
+      <GoogleButton />
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="space-y-2">

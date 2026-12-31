@@ -23,7 +23,6 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, StreamingResponse
-from loguru import logger
 
 from api.db import db_client
 from api.db.models import UserModel
@@ -33,6 +32,8 @@ from api.enums import WORKFLOW_RUN_MODES_BY_CHANNEL
 from api.routes import auth
 from api.routes.yvos_admin_access import router as admin_access_router
 from api.routes.yvos_audit import MAX_EXPORT_ROWS, _cell
+from api.routes.yvos_google import admin_router as admin_google_router
+from api.routes.yvos_google import public_router as public_google_router
 from api.schemas.auth import AuthResponse, SignupRequest
 from api.schemas.yvos import (
     AdjustIn,
@@ -108,7 +109,9 @@ from api.services.yvos.invoices import render_invoice_html
 router = APIRouter(prefix="/yvos", tags=["yourvoiceos"])
 admin_router = APIRouter(prefix="/yvos/admin", tags=["yourvoiceos-admin"])
 admin_router.include_router(admin_access_router)
+admin_router.include_router(admin_google_router)
 public_router = APIRouter(prefix="/public/yvos", tags=["yourvoiceos-public"])
+public_router.include_router(public_google_router)
 
 
 def _plan_out(plan) -> PlanOut | None:
@@ -432,15 +435,7 @@ async def brand_signup_here(body: BrandSignupIn) -> AuthResponse:
         SignupRequest(**body.model_dump(include=set(SignupRequest.model_fields)))
     )
     if owner_id is not None:
-        try:
-            await brand_signup.remember(made.user.organization_id, owner_id)
-        except Exception as exc:  # noqa: BLE001 - the account exists by now
-            logger.error(
-                "Workspace {} signed up under {}, not saved: {}",
-                made.user.organization_id,
-                owner_id,
-                exc,
-            )
+        await brand_signup.remember_safely(made.user.organization_id, owner_id)
     return made
 
 
