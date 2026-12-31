@@ -1,11 +1,10 @@
-import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { LegalPage, LegalSection } from "@/components/yvos/site/PublicPage";
-import { getPublicSite } from "@/lib/yvosSite";
+import { getPublicSite, publicPageMetadata } from "@/lib/yvosSite";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Privacy notice · YourVoiceOS" };
+export const generateMetadata = () => publicPageMetadata("Privacy notice");
 
 export default async function PrivacyPage() {
     const site = await getPublicSite();
