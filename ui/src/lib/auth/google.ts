@@ -12,6 +12,8 @@ import {
 import type { GoogleSessionOut } from '@/client/types.gen';
 import { detailFromError } from '@/lib/apiError';
 
+import { startSession } from './startSession';
+
 const SECRET_KEY = 'yvos_google_secret';
 const FAILED = 'Google sign-in did not work. Please try again.';
 
@@ -46,12 +48,7 @@ export async function finishGoogle(state: string, idToken: string | null): Promi
 }
 
 async function open(session: GoogleSessionOut): Promise<void> {
-    const saved = await fetch('/api/auth/session', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token: session.token, user: session.user }),
-    });
-    if (!saved.ok) throw new Error(FAILED);
+    await startSession(session.token, session.user);
     sessionStorage.removeItem(SECRET_KEY);
     window.location.replace('/after-sign-in');
 }

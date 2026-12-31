@@ -4,12 +4,13 @@
   Returns 401 if no token cookie exists (user needs to log in).
 */
 import { cookies } from 'next/headers';
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 
+import { checkSignInAddress } from '@/lib/auth/address';
 import { getAuthProvider } from '@/lib/auth/config';
-import { OSS_TOKEN_COOKIE, OSS_USER_COOKIE } from '@/lib/auth/cookies';
+import { OSS_TOKEN_COOKIE, OSS_USER_COOKIE, sessionCookieOptions } from '@/lib/auth/cookies';
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   const authProvider = await getAuthProvider();
 
   // Only handle OSS mode
@@ -23,6 +24,16 @@ export async function GET() {
 
   // If no token exists, return 401 (user needs to sign up or log in)
   if (!token) {
+    return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+  }
+
+  // YourVoiceOS: a session from before this address became a separate panel, or
+  // of somebody who no longer belongs here, ends.
+  const { allowed } = await checkSignInAddress(request, token);
+  if (!allowed) {
+    const options = sessionCookieOptions(request, 0);
+    cookieStore.set(OSS_TOKEN_COOKIE, '', options);
+    cookieStore.set(OSS_USER_COOKIE, '', options);
     return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
   }
 

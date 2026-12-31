@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers';
 import { NextRequest, NextResponse } from 'next/server';
 
+import { checkSignInAddress } from '@/lib/auth/address';
 import { OSS_TOKEN_COOKIE, OSS_USER_COOKIE, sessionCookieOptions } from '@/lib/auth/cookies';
 
 const SESSION_MAX_AGE = 60 * 60 * 24 * 30;
@@ -10,6 +11,12 @@ export async function POST(request: NextRequest) {
 
   if (!token) {
     return NextResponse.json({ error: 'Missing token' }, { status: 400 });
+  }
+
+  // YourVoiceOS: every white-label address is a panel of its own.
+  const { allowed, detail } = await checkSignInAddress(request, token);
+  if (!allowed) {
+    return NextResponse.json({ detail }, { status: 403 });
   }
 
   const cookieStore = await cookies();

@@ -155,6 +155,16 @@ describe("AcceptInvitation", () => {
         expect(fetch).toHaveBeenCalledWith("/api/auth/session", expect.anything());
     });
 
+    it("says where to sign in when the workspace has a panel of its own", async () => {
+        vi.mocked(fetch).mockResolvedValueOnce(Response.json({ detail: "This account belongs to Acme. Sign in at https://app.acme.in" }, { status: 403 }));
+        render(<AcceptInvitation token="tok" />);
+        fireEvent.change(await screen.findByLabelText("Set a password"), { target: { value: "password123" } });
+        fireEvent.change(screen.getByLabelText("Confirm password"), { target: { value: "password123" } });
+        fireEvent.click(screen.getByRole("button", { name: "Create account and join" }));
+        expect((await screen.findByRole("alert")).textContent).toMatch(/You joined .*https:\/\/app\.acme\.in/);
+        expect(assigned).not.toBe("/after-sign-in");
+    });
+
     it("needs the password twice and at least 8 characters before creating the account", async () => {
         render(<AcceptInvitation token="tok" />);
         fireEvent.change(await screen.findByLabelText("Set a password"), { target: { value: "short" } });

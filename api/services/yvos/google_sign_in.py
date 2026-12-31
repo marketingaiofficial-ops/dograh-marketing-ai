@@ -42,7 +42,7 @@ from api.constants import ENABLE_SIGNUP, UI_APP_URL
 from api.db import db_client
 from api.db.yvos_access_client import yvos_access_db
 from api.db.yvos_sign_in_client import yvos_sign_in_db
-from api.services.yvos import auth_limits, brand_signup
+from api.services.yvos import auth_limits, brand_signup, sign_in_address
 from api.utils.auth import verify_password
 
 SETTING = "google_sign_in"
@@ -231,9 +231,13 @@ async def finish(state: str, token: str | None) -> str:
     return f"{back}?{urlencode({'ticket': ticket})}"
 
 
-async def _open(user) -> SignedIn:
+async def _open(user, host: str) -> SignedIn:
     if await yvos_access_db.is_blocked(user.id):
         raise GoogleSignInError("This account can't sign in. Contact support.", 403)
+    # Each white-label address is a panel of its own.
+    answer = await sign_in_address.check(user, host)
+    if not answer.allowed:
+        raise GoogleSignInError(answer.detail, 403)
     return SignedIn(user)
 
 
@@ -247,11 +251,11 @@ async def complete(
     if linked is not None:
         user = await db_client.get_user_by_id(linked)
         if user is not None:
-            return await _open(user)
+            return await _open(user, found["host"])
 
     user = await db_client.get_user_by_email(found["email"])
     if user is not None:
-        await _open(user)
+        await _open(user, found["host"])
         again = secrets.token_urlsafe(32)
         await _put(
             "link",
@@ -281,7 +285,7 @@ async def link_with_password(ticket: str, verifier: str, password: str) -> Signe
     user = await db_client.get_user_by_id(found["user_id"])
     if user is None:
         raise GoogleSignInError(EXPIRED)
-    await _open(user)
+    await _open(user, found["host"])
     if not user.password_hash or not verify_password(password, user.password_hash):
         if found["tries"] > 1:
             await _put(

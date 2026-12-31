@@ -635,6 +635,7 @@ NOT_LOGGED: dict[tuple[str, str], str] = {
     ("PUT", "/user/onboarding-state"): _OWN_VIEW,
     ("PUT", "/user/configurations/user"): _OWN_VIEW,
     ("POST", "/organizations/switch"): _OWN_VIEW,
+    ("POST", "/yvos/sign-in-address"): _OWN_VIEW,
     ("POST", "/workspace/profile/skip"): _OWN_VIEW,
     ("POST", "/organizations/usage/mps-credits/purchase-url"): _READ_ONLY,
     ("POST", "/superuser/impersonate"): "only works with Stack sign-in, not used here",

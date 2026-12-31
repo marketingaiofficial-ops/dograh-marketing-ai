@@ -17,3 +17,10 @@ export function isOurSubdomain(domain: string, host: string): boolean {
     const parent = host.split('.').slice(1).join('.');
     return parent.includes('.') && domain.toLowerCase().endsWith(`.${parent.toLowerCase()}`);
 }
+
+/** Is the page open on a white-label customer's address? The platform's own
+ * admin panel is not offered there. */
+export function onCustomerAddress(): boolean {
+    const here = window.location.hostname;
+    return here !== 'localhost' && here !== '127.0.0.1' && here !== dashboardHost();
+}
