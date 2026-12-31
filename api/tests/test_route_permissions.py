@@ -53,6 +53,9 @@ SELF_ROUTES = {
     ("POST", f"{API}/team/invitations/accept"),
     # Creating another workspace cannot depend on the selected one.
     ("POST", f"{API}/team/workspaces"),
+    # YourVoiceOS white label: asks whether the signed-in user may use this
+    # address at all, before any workspace is opened.
+    ("POST", f"{API}/yvos/sign-in-address"),
 }
 
 PUBLIC_ROUTES = {
