@@ -1,15 +1,12 @@
-import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { PricingTable } from "@/components/yvos/site/PricingTable";
 import { PublicPage } from "@/components/yvos/site/PublicPage";
-import { getPublicSite } from "@/lib/yvosSite";
+import { getPublicSite, publicPageMetadata } from "@/lib/yvosSite";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = {
-    title: "Pricing · YourVoiceOS",
-    description: "Simple per-minute pricing for AI voice agents that speak Indian languages.",
-};
+export const generateMetadata = () =>
+    publicPageMetadata("Pricing", "Simple per-minute pricing for AI voice agents that speak Indian languages.", true);
 
 export default async function PricingPage() {
     const site = await getPublicSite();
