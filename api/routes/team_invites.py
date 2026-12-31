@@ -71,7 +71,7 @@ from api.services.team_invite_email import (
     links_are_public,
     send_invitation_email,
 )
-from api.services.yvos import branding, emails
+from api.services.yvos import branding, emails, sign_in_address
 from api.utils.auth import create_jwt_token, hash_password
 
 router = APIRouter(prefix="/team", tags=["team"], route_class=SecretSafeRoute)
@@ -522,6 +522,9 @@ async def create_workspace(
         )
     organization = await db_client.create_organization_with_owner(
         name=name, owner_user_id=user.id
+    )
+    await sign_in_address.keep_with_panel(
+        organization.id, made_from=user.selected_organization_id
     )
     await db_client.update_user_selected_organization(user.id, organization.id)
     # Same provisioning a new sign-up gets. Never raises.

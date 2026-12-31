@@ -57,6 +57,7 @@ import { useAccess } from "@/context/AccessContext";
 import { roleLabel } from "@/lib/access/permissions";
 import { detailFromError } from "@/lib/apiError";
 import { useAuth } from "@/lib/auth";
+import { startSession } from "@/lib/auth/startSession";
 import { restartApp } from "@/lib/browserReload";
 
 /** Create another workspace (an agency keeps one per client), then open it. */
@@ -432,15 +433,6 @@ const YourVoiceInvitations: FC<{ roles: RoleInfo[] | null }> = ({ roles }) => {
     );
 };
 
-async function startSession(token: string, user: unknown) {
-    // Same as the sign-in page: the server route stores the session cookie.
-    await fetch("/api/auth/session", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token, user }),
-    });
-}
-
 function Heading({ invitation, title }: { invitation: InvitationLookupResponse; title?: string }) {
     const description = roleDescription(invitation.role);
     return (
@@ -520,23 +512,36 @@ export const AcceptInvitation: FC<{ token: string }> = ({ token }) => {
             .catch(() => setError("Could not open this invitation. Please try again."));
     }, [token]);
 
+    // They joined, but may have to use another address: a white-label
+    // customer's people have a panel of their own.
+    const open = async (accessToken: string, account: unknown, workspaceName: string) => {
+        try {
+            await startSession(accessToken, account);
+        } catch (err) {
+            setError(`You joined ${workspaceName}. ${err instanceof Error ? err.message : "Please sign in."}`);
+            return;
+        }
+        finish(workspaceName);
+    };
+
     const finish = (workspaceName: string) => {
         toast.success(`You joined ${workspaceName}`);
         window.location.href = "/after-sign-in";
     };
 
-    const accept = async (accessToken?: string) => {
+    const accept = async (session?: { token: string; user: unknown }) => {
         setBusy(true);
         const res = await acceptInvitationApiV1TeamInvitationsAcceptPost({
             body: { token },
-            ...(accessToken ? { headers: { Authorization: `Bearer ${accessToken}` } } : {}),
+            ...(session ? { headers: { Authorization: `Bearer ${session.token}` } } : {}),
         }).catch(() => null);
         if (!res || res.error || !res.data) {
             setBusy(false);
             toast.error(detailFromError(res?.error, "Could not accept the invitation"));
             return;
         }
-        finish(res.data.name);
+        if (session) await open(session.token, session.user, res.data.name);
+        else finish(res.data.name);
     };
 
     const signInAndAccept = async (e: React.FormEvent) => {
@@ -550,8 +555,7 @@ export const AcceptInvitation: FC<{ token: string }> = ({ token }) => {
             setFormError(detailFromError(res?.error, "Wrong email or password"));
             return;
         }
-        await startSession(res.data.token, res.data.user);
-        await accept(res.data.token);
+        await accept({ token: res.data.token, user: res.data.user });
     };
 
     const createAccount = async (e: React.FormEvent) => {
@@ -575,8 +579,7 @@ export const AcceptInvitation: FC<{ token: string }> = ({ token }) => {
             setFormError(detailFromError(res?.error, "Could not create your account"));
             return;
         }
-        await startSession(res.data.token, res.data.user);
-        finish(invitation.workspace_name);
+        await open(res.data.token, res.data.user, invitation.workspace_name);
     };
 
     if (error) {

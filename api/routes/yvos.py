@@ -14,6 +14,7 @@ import io
 import json
 import os
 from collections import Counter
+from dataclasses import asdict
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from functools import lru_cache
@@ -74,6 +75,8 @@ from api.schemas.yvos import (
     ProviderRateOut,
     ShareKeysIn,
     ShareKeysOut,
+    SignInAddressIn,
+    SignInAddressOut,
     SuspendIn,
     SystemCheck,
     SystemStatusOut,
@@ -87,7 +90,11 @@ from api.schemas.yvos import (
     WorkspaceDetailOut,
 )
 from api.services import team_invite_email
-from api.services.auth.depends import get_superuser, require_local_auth
+from api.services.auth.depends import (
+    get_superuser,
+    get_workspace_user,
+    require_local_auth,
+)
 from api.services.authz.context import AuthContext, get_auth_context, require
 from api.services.authz.permissions import Perm
 from api.services.yvos import (
@@ -101,6 +108,7 @@ from api.services.yvos import (
     data_deletion,
     login_as,
     platform_keys,
+    sign_in_address,
     suspension,
 )
 from api.services.yvos.audit import record_platform_export
@@ -407,6 +415,20 @@ async def check_branding_domain(
         raise HTTPException(status_code=403, detail=str(exc))
     except branding.BrandingError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.post("/sign-in-address", response_model=SignInAddressOut)
+async def check_sign_in_address(
+    body: SignInAddressIn,
+    request: Request,
+    user: UserModel = Depends(get_workspace_user),
+) -> SignInAddressOut:
+    """Asked by the dashboard itself: may this person use it on this address?"""
+    _no_api_key(request, "open the dashboard")
+    if login_as.is_login_as(request.headers.get("Authorization")):
+        return SignInAddressOut(allowed=True)
+    answer = await sign_in_address.check(user, body.host)
+    return SignInAddressOut(**asdict(answer))
 
 
 # ====================================================================== #

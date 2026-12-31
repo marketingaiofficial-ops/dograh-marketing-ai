@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label";
 import { useBrand } from "@/components/yvos/BrandingContext";
 import { ForgotPasswordLink } from "@/components/yvos/ForgotPasswordLink";
 import { GoogleButton } from "@/components/yvos/GoogleButton";
+import { startSession } from "@/lib/auth/startSession";
 
 export function LoginForm({ signupEnabled }: { signupEnabled: boolean }) {
   const { brand, ready } = useBrand();
@@ -36,15 +37,11 @@ export function LoginForm({ signupEnabled }: { signupEnabled: boolean }) {
       }
 
       // Set httpOnly cookies via server route
-      await fetch("/api/auth/session", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token: res.data.token, user: res.data.user }),
-      });
+      await startSession(res.data.token, res.data.user);
 
       window.location.href = "/after-sign-in";
-    } catch {
-      toast.error("An error occurred. Please try again.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "An error occurred. Please try again.");
     } finally {
       setLoading(false);
     }

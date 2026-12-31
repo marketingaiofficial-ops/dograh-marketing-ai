@@ -245,6 +245,19 @@ class DomainCheckOut(BaseModel):
     status: Literal["connected", "not_connected", "not_found"]
 
 
+class SignInAddressIn(BaseModel):
+    host: str = Field(max_length=260)
+
+
+class SignInAddressOut(BaseModel):
+    """May this person use the platform on this address? If not: why, and the
+    address to use instead when there is one."""
+
+    allowed: bool
+    detail: str | None = None
+    sign_in_at: str | None = None
+
+
 class WhiteLabelIn(BaseModel):
     enabled: bool
 

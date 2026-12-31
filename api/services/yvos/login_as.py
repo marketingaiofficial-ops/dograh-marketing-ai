@@ -17,6 +17,7 @@ from loguru import logger
 
 from api.constants import AUTH_PROVIDER, OSS_JWT_SECRET
 from api.db import db_client
+from api.utils.auth import decode_jwt_token
 
 LIFETIME = timedelta(hours=2)
 
@@ -71,3 +72,12 @@ async def login_as(admin, user_id: int) -> dict:
             "organization_id": user.selected_organization_id,
         },
     }
+
+
+def is_login_as(authorization: str | None) -> bool:
+    """Is this request (already accepted) from such a session?"""
+    try:
+        claims = decode_jwt_token((authorization or "").removeprefix("Bearer ").strip())
+    except jwt.PyJWTError:
+        return False
+    return "yvos_login_as_by" in claims

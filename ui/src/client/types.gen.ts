@@ -7844,6 +7844,37 @@ export type ShareKeysOut = {
 };
 
 /**
+ * SignInAddressIn
+ */
+export type SignInAddressIn = {
+    /**
+     * Host
+     */
+    host: string;
+};
+
+/**
+ * SignInAddressOut
+ *
+ * May this person use the platform on this address? If not: why, and the
+ * address to use instead when there is one.
+ */
+export type SignInAddressOut = {
+    /**
+     * Allowed
+     */
+    allowed: boolean;
+    /**
+     * Detail
+     */
+    detail?: string | null;
+    /**
+     * Sign In At
+     */
+    sign_in_at?: string | null;
+};
+
+/**
  * SignupRequest
  */
 export type SignupRequest = {
@@ -22511,6 +22542,45 @@ export type CheckBrandingDomainApiV1YvosBrandingDomainCheckGetResponses = {
 };
 
 export type CheckBrandingDomainApiV1YvosBrandingDomainCheckGetResponse = CheckBrandingDomainApiV1YvosBrandingDomainCheckGetResponses[keyof CheckBrandingDomainApiV1YvosBrandingDomainCheckGetResponses];
+
+export type CheckSignInAddressApiV1YvosSignInAddressPostData = {
+    body: SignInAddressIn;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/yvos/sign-in-address';
+};
+
+export type CheckSignInAddressApiV1YvosSignInAddressPostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CheckSignInAddressApiV1YvosSignInAddressPostError = CheckSignInAddressApiV1YvosSignInAddressPostErrors[keyof CheckSignInAddressApiV1YvosSignInAddressPostErrors];
+
+export type CheckSignInAddressApiV1YvosSignInAddressPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: SignInAddressOut;
+};
+
+export type CheckSignInAddressApiV1YvosSignInAddressPostResponse = CheckSignInAddressApiV1YvosSignInAddressPostResponses[keyof CheckSignInAddressApiV1YvosSignInAddressPostResponses];
 
 export type AdminListCustomersApiV1YvosAdminCustomersGetData = {
     body?: never;

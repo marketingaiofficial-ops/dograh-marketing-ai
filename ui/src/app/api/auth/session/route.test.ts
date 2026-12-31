@@ -4,6 +4,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const cookieStore = { set: vi.fn() };
 
+const checkSignInAddress = vi.fn(async (): Promise<{ allowed: boolean; detail?: string }> => ({ allowed: true }));
+vi.mock('@/lib/auth/address', () => ({ checkSignInAddress: () => checkSignInAddress() }));
+
 vi.mock('next/headers', () => ({
   cookies: vi.fn(async () => cookieStore),
 }));
@@ -66,6 +69,15 @@ describe('POST /api/auth/session', () => {
     const response = await POST(request);
 
     expect(response.status).toBe(400);
+    expect(cookieStore.set).not.toHaveBeenCalled();
+  });
+
+  it('keeps no session for an account that does not belong to this address', async () => {
+    checkSignInAddress.mockResolvedValueOnce({ allowed: false, detail: 'There is no account for this email on this address.' });
+    const response = await POST(makeRequest('https://app.acme.in/api/auth/session'));
+
+    expect(response.status).toBe(403);
+    expect((await response.json()).detail).toMatch(/no account/);
     expect(cookieStore.set).not.toHaveBeenCalled();
   });
 
