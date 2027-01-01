@@ -1,5 +1,5 @@
-// YourVoiceOS (fork, add-only): sign in with Google, on our address and on
-// white-label customers' addresses. The steps are explained in
+// YourVoiceOS (fork, add-only): sign in with Google, on our own address only
+// (the server decides where). The steps are explained in
 // api/services/yvos/google_sign_in.py. This browser's own secret stays in
 // session storage of the address where the person started.
 

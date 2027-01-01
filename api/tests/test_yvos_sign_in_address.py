@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from api.db.yvos_client import yvos_db
-from api.services.yvos import brand_signup, branding, login_as
+from api.services.yvos import brand_signup, branding, google_sign_in, login_as
 from api.tests.test_yvos_audit import (  # noqa: F401 - fixture
     API,
     _client,
@@ -118,7 +118,13 @@ async def test_a_workspace_made_in_a_panel_stays_there(panel):
         assert await brand_signup.brand_owner_of(r.json()["id"]) == panel.org.id
 
 
-async def test_google_follows_the_same_rule(db_session, panel, ready):  # noqa: F811
+async def test_google_follows_the_same_rule(
+    db_session,
+    panel,
+    ready,  # noqa: F811
+    monkeypatch,
+):
+    monkeypatch.setattr(google_sign_in, "ON_CUSTOMER_ADDRESSES", True)
     ours, _ = await _person(db_session, "sa_google")
     async with _client() as anon:
         # Our customer at the panel: refused before any password is asked.
