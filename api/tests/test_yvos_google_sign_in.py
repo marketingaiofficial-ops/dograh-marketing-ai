@@ -173,13 +173,33 @@ async def test_cancel_goes_back_to_sign_in(ready):
         assert r.json()["url"] == f"{HOME}/auth/login"
 
 
-async def test_on_a_white_label_address(db_session, ready, monkeypatch):
+async def _white_label(db_session):
     admin, _ = await _person(db_session, "gsw_admin", superuser=True)
     chosen, org = await _person(db_session, "gsw_chosen")
     async with _client(admin) as client:
         await _give(client, org)
     async with _client(chosen) as client:
         await client.put(MINE, json=BRAND)
+    return chosen
+
+
+async def test_white_label_addresses_have_no_google(db_session, ready):
+    await _white_label(db_session)
+    async with _client() as anon:
+        for host, there in ((OURS.hostname, True), ("app.acme.in", False)):
+            r = await anon.get(GOOGLE, params={"host": host})
+            assert r.json()["available"] is there
+        # Also not by asking the server directly.
+        r = await anon.post(
+            f"{GOOGLE}/start", json={"host": "app.acme.in", "challenge": "0" * 64}
+        )
+        assert r.status_code == 400 and "not available" in r.json()["detail"]
+
+
+async def test_on_a_white_label_address(db_session, ready, monkeypatch):
+    """Switched off for now (test above); must keep working for when it is on."""
+    monkeypatch.setattr(google, "ON_CUSTOMER_ADDRESSES", True)
+    chosen = await _white_label(db_session)
     ready["email"] = "gsw_new@example.com"
     async with _client() as anon:
         for host, there in (("app.acme.in", True), ("evil.example", False)):

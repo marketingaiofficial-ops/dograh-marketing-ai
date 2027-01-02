@@ -52,7 +52,7 @@ export function GoogleSignInCard() {
                     <Badge variant={saved.client_id ? 'default' : 'secondary'}>{saved.client_id ? 'On' : 'Off'}</Badge>
                 </CardTitle>
                 <CardDescription>
-                    Adds a &quot;Continue with Google&quot; button to the sign-in and sign-up pages, also on white-label customers&apos; addresses.
+                    Adds a &quot;Continue with Google&quot; button to the sign-in and sign-up pages of your own platform. White-label customers&apos; addresses use email and password.
                 </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">

@@ -1,5 +1,7 @@
-"""Sign in and sign up with Google (fork, add-only), on our own address and on
-white-label customers' addresses.
+"""Sign in and sign up with Google (fork, add-only), on our own address only.
+
+White-label customers' addresses use email and password: see
+``ON_CUSTOMER_ADDRESSES``.
 
 Google only sends people back to addresses registered with it, so every
 sign-in returns to OUR address first and is then handed to the address where
@@ -53,6 +55,9 @@ _PREFIX = "yvos:google"
 ATTEMPT_SECONDS = 15 * 60
 TICKET_SECONDS = 5 * 60
 PASSWORD_TRIES = 5
+# Google's own window always names our domain, so the button is left off
+# white-label addresses. The steps below also work there when this is True.
+ON_CUSTOMER_ADDRESSES = False
 MAX_ACCOUNT_NAME = 100
 
 
@@ -112,13 +117,15 @@ async def save_client_id(value: str | None) -> None:
 
 
 async def _starting_address(host: str | None) -> tuple[str, str]:
-    """(host, address to return to). Only our own address and customers'
-    white-label addresses: a ticket is never sent anywhere else."""
+    """(host, address to return to). Only our own address, and customers'
+    white-label addresses if allowed: a ticket is never sent anywhere else."""
     domain = (host or "").split(":")[0].strip().lower().rstrip(".")
     ours = urlparse(str(UI_APP_URL))
     if domain and domain == (ours.hostname or "").lower():
         return domain, f"{ours.scheme}://{ours.netloc}"
-    owner_id, _ = await brand_signup.brand_owner_for_host(domain)
+    owner_id = None
+    if ON_CUSTOMER_ADDRESSES:
+        owner_id, _ = await brand_signup.brand_owner_for_host(domain)
     if owner_id is None:
         raise GoogleSignInError("Google sign-in is not available on this address.")
     return domain, f"https://{domain}"
